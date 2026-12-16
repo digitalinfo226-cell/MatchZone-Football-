@@ -17,7 +17,7 @@ async function start() {
     logger.warn({ err }, "Initial real match fetch encountered an issue");
   });
 
-  app.listen(env.port, () => {
+  app.listen(env.port, "0.0.0.0", () => {
     logger.info({ port: env.port }, "MatchZone API server listening with real football data engine");
   });
 }

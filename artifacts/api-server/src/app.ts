@@ -48,7 +48,8 @@ app.use("/api", router);
 
 // Serve frontend static files when built
 const candidatePaths = [
-  path.resolve(__dirname, "../../matchzone/dist/public"),
+  ...(typeof __dirname !== "undefined" ? [path.resolve(__dirname, "../../matchzone/dist/public")] : []),
+  path.resolve(process.cwd(), "../matchzone/dist/public"),
   path.resolve(process.cwd(), "artifacts/matchzone/dist/public"),
 ];
 const publicDir = candidatePaths.find((p) => fs.existsSync(p));
