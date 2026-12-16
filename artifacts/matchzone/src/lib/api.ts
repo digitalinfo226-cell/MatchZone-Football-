@@ -3,6 +3,11 @@ import { SUPPORTED_COMPETITIONS } from './competitions.config';
 import { getArabicTeamName } from './arabic-helpers';
 import { formatCompetitionInfo, normalizeCompetitionName } from './competitions-map';
 import { resolveMatchStadium, isBrazilianMatch, type TeamFormResult, type H2HResult } from './match-details-helpers';
+import {
+  fetchCompetitionMatchesDirectFromEspn,
+  fetchMatchFormAndH2HDirectFromEspn,
+  fetchStandingsDirectFromEspn,
+} from './espn-client';
 
 export const API_BASE = ((typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || '/api').replace(/\/+$/, '');
 const TOKEN_KEY = 'matchzone-token';
@@ -994,11 +999,32 @@ export async function loadCompetitionMatches(
     const params = new URLSearchParams();
     params.set('league', String(competitionId));
     if (competitionName) params.set('name', competitionName);
-    const { fixtures } = await request<{ fixtures: ApiFootballFixtureRaw[] }>(
-      `/football/fixtures?${params.toString()}`
+
+    const [backendRes, directEspn] = await Promise.all([
+      request<{ fixtures: ApiFootballFixtureRaw[] }>(`/football/fixtures?${params.toString()}`)
+        .then((r) => (Array.isArray(r?.fixtures) ? r.fixtures.map(normalizeApiFootballFixture) : []))
+        .catch(() => [] as Match[]),
+      fetchCompetitionMatchesDirectFromEspn(competitionId, competitionName).catch(() => [] as Match[]),
+    ]);
+
+    if (backendRes.length === 0) return directEspn;
+    if (directEspn.length === 0) return backendRes;
+
+    const merged: Match[] = [...backendRes];
+    for (const dm of directEspn) {
+      const dmH = normTeam(dm.homeName || dm.home);
+      const dmA = normTeam(dm.awayName || dm.away);
+      const exists = merged.some((ex) => {
+        if (String(ex.id) === String(dm.id)) return true;
+        const exH = normTeam(ex.homeName || ex.home);
+        const exA = normTeam(ex.awayName || ex.away);
+        return Boolean(dmH && dmA && ((dmH === exH && dmA === exA) || (dmH === exA && dmA === exH)));
+      });
+      if (!exists) merged.push(dm);
+    }
+    return merged.sort(
+      (a, b) => new Date(a.rawDate || 0).getTime() - new Date(b.rawDate || 0).getTime()
     );
-    if (!fixtures || !Array.isArray(fixtures)) return [];
-    return fixtures.map(normalizeApiFootballFixture);
   } catch {
     return [];
   }
@@ -1054,6 +1080,19 @@ export async function loadMatchFormAndH2H(
   h2h: H2HResult | null;
 }> {
   try {
+    // 1. Try direct browser ESPN fetch first (fast, CORS-enabled, bypasses cloud IP blocks on Railway)
+    if (homeName && awayName) {
+      const direct = await fetchMatchFormAndH2HDirectFromEspn(
+        homeName,
+        awayName,
+        competitionName
+      ).catch(() => null);
+      if (direct && (direct.homeForm?.matches?.length || direct.awayForm?.matches?.length)) {
+        return direct;
+      }
+    }
+
+    // 2. Fallback to backend API
     const params = new URLSearchParams();
     if (homeName) params.set('home', homeName);
     if (awayName) params.set('away', awayName);
@@ -1091,6 +1130,14 @@ export async function loadCompetitionStandings(
       targetId = '141';
       targetName = 'Spanish La Liga 2';
     }
+
+    // 1. Try direct browser ESPN live standings first (fast ~250ms, CORS-enabled, 100% live even on Railway)
+    const directStandings = await fetchStandingsDirectFromEspn(targetId, targetName);
+    if (directStandings.length > 0) {
+      return directStandings;
+    }
+
+    // 2. Fallback to backend standings (covers Botola Pro, Egyptian League, Football-Data, API-Football)
     const qName = targetName ? `?name=${encodeURIComponent(targetName)}` : '';
     const res = await request<{ standings: any[] }>(`/football/standings/${targetId}${qName}`);
     const raw = res?.standings;

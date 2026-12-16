@@ -625,7 +625,7 @@ export async function getComprehensiveStandings(
   try {
     const url = `https://site.api.espn.com/apis/v2/sports/soccer/${slug}/standings`;
     const res = await fetch(url, {
-      headers: { "User-Agent": "MatchZone/1.0" },
+      headers: { "User-Agent": BROWSER_UA, Accept: "application/json" },
       signal: AbortSignal.timeout(6000),
     });
     if (!res.ok) {
@@ -2539,82 +2539,359 @@ function formatArabicRelativeDate(dateStr: string): string {
   }
 }
 
-// In-memory cache for real team form (30 minutes TTL)
+// In-memory caches for real team IDs, form, and H2H
 const teamFormCache = new Map<string, { data: RealTeamFormResult; timestamp: number }>();
 const H2H_CACHE = new Map<string, { data: RealH2HResult; timestamp: number }>();
-const TEAM_FORM_CACHE_TTL_MS = 30 * 60 * 1000;
+const resolvedTeamIdCache = new Map<string, { id: string; timestamp: number }>();
+const TEAM_FORM_CACHE_TTL_MS = 20 * 60 * 1000;
+const TEAM_ID_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+const BROWSER_UA =
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+const DIRECTORY_LEAGUE_SLUGS = [
+  "eng.1",
+  "esp.1",
+  "ita.1",
+  "ger.1",
+  "fra.1",
+  "uefa.champions",
+  "uefa.europa",
+  "fifa.intercontinental_cup",
+  "fifa.cwc",
+  "ksa.1",
+  "mar.1",
+  "egy.1",
+  "rsa.1",
+  "bra.1",
+  "por.1",
+  "ned.1",
+  "tur.1",
+  "caf.champions",
+  "afc.champions",
+  "fifa.world",
+];
+
+let espnTeamDirectory: Array<{ id: string; name: string; norm: string; shortNorm: string }> = [];
+let espnTeamDirectoryLoadedAt = 0;
+let espnTeamDirectoryPromise: Promise<void> | null = null;
+
+function normalizeClubForLookup(raw?: string): string {
+  return (raw || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\b(fc|cf|sc|ac|as|rc|cd|ud|sd|ca|fk|sk|afc|ssc|ogc|osc|aj|us|ss|real clube|club)\b/g, " ")
+    .replace(/[^a-z0-9\u0600-\u06FF]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isTeamNameMatch(candidateName: string, targetNames: string[]): boolean {
+  const cNorm = normalizeClubForLookup(candidateName);
+  if (!cNorm) return false;
+  for (const t of targetNames) {
+    const tNorm = normalizeClubForLookup(t);
+    if (!tNorm) continue;
+    if (cNorm === tNorm) return true;
+    // Allow substring match only if reasonably specific (>= 5 chars) and not confusing e.g. "paris" with "paris fc"
+    if (tNorm.length >= 5 && cNorm.length >= 5) {
+      if (cNorm.includes(tNorm) || tNorm.includes(cNorm)) {
+        // Avoid matching "Paris Saint-Germain" with "Paris FC"
+        if (
+          (cNorm.includes("saint germain") && !tNorm.includes("saint germain")) ||
+          (tNorm.includes("saint germain") && !cNorm.includes("saint germain"))
+        ) {
+          continue;
+        }
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function isWomensOrYouthEspnTeam(item: { displayName?: string; league?: string }): boolean {
+  const name = (item.displayName || "").toLowerCase();
+  const league = (item.league || "").toLowerCase();
+  return (
+    league.includes(".w.") ||
+    league.includes("women") ||
+    league.includes("u20") ||
+    league.includes("u19") ||
+    league.includes("u21") ||
+    name.includes("women") ||
+    name.includes("féminin") ||
+    name.includes("femenino") ||
+    name.includes("ladies") ||
+    name.includes("castilla") ||
+    /\bu-?1[5-9]\b/i.test(name) ||
+    /\bu-?2[0-3]\b/i.test(name) ||
+    /\s(ii|iii|b)$/i.test(name)
+  );
+}
+
+async function ensureEspnTeamDirectory(): Promise<void> {
+  if (
+    espnTeamDirectory.length > 0 &&
+    Date.now() - espnTeamDirectoryLoadedAt < TEAM_ID_CACHE_TTL_MS
+  ) {
+    return;
+  }
+  if (espnTeamDirectoryPromise) {
+    await espnTeamDirectoryPromise;
+    return;
+  }
+
+  espnTeamDirectoryPromise = (async () => {
+    try {
+      const results = await Promise.allSettled(
+        DIRECTORY_LEAGUE_SLUGS.map((slug) =>
+          fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/teams?limit=100`, {
+            headers: { "User-Agent": BROWSER_UA },
+            signal: AbortSignal.timeout(6000),
+          }).then((r) => (r.ok ? r.json() : null))
+        )
+      );
+
+      const seen = new Map<string, { id: string; name: string; norm: string; shortNorm: string }>();
+      for (const r of results) {
+        if (r.status !== "fulfilled" || !r.value) continue;
+        const leagues = (r.value as any)?.sports?.[0]?.leagues || [];
+        for (const lg of leagues) {
+          for (const wrap of lg.teams || []) {
+            const t = wrap.team || wrap;
+            if (!t?.id || !t?.displayName) continue;
+            const idStr = String(t.id);
+            if (!seen.has(idStr)) {
+              seen.set(idStr, {
+                id: idStr,
+                name: String(t.displayName),
+                norm: normalizeClubForLookup(t.displayName),
+                shortNorm: normalizeClubForLookup(t.shortDisplayName || t.name || t.displayName),
+              });
+            }
+          }
+        }
+      }
+
+      if (seen.size > 0) {
+        espnTeamDirectory = Array.from(seen.values());
+        espnTeamDirectoryLoadedAt = Date.now();
+      }
+    } catch (err) {
+      logger.warn({ err }, "Failed to refresh ESPN team directory");
+    } finally {
+      espnTeamDirectoryPromise = null;
+    }
+  })();
+
+  await espnTeamDirectoryPromise;
+}
+
+async function resolveEspnTeamId(
+  teamName: string,
+  preferredTeamId?: string | number
+): Promise<string | null> {
+  if (preferredTeamId && /^\d+$/.test(String(preferredTeamId)) && Number(preferredTeamId) > 0 && Number(preferredTeamId) < 1_000_000) {
+    return String(preferredTeamId);
+  }
+
+  const englishSearchName = resolveTeamEnglishSearchName(teamName);
+  const candidates = Array.from(
+    new Set([englishSearchName, teamName].map((s) => s.trim()).filter(Boolean))
+  );
+  const cacheKey = normalizeClubForLookup(englishSearchName || teamName);
+
+  if (cacheKey) {
+    const cached = resolvedTeamIdCache.get(cacheKey);
+    if (cached && Date.now() - cached.timestamp < TEAM_ID_CACHE_TTL_MS) {
+      return cached.id;
+    }
+  }
+
+  const saveAndReturn = (id: string) => {
+    if (cacheKey) {
+      resolvedTeamIdCache.set(cacheKey, { id, timestamp: Date.now() });
+    }
+    return id;
+  };
+
+  // Layer 1: Check ESPN live/cached scoreboards (today, tomorrow, yesterday) on site.api.espn.com
+  // This works 100% on Railway/cloud IPs AND covers any club from any country playing around today!
+  for (const t of cachedTeams.values()) {
+    if (t.id > 0 && t.id < 1_000_000 && isTeamNameMatch(t.name, candidates)) {
+      return saveAndReturn(String(t.id));
+    }
+  }
+
+  try {
+    const now = Date.now();
+    const dates = [0, 1, -1].map((offset) =>
+      new Date(now + offset * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    );
+    const dayLists = await Promise.all(dates.map((d) => getEspnFixturesByDate(d).catch(() => [])));
+    for (const list of dayLists) {
+      for (const f of list) {
+        const hId = Number(f.teams?.home?.id || 0);
+        const aId = Number(f.teams?.away?.id || 0);
+        if (hId > 0 && hId < 1_000_000 && isTeamNameMatch(f.teams?.home?.name || "", candidates)) {
+          return saveAndReturn(String(hId));
+        }
+        if (aId > 0 && aId < 1_000_000 && isTeamNameMatch(f.teams?.away?.name || "", candidates)) {
+          return saveAndReturn(String(aId));
+        }
+      }
+    }
+  } catch {
+    // continue to Layer 2
+  }
+
+  // Layer 2: Cached ESPN Team Directory from site.api.espn.com/{league}/teams
+  try {
+    await ensureEspnTeamDirectory();
+    for (const entry of espnTeamDirectory) {
+      if (isTeamNameMatch(entry.name, candidates) || isTeamNameMatch(entry.shortNorm, candidates)) {
+        return saveAndReturn(entry.id);
+      }
+    }
+  } catch {
+    // continue to Layer 3
+  }
+
+  // Layer 3: ESPN Search API (with realistic browser UA + strict senior men's soccer filter)
+  for (const q of candidates) {
+    try {
+      const searchUrl = `https://site.web.api.espn.com/apis/common/v3/search?query=${encodeURIComponent(
+        q
+      )}&limit=8&type=team`;
+      const searchRes = await fetch(searchUrl, {
+        headers: { "User-Agent": BROWSER_UA, Accept: "application/json" },
+        signal: AbortSignal.timeout(5000),
+      });
+      if (!searchRes.ok) continue;
+      const searchData = (await searchRes.json()) as any;
+      const soccerItems = (searchData.items || []).filter(
+        (it: any) => it.type === "team" && it.sport === "soccer" && !isWomensOrYouthEspnTeam(it)
+      );
+      const exactMatch =
+        soccerItems.find((it: any) => isTeamNameMatch(it.displayName || "", candidates)) ||
+        soccerItems[0];
+      if (exactMatch?.id) {
+        return saveAndReturn(String(exactMatch.id));
+      }
+    } catch {
+      // try next candidate
+    }
+  }
+
+  return null;
+}
+
+function localizeCompetitionShortAr(rawName: string): string {
+  const lower = (rawName || "").toLowerCase();
+  if (lower.includes("intercontinental")) return "كأس القارات للأندية";
+  if (lower.includes("club world cup")) return "كأس العالم للأندية";
+  if (lower.includes("uefa champions")) return "دوري أبطال أوروبا";
+  if (lower.includes("uefa europa conference")) return "دوري المؤتمر الأوروبي";
+  if (lower.includes("uefa europa")) return "الدوري الأوروبي";
+  if (lower.includes("caf champions")) return "دوري أبطال إفريقيا";
+  if (lower.includes("caf confederation")) return "كأس الكونفيدرالية الإفريقية";
+  if (lower.includes("afc champions")) return "دوري أبطال آسيا";
+  if (lower.includes("premier league") && lower.includes("english")) return "الدوري الإنجليزي الممتاز";
+  if (lower === "english premier league" || lower === "premier league") return "الدوري الإنجليزي الممتاز";
+  if (lower.includes("laliga") || lower.includes("la liga")) return "الدوري الإسباني";
+  if (lower.includes("copa del rey")) return "كأس ملك إسبانيا";
+  if (lower.includes("fa cup")) return "كأس الاتحاد الإنجليزي";
+  if (lower.includes("carabao") || lower.includes("efl cup")) return "كأس الرابطة الإنجليزية";
+  if (lower.includes("serie a") && !lower.includes("brazil")) return "الدوري الإيطالي";
+  if (lower.includes("coppa italia")) return "كأس إيطاليا";
+  if (lower.includes("bundesliga")) return "الدوري الألماني";
+  if (lower.includes("dfb-pokal") || lower.includes("dfb pokal")) return "كأس ألمانيا";
+  if (lower.includes("ligue 1")) return "الدوري الفرنسي";
+  if (lower.includes("coupe de france")) return "كأس فرنسا";
+  if (lower.includes("south african")) return "الدوري الجنوب إفريقي";
+  if (lower.includes("saudi")) return "دوري روشن السعودي";
+  if (lower.includes("botola") || lower.includes("moroccan")) return "البطولة المغربية";
+  if (lower.includes("egyptian")) return "الدوري المصري الممتاز";
+  if (lower.includes("club friendly") || lower.includes("friendly")) return "مباراة ودية";
+  return rawName || "المسابقات الرسمية";
+}
+
+function localizeOpponentNameAr(rawOppName: string): string {
+  const oppKey = (rawOppName || "").toLowerCase().trim();
+  if (ARABIC_CLUB_NAMES[oppKey]) return ARABIC_CLUB_NAMES[oppKey];
+  // Only check exact normalized match or long keys (>= 6 chars) to prevent "paris" matching "Paris FC"
+  const sortedKeys = Object.keys(ARABIC_CLUB_NAMES).sort((a, b) => b.length - a.length);
+  for (const k of sortedKeys) {
+    if (oppKey === k) return ARABIC_CLUB_NAMES[k];
+    if (k.length >= 6 && oppKey.includes(k)) {
+      if (k === "paris saint-germain" || k === "paris saint germain") return ARABIC_CLUB_NAMES[k];
+      if (!oppKey.includes("paris fc")) return ARABIC_CLUB_NAMES[k];
+    }
+  }
+  return rawOppName;
+}
 
 export async function fetchRealTeamRecentForm(
   teamName: string,
-  _teamLogo?: string
+  _teamLogo?: string,
+  preferredTeamId?: string | number
 ): Promise<RealTeamFormResult | null> {
-  const cleanKey = teamName.toLowerCase().trim();
+  const cleanKey = `${teamName.toLowerCase().trim()}::${preferredTeamId || ""}`;
   const cached = teamFormCache.get(cleanKey);
   if (cached && Date.now() - cached.timestamp < TEAM_FORM_CACHE_TTL_MS) {
     return cached.data;
   }
 
   try {
-    const englishSearchName = resolveTeamEnglishSearchName(teamName);
+    const teamId = await resolveEspnTeamId(teamName, preferredTeamId);
+    if (!teamId) return null;
 
-    // 1. Search ESPN for team
-    const searchUrl = `https://site.web.api.espn.com/apis/common/v3/search?query=${encodeURIComponent(
-      englishSearchName
-    )}&limit=5&type=team`;
-    const searchRes = await fetch(searchUrl, { headers: { "User-Agent": "MatchZone/1.0" } });
-    if (!searchRes.ok) return null;
-    const searchData = (await searchRes.json()) as any;
-    let teamItem =
-      searchData.items?.find((it: any) => it.type === "team" && it.sport === "soccer") ||
-      searchData.items?.[0];
-
-    // Fallback search with original teamName if needed
-    if (!teamItem?.id && englishSearchName !== teamName) {
-      try {
-        const fallbackUrl = `https://site.web.api.espn.com/apis/common/v3/search?query=${encodeURIComponent(
-          teamName
-        )}&limit=5&type=team`;
-        const fbRes = await fetch(fallbackUrl, { headers: { "User-Agent": "MatchZone/1.0" } });
-        if (fbRes.ok) {
-          const fbData = (await fbRes.json()) as any;
-          teamItem =
-            fbData.items?.find((it: any) => it.type === "team" && it.sport === "soccer") ||
-            fbData.items?.[0];
-        }
-      } catch (_) {}
-    }
-
-    if (!teamItem || !teamItem.id) return null;
-
-    const teamId = String(teamItem.id);
-
-    // 2. Fetch team's schedule
+    // Fetch team's real schedule across ALL competitions on site.api.espn.com
     const schedUrl = `https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/${teamId}/schedule`;
-    const schedRes = await fetch(schedUrl, { headers: { "User-Agent": "MatchZone/1.0" } });
+    const schedRes = await fetch(schedUrl, {
+      headers: { "User-Agent": BROWSER_UA },
+      signal: AbortSignal.timeout(7000),
+    });
     if (!schedRes.ok) return null;
     const schedData = (await schedRes.json()) as any;
 
-    let completed = (schedData.events || []).filter(
-      (e: any) => e.competitions?.[0]?.status?.type?.completed === true
-    );
+    const nowMs = Date.now();
+    const isValidCompleted = (e: any) =>
+      e?.competitions?.[0]?.status?.type?.completed === true &&
+      new Date(e.date).getTime() <= nowMs;
 
-    // If fewer than 5 completed, append previous season
-    if (completed.length < 5) {
-      try {
-        const prevRes = await fetch(`${schedUrl}?season=2025`, { headers: { "User-Agent": "MatchZone/1.0" } });
-        if (prevRes.ok) {
-          const prevData = (await prevRes.json()) as any;
-          const prevComp = (prevData.events || []).filter(
-            (e: any) => e.competitions?.[0]?.status?.type?.completed === true
-          );
-          completed = [...completed, ...prevComp];
-        }
-      } catch (_) {}
+    const byEventId = new Map<string, any>();
+    for (const e of (schedData.events || []).filter(isValidCompleted)) {
+      byEventId.set(String(e.id), e);
     }
 
+    // If fewer than 5 completed, append previous season dynamically
+    if (byEventId.size < 5) {
+      const prevSeason = new Date().getFullYear() - 1;
+      try {
+        const prevRes = await fetch(`${schedUrl}?season=${prevSeason}`, {
+          headers: { "User-Agent": BROWSER_UA },
+          signal: AbortSignal.timeout(6000),
+        });
+        if (prevRes.ok) {
+          const prevData = (await prevRes.json()) as any;
+          for (const e of (prevData.events || []).filter(isValidCompleted)) {
+            if (!byEventId.has(String(e.id))) {
+              byEventId.set(String(e.id), e);
+            }
+          }
+        }
+      } catch {
+        // ignore previous season error
+      }
+    }
+
+    const completed = Array.from(byEventId.values());
     if (completed.length === 0) return null;
 
-    // Sort descending by date (most recent first)
+    // Sort descending by date (most recent real match first)
     completed.sort(
       (a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime()
     );
@@ -2636,8 +2913,8 @@ export async function fetchRealTeamRecentForm(
         comp?.competitors?.find((c: any) => String(c.id) !== teamId) ||
         comp?.competitors?.[1];
 
-      const myScore = parseInt(me?.score?.displayValue || "0", 10);
-      const oppScore = parseInt(opp?.score?.displayValue || "0", 10);
+      const myScore = parseInt(me?.score?.displayValue ?? me?.score?.value ?? "0", 10) || 0;
+      const oppScore = parseInt(opp?.score?.displayValue ?? opp?.score?.value ?? "0", 10) || 0;
       goalsScored += myScore;
       goalsConceded += oppScore;
 
@@ -2654,11 +2931,7 @@ export async function fetchRealTeamRecentForm(
 
       const isHome = me?.homeAway === "home";
       const rawOppName = opp?.team?.displayName || "المنافس";
-      const oppKey = rawOppName.toLowerCase().trim();
-      const arabicOpp =
-        ARABIC_CLUB_NAMES[oppKey] ||
-        Object.entries(ARABIC_CLUB_NAMES).find(([k]) => oppKey.includes(k))?.[1] ||
-        rawOppName;
+      const arabicOpp = localizeOpponentNameAr(rawOppName);
 
       const oppLogo =
         opp?.team?.logos?.[0]?.href ||
@@ -2666,10 +2939,9 @@ export async function fetchRealTeamRecentForm(
         resolveTeamBadge(opp?.team, rawOppName) ||
         "";
 
-      const compName =
-        e.league?.name ||
-        comp?.league?.name ||
-        "المسابقات الرسمية";
+      const compName = localizeCompetitionShortAr(
+        e.league?.name || comp?.league?.name || "المسابقات الرسمية"
+      );
 
       return {
         date: formatArabicRelativeDate(e.date),
@@ -2677,7 +2949,8 @@ export async function fetchRealTeamRecentForm(
         opponent: arabicOpp,
         opponentLogo: oppLogo,
         result,
-        score: isHome ? `${myScore} - ${oppScore}` : `${oppScore} - ${myScore}`,
+        // Always show this team's score first so W/D/L matches the scoreline at a glance
+        score: `${myScore} - ${oppScore}`,
         competition: compName,
         isHome,
       };
@@ -2707,7 +2980,9 @@ export async function fetchRealTeamRecentForm(
 export async function fetchRealMatchH2H(
   homeName: string,
   awayName: string,
-  competitionName = "المسابقات الرسمية"
+  competitionName = "المسابقات الرسمية",
+  preferredHomeId?: string | number,
+  preferredAwayId?: string | number
 ): Promise<RealH2HResult | null> {
   const h2hKey = `${homeName.toLowerCase()}_vs_${awayName.toLowerCase()}`;
   const cached = H2H_CACHE.get(h2hKey);
@@ -2716,129 +2991,117 @@ export async function fetchRealMatchH2H(
   }
 
   try {
-    const homeSearchName = resolveTeamEnglishSearchName(homeName);
-    const awaySearchName = resolveTeamEnglishSearchName(awayName);
+    const [homeTeamId, awayTeamId] = await Promise.all([
+      resolveEspnTeamId(homeName, preferredHomeId),
+      resolveEspnTeamId(awayName, preferredAwayId),
+    ]);
 
-    // Search ESPN team search for home team to find schedule against away team
-    const searchUrl = `https://site.web.api.espn.com/apis/common/v3/search?query=${encodeURIComponent(
-      homeSearchName
-    )}&limit=5&type=team`;
-    const searchRes = await fetch(searchUrl, { headers: { "User-Agent": "MatchZone/1.0" } });
-    if (searchRes.ok) {
-      const sData = (await searchRes.json()) as any;
-      const teamItem =
-        sData.items?.find((it: any) => it.type === "team" && it.sport === "soccer") ||
-        sData.items?.[0];
-      if (teamItem && teamItem.id) {
-        // Query current schedule and previous season
-        const [schedResCurrent, schedResPrev] = await Promise.all([
-          fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/${teamItem.id}/schedule`, {
-            headers: { "User-Agent": "MatchZone/1.0" },
-          }).catch(() => null),
-          fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/${teamItem.id}/schedule?season=2025`, {
-            headers: { "User-Agent": "MatchZone/1.0" },
-          }).catch(() => null),
-        ]);
+    if (homeTeamId) {
+      const currentYear = new Date().getFullYear();
+      const [schedCur, schedPrev1, schedPrev2] = await Promise.all([
+        fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/${homeTeamId}/schedule`, {
+          headers: { "User-Agent": BROWSER_UA },
+          signal: AbortSignal.timeout(7000),
+        }).catch(() => null),
+        fetch(
+          `https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/${homeTeamId}/schedule?season=${currentYear - 1}`,
+          { headers: { "User-Agent": BROWSER_UA }, signal: AbortSignal.timeout(6000) }
+        ).catch(() => null),
+        fetch(
+          `https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/${homeTeamId}/schedule?season=${currentYear - 2}`,
+          { headers: { "User-Agent": BROWSER_UA }, signal: AbortSignal.timeout(6000) }
+        ).catch(() => null),
+      ]);
 
-        const eventsCurrent = schedResCurrent?.ok ? ((await schedResCurrent.json()) as any).events || [] : [];
-        const eventsPrev = schedResPrev?.ok ? ((await schedResPrev.json()) as any).events || [] : [];
-        const allEvents = [...eventsCurrent, ...eventsPrev];
+      const rawLists = await Promise.all([
+        schedCur?.ok ? schedCur.json().then((j: any) => j.events || []).catch(() => []) : [],
+        schedPrev1?.ok ? schedPrev1.json().then((j: any) => j.events || []).catch(() => []) : [],
+        schedPrev2?.ok ? schedPrev2.json().then((j: any) => j.events || []).catch(() => []) : [],
+      ]);
 
-        const awayNorm = awayName.toLowerCase().trim();
-        const awaySearchNorm = awaySearchName.toLowerCase().trim();
+      const awayCandidates = [awayName, resolveTeamEnglishSearchName(awayName)].filter(Boolean);
+      const uniqueEvents = new Map<string, any>();
 
-        const h2hEvents = allEvents.filter((e: any) => {
-          const isCompleted = e.competitions?.[0]?.status?.type?.completed === true;
-          if (!isCompleted) return false;
+      for (const list of rawLists) {
+        for (const e of list) {
+          if (e?.competitions?.[0]?.status?.type?.completed !== true) continue;
           const opp = e.competitions?.[0]?.competitors?.find(
-            (c: any) => String(c.id) !== String(teamItem.id)
+            (c: any) => String(c.id) !== homeTeamId
           );
-          const oppName = (opp?.team?.displayName || "").toLowerCase();
-          return (
-            oppName.includes(awayNorm) ||
-            awayNorm.includes(oppName) ||
-            oppName.includes(awaySearchNorm) ||
-            awaySearchNorm.includes(oppName)
-          );
-        });
+          if (!opp) continue;
+          const matchesAway =
+            (awayTeamId && String(opp.id) === awayTeamId) ||
+            isTeamNameMatch(opp?.team?.displayName || "", awayCandidates);
+          if (matchesAway && !uniqueEvents.has(String(e.id))) {
+            uniqueEvents.set(String(e.id), e);
+          }
+        }
+      }
 
-        if (h2hEvents.length > 0) {
-          let homeWins = 0;
-          let draws = 0;
-          let awayWins = 0;
-          const matches: RealH2HMatchItem[] = [];
+      const h2hEvents = Array.from(uniqueEvents.values()).sort(
+        (a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime()
+      );
 
-          for (const ev of h2hEvents.slice(0, 5)) {
-            const comp = ev.competitions[0];
-            const homeC = comp.competitors.find((c: any) => c.homeAway === "home") || comp.competitors[0];
-            const awayC = comp.competitors.find((c: any) => c.homeAway === "away") || comp.competitors[1];
+      if (h2hEvents.length > 0) {
+        let homeWins = 0;
+        let draws = 0;
+        let awayWins = 0;
+        const matches: RealH2HMatchItem[] = [];
 
-            const hS = parseInt(homeC?.score?.displayValue || "0", 10);
-            const aS = parseInt(awayC?.score?.displayValue || "0", 10);
-            let winner: "home" | "away" | "draw" = "draw";
-            if (hS > aS) {
-              winner = "home";
-              homeWins++;
-            } else if (aS > hS) {
-              winner = "away";
-              awayWins++;
-            } else {
-              draws++;
-            }
+        for (const ev of h2hEvents.slice(0, 5)) {
+          const comp = ev.competitions[0];
+          const matchHomeC = comp.competitors.find((c: any) => c.homeAway === "home") || comp.competitors[0];
+          const matchAwayC = comp.competitors.find((c: any) => c.homeAway === "away") || comp.competitors[1];
 
-            const d = new Date(ev.date);
-            const dateStr = `${d.getDate().toString().padStart(2, "0")}/${(d.getMonth() + 1)
-              .toString()
-              .padStart(2, "0")}/${d.getFullYear()}`;
+          const hS = parseInt(matchHomeC?.score?.displayValue ?? matchHomeC?.score?.value ?? "0", 10) || 0;
+          const aS = parseInt(matchAwayC?.score?.displayValue ?? matchAwayC?.score?.value ?? "0", 10) || 0;
 
-            matches.push({
-              date: dateStr,
-              competition: ev.league?.name || comp.league?.name || competitionName,
-              homeTeam: homeC?.team?.displayName || homeName,
-              awayTeam: awayC?.team?.displayName || awayName,
-              homeScore: hS,
-              awayScore: aS,
-              winner,
-            });
+          // Determine winner in that match AND attribute summary counts to CURRENT homeTeamId vs awayTeamId
+          let winner: "home" | "away" | "draw" = "draw";
+          const currentHomeWasVenueHome = String(matchHomeC?.id) === homeTeamId;
+          if (hS > aS) {
+            winner = "home";
+            if (currentHomeWasVenueHome) homeWins++;
+            else awayWins++;
+          } else if (aS > hS) {
+            winner = "away";
+            if (currentHomeWasVenueHome) awayWins++;
+            else homeWins++;
+          } else {
+            draws++;
           }
 
-          const total = matches.length;
-          const homeWinPct = Math.round((homeWins / total) * 100);
-          const drawPct = Math.round((draws / total) * 100);
-          const awayWinPct = 100 - homeWinPct - drawPct;
-
-          const res: RealH2HResult = {
-            summary: {
-              homeWins,
-              draws,
-              awayWins,
-              total,
-              homeWinPct,
-              drawPct,
-              awayWinPct,
-            },
-            matches,
-          };
-
-          H2H_CACHE.set(h2hKey, { data: res, timestamp: Date.now() });
-          return res;
+          matches.push({
+            date: formatArabicRelativeDate(ev.date),
+            competition: localizeCompetitionShortAr(ev.league?.name || comp.league?.name || competitionName),
+            homeTeam: localizeOpponentNameAr(matchHomeC?.team?.displayName || homeName),
+            awayTeam: localizeOpponentNameAr(matchAwayC?.team?.displayName || awayName),
+            homeScore: hS,
+            awayScore: aS,
+            winner,
+          });
         }
 
-        // Clean empty result when no previous matches in recent seasons
-        const emptyResult: RealH2HResult = {
+        const total = matches.length;
+        const homeWinPct = Math.round((homeWins / total) * 100);
+        const drawPct = Math.round((draws / total) * 100);
+        const awayWinPct = Math.max(0, 100 - homeWinPct - drawPct);
+
+        const res: RealH2HResult = {
           summary: {
-            homeWins: 0,
-            draws: 0,
-            awayWins: 0,
-            total: 0,
-            homeWinPct: 0,
-            drawPct: 0,
-            awayWinPct: 0,
+            homeWins,
+            draws,
+            awayWins,
+            total,
+            homeWinPct,
+            drawPct,
+            awayWinPct,
           },
-          matches: [],
+          matches,
         };
-        H2H_CACHE.set(h2hKey, { data: emptyResult, timestamp: Date.now() });
-        return emptyResult;
+
+        H2H_CACHE.set(h2hKey, { data: res, timestamp: Date.now() });
+        return res;
       }
     }
   } catch (err) {
@@ -2872,31 +3135,45 @@ export async function getMatchRealFormAndH2H(
   let resolvedHome = homeName;
   let resolvedAway = awayName;
   let resolvedComp = competitionName;
+  let espnHomeId: number | undefined;
+  let espnAwayId: number | undefined;
 
-  // If names not provided, resolve fixture from matchora or espn
   const numId = parseInt(String(fixtureId), 10);
-  if (!resolvedHome || !resolvedAway) {
+  if (!isNaN(numId)) {
     try {
-      if (!isNaN(numId)) {
-        const fixture = (await getMatchoraFixtureById(numId)) || (await getEspnMatchById(numId));
-        if (fixture) {
-          resolvedHome = resolvedHome || fixture.teams?.home?.name;
-          resolvedAway = resolvedAway || fixture.teams?.away?.name;
-          resolvedComp = resolvedComp || fixture.league?.name;
+      const espnFix = await getEspnMatchById(numId);
+      if (espnFix) {
+        resolvedHome = resolvedHome || espnFix.teams?.home?.name;
+        resolvedAway = resolvedAway || espnFix.teams?.away?.name;
+        resolvedComp = resolvedComp || espnFix.league?.name;
+        if (espnFix.teams?.home?.id && espnFix.teams.home.id < 1_000_000) {
+          espnHomeId = espnFix.teams.home.id;
+        }
+        if (espnFix.teams?.away?.id && espnFix.teams.away.id < 1_000_000) {
+          espnAwayId = espnFix.teams.away.id;
+        }
+      } else if (!resolvedHome || !resolvedAway) {
+        const mFix = await getMatchoraFixtureById(numId);
+        if (mFix) {
+          resolvedHome = resolvedHome || mFix.teams?.home?.name;
+          resolvedAway = resolvedAway || mFix.teams?.away?.name;
+          resolvedComp = resolvedComp || mFix.league?.name;
         }
       }
-    } catch (_) {}
+    } catch {
+      // ignore
+    }
   }
 
   if (!resolvedHome || !resolvedAway) {
     return { homeForm: null, awayForm: null, h2h: null };
   }
 
-  // Fetch home and away form in parallel
+  // Fetch home form, away form, and H2H in parallel
   const [homeForm, awayForm, h2h] = await Promise.all([
-    fetchRealTeamRecentForm(resolvedHome),
-    fetchRealTeamRecentForm(resolvedAway),
-    fetchRealMatchH2H(resolvedHome, resolvedAway, resolvedComp),
+    fetchRealTeamRecentForm(resolvedHome, undefined, espnHomeId),
+    fetchRealTeamRecentForm(resolvedAway, undefined, espnAwayId),
+    fetchRealMatchH2H(resolvedHome, resolvedAway, resolvedComp, espnHomeId, espnAwayId),
   ]);
 
   return { homeForm, awayForm, h2h };

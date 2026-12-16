@@ -67,8 +67,6 @@ import {
   resolveMatchCommentator,
   isBrazilianMatch,
   parseMatchGoalScorers,
-  getTeamRecentForm,
-  getPreMatchH2H,
   type TeamFormResult,
   type H2HResult,
   type FormMatchItem,
@@ -3085,6 +3083,8 @@ interface PreMatchStatisticsProps {
   matchId?: string | number;
   homeName: string;
   awayName: string;
+  rawHomeName?: string;
+  rawAwayName?: string;
   homeLogo?: string;
   awayLogo?: string;
   competitionName: string;
@@ -3094,57 +3094,141 @@ function PreMatchStatistics({
   matchId,
   homeName,
   awayName,
+  rawHomeName,
+  rawAwayName,
   homeLogo,
   awayLogo,
   competitionName,
 }: PreMatchStatisticsProps) {
+  const [loadingStats, setLoadingStats] = useState(true);
   const [realStats, setRealStats] = useState<{
     homeForm: TeamFormResult | null;
     awayForm: TeamFormResult | null;
     h2h: H2HResult | null;
   } | null>(null);
 
+  const queryHome = rawHomeName || homeName;
+  const queryAway = rawAwayName || awayName;
+
   useEffect(() => {
     let active = true;
-    loadMatchFormAndH2H(matchId || '', homeName, awayName, competitionName)
+    setLoadingStats(true);
+    loadMatchFormAndH2H(matchId || '', queryHome, queryAway, competitionName)
       .then((res) => {
-        if (active && res) {
-          setRealStats(res);
+        if (active) {
+          setRealStats(res || { homeForm: null, awayForm: null, h2h: null });
+          setLoadingStats(false);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) {
+          setRealStats({ homeForm: null, awayForm: null, h2h: null });
+          setLoadingStats(false);
+        }
+      });
     return () => {
       active = false;
     };
-  }, [matchId, homeName, awayName, competitionName]);
+  }, [matchId, queryHome, queryAway, competitionName]);
 
-  const fallbackHomeForm = useMemo(
-    () => getTeamRecentForm(homeName, true, competitionName, homeLogo),
-    [homeName, competitionName, homeLogo]
+  const homeForm = realStats?.homeForm && realStats.homeForm.matches?.length > 0 ? realStats.homeForm : null;
+  const awayForm = realStats?.awayForm && realStats.awayForm.matches?.length > 0 ? realStats.awayForm : null;
+  const h2h = realStats?.h2h || {
+    summary: { homeWins: 0, draws: 0, awayWins: 0, total: 0, homeWinPct: 0, drawPct: 0, awayWinPct: 0 },
+    matches: [],
+  };
+
+  const renderTeamFormCard = (
+    teamDisplayName: string,
+    teamLogoUrl: string | undefined,
+    form: TeamFormResult | null
+  ) => (
+    <div className="info-card form-team-card">
+      <div className="form-card-header">
+        <div className="form-team-ident">
+          {teamLogoUrl && (
+            <img
+              src={teamLogoUrl}
+              alt={teamDisplayName}
+              className="form-team-crest-sm"
+              onError={(e) => {
+                (e.currentTarget as HTMLElement).style.display = 'none';
+              }}
+            />
+          )}
+          <div>
+            <h4 className="form-team-title">آخر 5 مباريات لـ {teamDisplayName}</h4>
+            {form && form.formBadges.length > 0 && (
+              <div className="form-badges-row">
+                {form.formBadges.map((badge, idx) => (
+                  <span
+                    key={idx}
+                    className={`form-badge-pill ${badge === 'W' ? 'win' : badge === 'D' ? 'draw' : 'loss'}`}
+                    title={badge === 'W' ? 'فوز' : badge === 'D' ? 'تعادل' : 'خسارة'}
+                  >
+                    {badge === 'W' ? 'ف' : badge === 'D' ? 'ت' : 'خ'}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+        {form && (
+          <div className="form-stats-summary">
+            <span className="stat-highlight green">{form.stats.wins} فوز</span>
+            <span className="stat-highlight yellow">{form.stats.draws} تعادل</span>
+            <span className="stat-highlight red">{form.stats.losses} هزيمة</span>
+          </div>
+        )}
+      </div>
+
+      {loadingStats ? (
+        <div style={{ padding: '16px 0' }}>
+          <LoadingSkeleton rows={5} />
+        </div>
+      ) : form && form.matches.length > 0 ? (
+        <div className="form-matches-list">
+          {form.matches.map((item, idx) => (
+            <div key={idx} className="form-match-row">
+              <div className="form-match-date-badge">
+                <span className={`result-mini-badge ${item.result === 'W' ? 'win' : item.result === 'D' ? 'draw' : 'loss'}`}>
+                  {item.result === 'W' ? 'فوز' : item.result === 'D' ? 'تعادل' : 'خسارة'}
+                </span>
+                <span className="form-item-date">{item.date}</span>
+              </div>
+              <div className="form-match-opp">
+                {item.opponentLogo && (
+                  <img
+                    src={item.opponentLogo}
+                    alt={item.opponent}
+                    className="opp-crest"
+                    onError={(e) => {
+                      (e.currentTarget as HTMLElement).style.display = 'none';
+                    }}
+                  />
+                )}
+                <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                  <span className="opp-name">{item.opponent}</span>
+                  {item.competition && (
+                    <span style={{ fontSize: 11, color: 'hsl(var(--muted-foreground))' }}>
+                      {item.competition}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="form-match-score">
+                <span className="score-val" dir="ltr">{item.score}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div style={{ padding: '24px 14px', textAlign: 'center', color: 'hsl(var(--muted-foreground))', fontSize: 13 }}>
+          لا تتوفر بيانات آخر 5 مباريات رسمية لهذا الفريق حالياً.
+        </div>
+      )}
+    </div>
   );
-  const fallbackAwayForm = useMemo(
-    () => getTeamRecentForm(awayName, false, competitionName, awayLogo),
-    [awayName, competitionName, awayLogo]
-  );
-  const fallbackH2H = useMemo(
-    () => getPreMatchH2H(homeName, awayName, competitionName),
-    [homeName, awayName, competitionName]
-  );
-
-  const homeForm: TeamFormResult =
-    realStats?.homeForm?.matches && realStats.homeForm.matches.length > 0
-      ? realStats.homeForm
-      : fallbackHomeForm;
-
-  const awayForm: TeamFormResult =
-    realStats?.awayForm?.matches && realStats.awayForm.matches.length > 0
-      ? realStats.awayForm
-      : fallbackAwayForm;
-
-  const h2h: H2HResult =
-    realStats?.h2h !== undefined && realStats?.h2h !== null
-      ? realStats.h2h
-      : fallbackH2H;
 
   return (
     <div className="pre-match-stats-root" dir="rtl" data-testid="pre-match-stats-widget">
@@ -3157,12 +3241,16 @@ function PreMatchStatistics({
           </div>
           <span className="pre-stat-sub">
             {h2h.summary?.total > 0
-              ? `آخر ${h2h.summary.total} مواجهات مسجلة`
+              ? `آخر ${h2h.summary.total} مواجهات رسمية مسجلة`
               : 'سجل المواجهات المباشرة'}
           </span>
         </div>
 
-        {h2h.matches && h2h.matches.length > 0 ? (
+        {loadingStats ? (
+          <div style={{ padding: '14px 0' }}>
+            <LoadingSkeleton rows={3} />
+          </div>
+        ) : h2h.matches && h2h.matches.length > 0 ? (
           <>
             {/* Win / Draw / Loss distribution overview */}
             <div className="h2h-distribution-container">
@@ -3239,139 +3327,10 @@ function PreMatchStatistics({
         )}
       </div>
 
-      {/* 2. Recent Form: Last 5 matches for each team (سجل آخر 5 مباريات) */}
+      {/* 2. Recent Form: Real Last 5 matches for each team (سجل آخر 5 مباريات) */}
       <div className="recent-form-grid">
-        {/* Home Team Form */}
-        <div className="info-card form-team-card">
-          <div className="form-card-header">
-            <div className="form-team-ident">
-              {homeLogo && (
-                <img
-                  src={homeLogo}
-                  alt={homeName}
-                  className="form-team-crest-sm"
-                  onError={(e) => {
-                    (e.currentTarget as HTMLElement).style.display = 'none';
-                  }}
-                />
-              )}
-              <div>
-                <h4 className="form-team-title">آخر 5 مباريات لـ {homeName}</h4>
-                <div className="form-badges-row">
-                  {homeForm.formBadges.map((badge, idx) => (
-                    <span
-                      key={idx}
-                      className={`form-badge-pill ${badge === 'W' ? 'win' : badge === 'D' ? 'draw' : 'loss'}`}
-                      title={badge === 'W' ? 'فوز' : badge === 'D' ? 'تعادل' : 'خسارة'}
-                    >
-                      {badge === 'W' ? 'ف' : badge === 'D' ? 'ت' : 'خ'}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <div className="form-stats-summary">
-              <span className="stat-highlight green">{homeForm.stats.wins} فوز</span>
-              <span className="stat-highlight yellow">{homeForm.stats.draws} تعادل</span>
-              <span className="stat-highlight red">{homeForm.stats.losses} هزيمة</span>
-            </div>
-          </div>
-
-          <div className="form-matches-list">
-            {homeForm.matches.map((item, idx) => (
-              <div key={idx} className="form-match-row">
-                <div className="form-match-date-badge">
-                  <span className={`result-mini-badge ${item.result === 'W' ? 'win' : item.result === 'D' ? 'draw' : 'loss'}`}>
-                    {item.result === 'W' ? 'فوز' : item.result === 'D' ? 'تعادل' : 'خسارة'}
-                  </span>
-                  <span className="form-item-date">{item.date}</span>
-                </div>
-                <div className="form-match-opp">
-                  {item.opponentLogo && (
-                    <img
-                      src={item.opponentLogo}
-                      alt={item.opponent}
-                      className="opp-crest"
-                      onError={(e) => {
-                        (e.currentTarget as HTMLElement).style.display = 'none';
-                      }}
-                    />
-                  )}
-                  <span className="opp-name">{item.opponent}</span>
-                </div>
-                <div className="form-match-score">
-                  <span className="score-val" dir="ltr">{item.score}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Away Team Form */}
-        <div className="info-card form-team-card">
-          <div className="form-card-header">
-            <div className="form-team-ident">
-              {awayLogo && (
-                <img
-                  src={awayLogo}
-                  alt={awayName}
-                  className="form-team-crest-sm"
-                  onError={(e) => {
-                    (e.currentTarget as HTMLElement).style.display = 'none';
-                  }}
-                />
-              )}
-              <div>
-                <h4 className="form-team-title">آخر 5 مباريات لـ {awayName}</h4>
-                <div className="form-badges-row">
-                  {awayForm.formBadges.map((badge, idx) => (
-                    <span
-                      key={idx}
-                      className={`form-badge-pill ${badge === 'W' ? 'win' : badge === 'D' ? 'draw' : 'loss'}`}
-                      title={badge === 'W' ? 'فوز' : badge === 'D' ? 'تعادل' : 'خسارة'}
-                    >
-                      {badge === 'W' ? 'ف' : badge === 'D' ? 'ت' : 'خ'}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <div className="form-stats-summary">
-              <span className="stat-highlight green">{awayForm.stats.wins} فوز</span>
-              <span className="stat-highlight yellow">{awayForm.stats.draws} تعادل</span>
-              <span className="stat-highlight red">{awayForm.stats.losses} هزيمة</span>
-            </div>
-          </div>
-
-          <div className="form-matches-list">
-            {awayForm.matches.map((item, idx) => (
-              <div key={idx} className="form-match-row">
-                <div className="form-match-date-badge">
-                  <span className={`result-mini-badge ${item.result === 'W' ? 'win' : item.result === 'D' ? 'draw' : 'loss'}`}>
-                    {item.result === 'W' ? 'فوز' : item.result === 'D' ? 'تعادل' : 'خسارة'}
-                  </span>
-                  <span className="form-item-date">{item.date}</span>
-                </div>
-                <div className="form-match-opp">
-                  {item.opponentLogo && (
-                    <img
-                      src={item.opponentLogo}
-                      alt={item.opponent}
-                      className="opp-crest"
-                      onError={(e) => {
-                        (e.currentTarget as HTMLElement).style.display = 'none';
-                      }}
-                    />
-                  )}
-                  <span className="opp-name">{item.opponent}</span>
-                </div>
-                <div className="form-match-score">
-                  <span className="score-val" dir="ltr">{item.score}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        {renderTeamFormCard(homeName, homeLogo, homeForm)}
+        {renderTeamFormCard(awayName, awayLogo, awayForm)}
       </div>
     </div>
   );
@@ -3860,6 +3819,8 @@ function MatchDetailsPage() {
                   matchId={match.id}
                   homeName={homeName}
                   awayName={awayName}
+                  rawHomeName={match.homeName || match.home}
+                  rawAwayName={match.awayName || match.away}
                   homeLogo={homeLogo}
                   awayLogo={awayLogo}
                   competitionName={compInfo.competitionName}
@@ -3896,6 +3857,8 @@ function MatchDetailsPage() {
                 matchId={match.id}
                 homeName={homeName}
                 awayName={awayName}
+                rawHomeName={match.homeName || match.home}
+                rawAwayName={match.awayName || match.away}
                 homeLogo={homeLogo}
                 awayLogo={awayLogo}
                 competitionName={compInfo.competitionName}
