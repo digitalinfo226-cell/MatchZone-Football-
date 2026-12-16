@@ -746,6 +746,20 @@ const VENUE_TRANSLATIONS: Record<string, string> = {
   "hazza bin zayed": "استاد هزاع بن زايد",
   "rashid stadium": "استاد راشد",
   "jassim bin hamad": "استاد جاسم بن حمد",
+  "ahmad bin ali": "ملعب أحمد بن علي",
+  "ahmed bin ali": "ملعب أحمد بن علي",
+  "lusail": "ملعب لوسيل",
+  "al bayt": "ملعب البيت",
+  "education city": "ملعب المدينة التعليمية",
+  "khalifa international": "استاد خليفة الدولي",
+  "stadium 974": "استاد 974",
+  "974 stadium": "استاد 974",
+  "al janoub": "استاد الجنوب",
+  "al thumama": "استاد الثمامة",
+  "metlife": "ملعب ميتلايف",
+  "hard rock": "ملعب هارد روك",
+  "sofi stadium": "ملعب صوفي",
+  "mercedes-benz stadium": "ملعب مرسيدس بنز",
   "hamadi agrebi": "الملعب الأولمبي حمادي العقربي",
   "rades": "الملعب الأولمبي حمادي العقربي",
   "5 juillet": "ملعب 5 جويلية 1962"
@@ -798,81 +812,31 @@ export function resolveMatchStadium(params: {
   competitionName?: string | null;
 }): string {
   const rawVenue = (params.venue || '').trim();
-  const home = (params.homeName || '').toLowerCase().trim();
+  const vLower = rawVenue.toLowerCase();
 
-  const getStadium = (): string => {
-    // 1. If explicit venue given and it's NOT a generic or placeholder
-    if (
-      rawVenue &&
-      rawVenue !== 'الملعب الرئيسي' &&
-      rawVenue !== 'Main Stadium' &&
-      rawVenue !== 'Unknown' &&
-      rawVenue !== 'TBD' &&
-      rawVenue !== 'الملعب الأولمبي الدولي' &&
-      !rawVenue.includes('???')
-    ) {
-      const vLower = rawVenue.toLowerCase();
-      for (const [key, arabicName] of Object.entries(VENUE_TRANSLATIONS)) {
-        if (vLower.includes(key)) {
-          return arabicName;
-        }
-      }
-      // Return original clean venue if descriptive
-      return rawVenue;
-    }
+  // STRICT RULE: Only show an authentic stadium provided by real match API data.
+  // Never guess a club's domestic home ground or fabricate a demo stadium!
+  if (
+    !rawVenue ||
+    rawVenue === 'غير معروف' ||
+    rawVenue === 'الملعب الرئيسي' ||
+    rawVenue === 'الملعب الأولمبي الدولي' ||
+    vLower === 'main stadium' ||
+    vLower === 'unknown' ||
+    vLower === 'tbd' ||
+    vLower === 'n/a' ||
+    rawVenue.includes('???')
+  ) {
+    return 'غير معروف';
+  }
 
-    // 2. Lookup by home team official home ground
-    for (const [key, stadium] of Object.entries(TEAM_STADIUMS)) {
-      if (home.includes(key) || key.includes(home)) {
-        return stadium;
-      }
+  for (const [key, arabicName] of Object.entries(VENUE_TRANSLATIONS)) {
+    if (vLower.includes(key)) {
+      return cleanStadiumString(arabicName);
     }
+  }
 
-    // 3. Special fallback for Gibraltar vs Liechtenstein
-    if (home.includes('gibraltar') || home.includes('جبل طارق')) {
-      return 'ملعب فيكتوريا';
-    }
-    if (home.includes('liechtenstein') || home.includes('ليختنشتاين')) {
-      return 'ملعب راين بارك';
-    }
-
-    // 4. Fallback: if home team is a known club, generate authentic club home ground instead of false national stadium
-    if (params.homeName && params.homeName.trim() && !params.homeName.toLowerCase().includes('team')) {
-      const cleanH = params.homeName.trim();
-      return `ملعب ${cleanH}`;
-    }
-
-    // 5. Fallback based on national country
-    const countryLower = (params.country || '').toLowerCase();
-    if (countryLower.includes('morocco') || countryLower.includes('المغرب')) {
-      return 'المجمع الرياضي الأمير مولاي عبد الله';
-    }
-    if (countryLower.includes('saudi') || countryLower.includes('السعودية')) {
-      return 'مدينة الملك عبد الله الرياضية (الجوهرة المشعة)';
-    }
-    if (countryLower.includes('egypt') || countryLower.includes('مصر')) {
-      return 'ستاد القاهرة الدولي';
-    }
-    if (countryLower.includes('england') || countryLower.includes('إنجلترا')) {
-      return 'ملعب ويمبلي الشهير';
-    }
-    if (countryLower.includes('spain') || countryLower.includes('إسبانيا')) {
-      return 'ملعب سانتياغو برنابيو';
-    }
-    if (countryLower.includes('italy') || countryLower.includes('إيطاليا')) {
-      return 'ملعب سان سيرو';
-    }
-    if (countryLower.includes('germany') || countryLower.includes('ألمانيا')) {
-      return 'أليانز أرينا';
-    }
-    if (countryLower.includes('france') || countryLower.includes('فرنسا')) {
-      return 'ملعب فرنسا الدولي';
-    }
-
-    return 'ملعب ويمبلي الشهير';
-  };
-
-  return cleanStadiumString(getStadium());
+  return cleanStadiumString(rawVenue) || 'غير معروف';
 }
 
 // Prominent Commentators by Channel / League Network
@@ -957,91 +921,31 @@ export function resolveMatchCommentator(params: {
   channelName?: string;
   rawCommentator?: string;
 }): string {
-  // If provider gave an authentic commentator name, clean and use it
+  // STRICT RULE: Only return a real, authentic commentator name supplied by an official provider.
+  // Never fabricate or randomly hash demo commentator names!
   const cleanedRaw = (params.rawCommentator || '')
-    .replace(/\s*\(\s*(?:معلق عربي|تعليق عربي|معلق إنجليزي|تعليق إنجليزي)\s*\)/gi, '')
-    .replace(/\s*(?:معلق عربي|تعليق عربي|معلق إنجليزي|تعليق إنجليزي)\s*/gi, ' ')
+    .replace(/🎙️/g, '')
+    .replace(/\s*\(\s*(?:معلق عربي|تعليق عربي|معلق إنجليزي|تعليق إنجليزي|معلق فرنسي|معلق إسباني|arabic|english|french|spanish|ar|en|fr|es)\s*\)/gi, '')
+    .replace(/\s*(?:معلق عربي|تعليق عربي|معلق إنجليزي|تعليق إنجليزي|معلق فرنسي|معلق إسباني|معلق ألماني|معلق إيطالي|معلق برتغالي|معلق تركي)\s*/gi, ' ')
     .trim();
 
+  const lower = cleanedRaw.toLowerCase();
   if (
-    cleanedRaw &&
-    cleanedRaw !== '' &&
-    cleanedRaw !== 'معلق' &&
-    cleanedRaw !== 'عربي'
+    !cleanedRaw ||
+    cleanedRaw === 'معلق' ||
+    cleanedRaw === 'عربي' ||
+    cleanedRaw === 'غير معروف' ||
+    lower === 'unknown' ||
+    lower === 'tbd' ||
+    lower === 'n/a' ||
+    lower === 'arabic' ||
+    lower === 'english' ||
+    /^معلق\s*\(.+\)$/.test(cleanedRaw)
   ) {
-    return cleanedRaw;
+    return 'غير معروف';
   }
 
-  const seed = `${params.matchId || ''}-${params.homeName || ''}-${params.awayName || ''}`;
-  const hash = simpleHash(seed);
-
-  const channel = (params.channelName || '').toLowerCase();
-  const comp = (params.competitionName || '').toLowerCase();
-
-  // 1. Arryadia (Morocco)
-  if (channel.includes('رياضية مغربية') || channel.includes('arryadia') || comp.includes('botola') || comp.includes('المغربي') || comp.includes('العرش')) {
-    const list = COMMENTATORS.arryadia;
-    return list[hash % list.length];
-  }
-
-  // 2. Abu Dhabi Sports (Serie A / Coppa Italia)
-  if (channel.includes('أبوظبي') || channel.includes('abu dhabi') || comp.includes('serie a') || comp.includes('إيطالي') || comp.includes('coppa italia') || comp.includes('كأس إيطاليا')) {
-    const list = COMMENTATORS.ad_sports;
-    return list[hash % list.length];
-  }
-
-  // 3. SSC (Saudi League / Copa del Rey / Brazil / Asia)
-  if (channel.includes('ssc') || comp.includes('roshn') || comp.includes('سعودي') || comp.includes('copa del rey') || comp.includes('كأس ملك إسبانيا') || comp.includes('البرازيلي') || comp.includes('brasileir') || comp.includes('آسيا')) {
-    const list = COMMENTATORS.ssc;
-    return list[hash % list.length];
-  }
-
-  // 4. OnTime Sports (Egypt)
-  if (channel.includes('ontime') || channel.includes('أون تايم') || comp.includes('المصري')) {
-    const list = COMMENTATORS.ontime;
-    return list[hash % list.length];
-  }
-
-  // 5. Al Kass (Qatar)
-  if (channel.includes('الكأس') || channel.includes('kass') || comp.includes('قطر')) {
-    const list = COMMENTATORS.alkass;
-    return list[hash % list.length];
-  }
-
-  // 6. beIN Sports French League & Coupe de France
-  if (comp.includes('ligue 1') || comp.includes('فرنسي') || comp.includes('coupe de france') || comp.includes('كأس فرنسا')) {
-    const list = COMMENTATORS.beIN_french;
-    return list[hash % list.length];
-  }
-
-  // 7. beIN Sports Bundesliga & DFB-Pokal
-  if (comp.includes('bundesliga') || comp.includes('ألماني') || comp.includes('dfb-pokal') || comp.includes('dfb pokal') || comp.includes('كأس ألمانيا')) {
-    const list = COMMENTATORS.beIN_german;
-    return list[hash % list.length];
-  }
-
-  // 8. beIN Sports Big games (Premier League / FA Cup / Carabao Cup / La Liga / Champions League)
-  const isTopGame =
-    comp.includes('champions') ||
-    comp.includes('أبطال') ||
-    comp.includes('premier') ||
-    comp.includes('إنجليزي') ||
-    comp.includes('fa cup') ||
-    comp.includes('carabao') ||
-    comp.includes('efl cup') ||
-    comp.includes('كأس الاتحاد') ||
-    comp.includes('كأس الرابطة') ||
-    comp.includes('la liga') ||
-    comp.includes('إسباني');
-
-  if (isTopGame) {
-    const list = COMMENTATORS.beIN_top;
-    return list[hash % list.length];
-  }
-
-  // 9. Standard / International / Friendlies (e.g. Gibraltar vs Liechtenstein)
-  const list = COMMENTATORS.beIN_regular;
-  return list[hash % list.length];
+  return cleanedRaw;
 }
 
 // ============================================================

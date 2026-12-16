@@ -60,7 +60,8 @@ import { IframePlayer } from '@/components/IframePlayer';
 import { LiveSources } from '@/components/LiveSources';
 import { AuthRequiredModal } from '@/components/AuthRequiredModal';
 import { ArticleReader, cacheArticleForNavigation, getCachedArticle } from '@/components/ArticleReader';
-import { formatCompetitionInfo, normalizeCompetitionName, resolveTeamLogo, resolveMatchBroadcaster } from '@/lib/competitions-map';
+import { formatCompetitionInfo, normalizeCompetitionName, resolveTeamLogo } from '@/lib/competitions-map';
+import { fetchMatchRealMetaDirectFromEspn, type RealMatchMeta } from '@/lib/espn-client';
 import {
   resolveMatchStadium,
   cleanStadiumString,
@@ -803,7 +804,7 @@ function Home() {
                   </div>
                 </div>
 
-                {featuredStadium && (
+                {featuredStadium && featuredStadium !== 'غير معروف' && (
                   <div className="mz-spotlight-venue">
                     <MapPin size={13} />
                     <span>{featuredStadium}</span>
@@ -3349,6 +3350,10 @@ function MatchDetailsPage() {
     lang?: string;
     commentator?: string;
   }>({});
+  const [realMatchMeta, setRealMatchMeta] = useState<RealMatchMeta>({
+    venue: null,
+    broadcaster: null,
+  });
 
   const matchedFromContext = matches.find((item) => String(item.id) === String(id));
 
@@ -3420,6 +3425,30 @@ function MatchDetailsPage() {
         console.warn('[MatchDetailsPage] Could not load events:', err);
       });
   }, [id]);
+
+  // Fetch exact authentic venue & official broadcaster directly from ESPN (never guesses or fabricates)
+  useEffect(() => {
+    let active = true;
+    setRealMatchMeta({ venue: null, broadcaster: null });
+    if (!match) return undefined;
+
+    fetchMatchRealMetaDirectFromEspn({
+      matchId: match.id,
+      homeName: match.homeName || homeTeam?.name || '',
+      awayName: match.awayName || awayTeam?.name || '',
+      rawDate: match.rawDate,
+    })
+      .then((meta) => {
+        if (active && meta) {
+          setRealMatchMeta(meta);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [match?.id, match?.homeName, match?.awayName, match?.rawDate, homeTeam?.name, awayTeam?.name]);
 
   const { homeGoals, awayGoals } = useMemo(() => {
     if (!match) return { homeGoals: [], awayGoals: [] };
@@ -3715,53 +3744,50 @@ function MatchDetailsPage() {
                   <MapPin size={14} style={{ color: '#3B82F6' }} />
                   {cleanStadiumString(
                     resolveMatchStadium({
-                      venue: match.venue,
-                      homeName,
-                      awayName,
-                      country: compInfo.competitionCountry,
-                      competitionName: compInfo.competitionName,
+                      venue: realMatchMeta.venue || match.venue,
                     })
-                  )}
+                  ) || 'غير معروف'}
                 </b>
               </div>
               {(() => {
-                const currentChannel = activeChannelInfo.channelName || match.channel || resolveMatchBroadcaster({
-                  homeName,
-                  awayName,
-                  competitionName: compInfo.competitionName,
-                  competitionId: match.competitionId,
-                  knownChannel: match.channel,
-                });
-                const currentCommentator = resolveMatchCommentator({
-                  matchId: match.id,
-                  homeName,
-                  awayName,
-                  competitionName: compInfo.competitionName,
-                  channelName: currentChannel,
+                const rawActiveChannel = (activeChannelInfo.channelName || '')
+                  .replace(/\s*\(\s*(?:معلق عربي|تعليق عربي|معلق إنجليزي|تعليق إنجليزي|بث مباشر\s*HD|بث مباشر)\s*\)/gi, '')
+                  .replace(/\s*(?:معلق عربي|تعليق عربي)\s*/gi, ' ')
+                  .trim();
+                const isGenericChannel =
+                  !rawActiveChannel ||
+                  /^(?:server|سيرفر|بث مباشر|channel|قنوات|channels|unknown|tbd|غير معروف)/i.test(rawActiveChannel);
+
+                const authenticChannel =
+                  (!isGenericChannel ? rawActiveChannel : '') ||
+                  (realMatchMeta.broadcaster || '').trim() ||
+                  (match.channel || '').trim();
+
+                const cleanChannel = authenticChannel
+                  ? authenticChannel
+                      .replace(/\s*\(\s*(?:معلق عربي|تعليق عربي|معلق إنجليزي|تعليق إنجليزي)\s*\)/gi, '')
+                      .replace(/\s*(?:معلق عربي|تعليق عربي)\s*/gi, ' ')
+                      .trim()
+                  : 'غير معروف';
+
+                const cleanCommentator = resolveMatchCommentator({
                   rawCommentator: activeChannelInfo.commentator || match.commentator,
                 });
-                const cleanChannel = (currentChannel || '')
-                  .replace(/\s*\(\s*(?:معلق عربي|تعليق عربي|معلق إنجليزي|تعليق إنجليزي)\s*\)/gi, '')
-                  .replace(/\s*(?:معلق عربي|تعليق عربي)\s*/gi, ' ')
-                  .trim();
-                const cleanCommentator = (currentCommentator || '')
-                  .replace(/\s*\(\s*(?:معلق عربي|تعليق عربي|معلق إنجليزي|تعليق إنجليزي)\s*\)/gi, '')
-                  .replace(/\s*(?:معلق عربي|تعليق عربي)\s*/gi, ' ')
-                  .trim();
+
                 return (
                   <>
                     <div className="info-row">
                       <span>القناة الناقلة</span>
                       <b style={{ color: '#C084FC', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                         <Tv size={14} style={{ color: '#A855F7' }} />
-                        {cleanChannel}
+                        {cleanChannel || 'غير معروف'}
                       </b>
                     </div>
                     <div className="info-row">
                       <span>المعلق الصوتي</span>
                       <b style={{ color: '#34D399', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                         <Mic size={14} style={{ color: '#10B981' }} />
-                        {cleanCommentator}
+                        {cleanCommentator || 'غير معروف'}
                       </b>
                     </div>
                   </>

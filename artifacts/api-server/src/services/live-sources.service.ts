@@ -116,23 +116,11 @@ export async function getLiveSourcesForMatch(
   }
   const isUpcoming = options?.status === 'upcoming' || (kickoffMs > 0 && kickoffMs > nowMs);
   if (isUpcoming) {
-    const broadcaster = resolveMatchBroadcaster({
-      homeName: homeTeam,
-      awayName: awayTeam,
-      competitionName: competition,
-    });
     return {
       matchId: fixtureId,
       sources: [],
       hasSources: false,
-      matchChannels: [
-        {
-          id: `${fixtureId}-main`,
-          name: broadcaster,
-          embedUrl: "",
-          lang: "العربية",
-        },
-      ],
+      matchChannels: [],
       message: "المباراة لم تبدأ بعد - سيبدأ البث المباشر فور إطلاق صافرة البداية",
     };
   }

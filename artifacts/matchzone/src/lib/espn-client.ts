@@ -626,3 +626,158 @@ export async function fetchCompetitionMatchesDirectFromEspn(
     return [];
   }
 }
+
+
+// ============================================================
+// DIRECT BROWSER ESPN EXACT VENUE & BROADCASTER LOOKUP
+// ============================================================
+
+export interface RealMatchMeta {
+  venue: string | null;
+  broadcaster: string | null;
+}
+
+const ESPN_MATCH_META_CACHE = new Map<string, { data: RealMatchMeta; expiresAt: number }>();
+
+function extractBroadcastString(comp: any): string | null {
+  if (!comp) return null;
+  const names = new Set<string>();
+
+  if (Array.isArray(comp.broadcasts)) {
+    for (const b of comp.broadcasts) {
+      if (Array.isArray(b?.names)) {
+        for (const n of b.names) {
+          if (typeof n === 'string' && n.trim()) names.add(n.trim());
+        }
+      } else if (typeof b?.media?.shortName === 'string' && b.media.shortName.trim()) {
+        names.add(b.media.shortName.trim());
+      }
+    }
+  }
+
+  if (names.size === 0 && Array.isArray(comp.geoBroadcasts)) {
+    for (const b of comp.geoBroadcasts) {
+      if (typeof b?.media?.shortName === 'string' && b.media.shortName.trim()) {
+        names.add(b.media.shortName.trim());
+      }
+    }
+  }
+
+  if (names.size === 0) return null;
+  // Normalize capitalization of well-known networks like "beIn Sports" -> "beIN Sports"
+  const formatted = Array.from(names).map((n) =>
+    n.replace(/\bbein\s+sports\b/i, 'beIN Sports')
+  );
+  return formatted.slice(0, 3).join(' / ');
+}
+
+function teamsRoughlyMatch(a: string, b: string): boolean {
+  const na = normClub(toSearchableClubName(a));
+  const nb = normClub(toSearchableClubName(b));
+  if (!na || !nb) return false;
+  if (na === nb) return true;
+  if (na.length >= 4 && nb.length >= 4) {
+    if (
+      (na.includes('saint germain') && !nb.includes('saint germain')) ||
+      (nb.includes('saint germain') && !na.includes('saint germain'))
+    ) {
+      return false;
+    }
+    return na.includes(nb) || nb.includes(na);
+  }
+  return false;
+}
+
+/**
+ * Fetches exact real stadium & official broadcaster directly from ESPN (CORS-enabled).
+ * Never guesses or fabricates — returns null fields if ESPN doesn't list them.
+ */
+export async function fetchMatchRealMetaDirectFromEspn(params: {
+  matchId?: string | number;
+  homeName?: string;
+  awayName?: string;
+  rawDate?: string;
+}): Promise<RealMatchMeta> {
+  const cacheKey = `${params.matchId || ''}::${normClub(params.homeName)}::${normClub(params.awayName)}`;
+  const cached = ESPN_MATCH_META_CACHE.get(cacheKey);
+  if (cached && Date.now() < cached.expiresAt) return cached.data;
+
+  const result: RealMatchMeta = { venue: null, broadcaster: null };
+
+  // 1. Match by team names on ESPN all/scoreboard around match date (fast ~500ms, works for BOTH Matchora & ESPN IDs!)
+  if (params.homeName && params.awayName) {
+    const baseMs = params.rawDate ? new Date(params.rawDate).getTime() : Date.now();
+    const safeBase = Number.isNaN(baseMs) ? Date.now() : baseMs;
+    const dates = Array.from(
+      new Set(
+        [0, -1, 1].map((offset) =>
+          new Date(safeBase + offset * 86400000).toISOString().slice(0, 10).replace(/-/g, '')
+        )
+      )
+    );
+
+    const responses = await Promise.allSettled(
+      dates.map((ymd) =>
+        fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=${ymd}`, {
+          signal: AbortSignal.timeout(5000),
+        }).then((r) => (r.ok ? r.json() : null))
+      )
+    );
+
+    for (const r of responses) {
+      if (r.status !== 'fulfilled' || !r.value) continue;
+      for (const ev of (r.value as any).events || []) {
+        const comp = ev.competitions?.[0];
+        const competitors = comp?.competitors || [];
+        if (competitors.length < 2) continue;
+
+        const c0 = competitors[0]?.team?.displayName || competitors[0]?.team?.name || '';
+        const c1 = competitors[1]?.team?.displayName || competitors[1]?.team?.name || '';
+
+        const directMatch =
+          (teamsRoughlyMatch(c0, params.homeName) && teamsRoughlyMatch(c1, params.awayName)) ||
+          (teamsRoughlyMatch(c0, params.awayName) && teamsRoughlyMatch(c1, params.homeName));
+
+        if (directMatch) {
+          result.venue = comp?.venue?.fullName || null;
+          result.broadcaster = extractBroadcastString(comp);
+          ESPN_MATCH_META_CACHE.set(cacheKey, { data: result, expiresAt: Date.now() + CACHE_20M });
+          return result;
+        }
+      }
+    }
+  }
+
+  // 2. Direct summary lookup ONLY for real ESPN event IDs (>= 400000000) with team verification
+  const numId = Number(params.matchId);
+  if (!Number.isNaN(numId) && numId >= 400_000_000) {
+    try {
+      const res = await fetch(
+        `https://site.api.espn.com/apis/site/v2/sports/soccer/all/summary?event=${encodeURIComponent(String(numId))}`,
+        { signal: AbortSignal.timeout(5000) }
+      );
+      if (res.ok) {
+        const data = (await res.json()) as any;
+        const headerComp = data?.header?.competitions?.[0];
+        const competitors = headerComp?.competitors || [];
+        const c0 = competitors[0]?.team?.displayName || competitors[0]?.team?.name || '';
+        const c1 = competitors[1]?.team?.displayName || competitors[1]?.team?.name || '';
+        const matchesTeams =
+          !params.homeName ||
+          !params.awayName ||
+          (teamsRoughlyMatch(c0, params.homeName) && teamsRoughlyMatch(c1, params.awayName)) ||
+          (teamsRoughlyMatch(c0, params.awayName) && teamsRoughlyMatch(c1, params.homeName));
+
+        if (matchesTeams) {
+          result.venue = data?.gameInfo?.venue?.fullName || headerComp?.venue?.fullName || null;
+          result.broadcaster = extractBroadcastString(headerComp);
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  ESPN_MATCH_META_CACHE.set(cacheKey, { data: result, expiresAt: Date.now() + 5 * 60 * 1000 });
+  return result;
+}

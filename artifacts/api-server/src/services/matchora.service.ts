@@ -340,19 +340,13 @@ class MatchoraService {
     return this.buildAvailableResponse(fullEvent, options);
   }
 
-  private buildAvailableResponse(event: MatchoraEvent, options?: MatchContext): MatchoraSourceResponse {
-    const broadcaster = resolveMatchBroadcaster({
-      homeName: options?.homeTeam || event.home,
-      awayName: options?.awayTeam || event.away,
-      competitionName: options?.competition || event.league,
-    });
-
-    const isBein = broadcaster.toLowerCase().includes("bein");
-
+  private buildAvailableResponse(event: MatchoraEvent, _options?: MatchContext): MatchoraSourceResponse {
     // Prefer direct channel embed over match embed to avoid event ID dependency and channel overlays
     const directChannelEmbed = event.channels && event.channels.length > 0
       ? (event.channels[0].embed_url || `https://matchora.pro/embed/channel/${event.channels[0].id}`)
       : (event.embed_url || `https://matchora.pro/embed/match/${event.id}`);
+
+    const realChannelName = event.channels?.[0]?.name?.trim() || undefined;
 
     return {
       available: true,
@@ -362,13 +356,13 @@ class MatchoraService {
       channels: [
         {
           id: `${event.id}-main`,
-          name: `${broadcaster} (بث مباشر HD)`,
-          channel: broadcaster,
+          name: realChannelName ? `${realChannelName} (بث مباشر HD)` : "بث مباشر HD",
+          channel: realChannelName,
           embedUrl: directChannelEmbed || "",
           quality: "HD",
           lang: "English",
           commentator: undefined,
-          isBein,
+          isBein: Boolean(realChannelName && realChannelName.toLowerCase().includes("bein")),
           isArabic: false,
         },
       ],

@@ -419,7 +419,7 @@ export function normalizeApiFootballFixture(f: ApiFootballFixtureRaw): Match {
     kickoffTime: formatKickoffExact(f.fixture.date),
     rawDate: f.fixture.date,
     date: formatMatchDate(f.fixture.date),
-    venue: resolvedVenue,
+    venue: resolvedVenue === 'غير معروف' ? '' : resolvedVenue,
     minute: minuteText,
   };
 }

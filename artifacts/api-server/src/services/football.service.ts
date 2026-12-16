@@ -1561,7 +1561,7 @@ export function espnEventToFixture(ev: any, leagueHint?: string): ApiFootballFix
         periods: { first: null, second: null },
         venue: {
           id: null,
-          name: comp.venue?.fullName || getHomeTeamStadium(homeName, country),
+          name: comp.venue?.fullName || null,
           city: comp.venue?.address?.city || null,
         },
         status: { long: longStatus, short: shortStatus, elapsed, extra },
