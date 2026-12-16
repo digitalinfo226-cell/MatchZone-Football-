@@ -54,3 +54,7 @@ Thumbs.db
 .cache/
 .local/
 scratch/
+
+# Runtime analytics store
+artifacts/api-server/data/
+data/analytics-store.json

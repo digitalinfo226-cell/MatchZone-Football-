@@ -131,3 +131,16 @@ export async function updateUserPassword(id: number, passwordHash: string) {
     return true;
   }
 }
+
+export async function listAllUsers() {
+  try {
+    const rows = await queryRows<UserRow>(
+      "SELECT id, email, display_name, role, avatar_url, created_at, updated_at FROM users ORDER BY created_at DESC LIMIT 500",
+    );
+    return rows;
+  } catch {
+    return Array.from(memoryUsers.values()).sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime(),
+    ) as any[];
+  }
+}

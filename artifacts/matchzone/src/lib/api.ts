@@ -150,7 +150,13 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 
   const token = getToken();
-  if (token) headers.set('Authorization', `Bearer ${token}`);
+  if (token && !headers.has('Authorization')) headers.set('Authorization', `Bearer ${token}`);
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz && !headers.has('X-Client-Timezone')) headers.set('X-Client-Timezone', tz);
+  } catch {
+    // ignore
+  }
 
   let response: Response;
   try {
@@ -1537,4 +1543,129 @@ export async function loadSingleNewsArticle(id: string): Promise<LiveNewsArticle
     console.error('Failed to load news article by id:', err);
     return null;
   }
+}
+
+// ============================================================
+// ADMIN ANALYTICS & SITE TRACKING
+// ============================================================
+
+const ADMIN_TOKEN_KEY = 'matchzone-admin-token';
+
+export function getAdminToken(): string | null {
+  try {
+    return window.localStorage.getItem(ADMIN_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function saveAdminToken(token: string) {
+  try {
+    window.localStorage.setItem(ADMIN_TOKEN_KEY, token);
+  } catch {
+    // ignore
+  }
+}
+
+export function clearAdminToken() {
+  try {
+    window.localStorage.removeItem(ADMIN_TOKEN_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+export type DeviceType = 'mobile' | 'desktop' | 'tablet';
+
+export interface CountryStat {
+  code: string;
+  name: string;
+  visitors: number;
+  visits: number;
+}
+
+export interface RecentVisitEvent {
+  id: string;
+  visitorId: string;
+  path: string;
+  countryCode: string;
+  countryName: string;
+  deviceType: DeviceType;
+  os: string;
+  browser: string;
+  timestamp: string;
+}
+
+export interface TrackedUserAccount {
+  id: string | number;
+  email: string;
+  displayName: string;
+  avatarUrl: string | null;
+  authProvider: 'google' | 'email';
+  isGmail: boolean;
+  role: string;
+  createdAt: string;
+  lastLoginAt: string;
+  loginCount: number;
+  countryCode: string;
+  countryName: string;
+  deviceType: DeviceType;
+  os: string;
+  browser: string;
+}
+
+export interface AdminAnalyticsOverview {
+  summary: {
+    totalVisitors: number;
+    totalPageViews: number;
+    onlineNow: number;
+    todayVisitors: number;
+    todayPageViews: number;
+    totalAccounts: number;
+    gmailAccounts: number;
+    emailAccounts: number;
+    loginsToday: number;
+  };
+  devices: Record<DeviceType, number>;
+  operatingSystems: Array<{ name: string; count: number }>;
+  browsers: Array<{ name: string; count: number }>;
+  countries: CountryStat[];
+  dailyTrend: Array<{ date: string; visitors: number; pageViews: number }>;
+  topPages: Array<{ path: string; views: number }>;
+  recentVisits: RecentVisitEvent[];
+  accounts: TrackedUserAccount[];
+}
+
+export function trackSiteVisit(payload: {
+  visitorId: string;
+  path: string;
+  screenWidth?: number;
+  timezone?: string;
+  heartbeatOnly?: boolean;
+}) {
+  try {
+    void fetch(`${API_BASE}/analytics/track`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      keepalive: true,
+    }).catch(() => {});
+  } catch {
+    // Fire-and-forget analytics
+  }
+}
+
+export async function adminLogin(password: string): Promise<{ success: boolean; token: string }> {
+  return request<{ success: boolean; token: string }>('/analytics/admin/login', {
+    method: 'POST',
+    body: JSON.stringify({ password }),
+  });
+}
+
+export async function loadAdminAnalytics(adminToken: string): Promise<AdminAnalyticsOverview> {
+  return request<AdminAnalyticsOverview>('/analytics/admin/overview', {
+    headers: {
+      Authorization: `Bearer ${adminToken}`,
+    },
+  });
 }

@@ -14,8 +14,14 @@ import {
   sendVerificationOtp,
   verifyOtp,
 } from "../services/email.service";
+import { recordUserAuthEvent } from "../services/analytics.service";
 
 const SALT_ROUNDS = 12;
+
+function getClientTimezone(req: Request): string | undefined {
+  const tz = req.headers["x-client-timezone"];
+  return typeof tz === "string" && tz.trim() ? tz.trim() : undefined;
+}
 
 function serializeUser(user: NonNullable<Awaited<ReturnType<typeof findUserById>>>) {
   return {
@@ -64,6 +70,7 @@ export async function verifyAndRegister(req: Request, res: Response) {
   }
 
   const safeUser = serializeUser(user);
+  void recordUserAuthEvent(req, safeUser, "email", getClientTimezone(req));
   res.status(201).json({
     user: safeUser,
     token: createAccessToken({
@@ -89,6 +96,7 @@ export async function register(req: Request, res: Response) {
   }
 
   const safeUser = serializeUser(user);
+  void recordUserAuthEvent(req, safeUser, "email", getClientTimezone(req));
   res.status(201).json({ user: safeUser, token: createAccessToken({
     id: safeUser.id,
     email: safeUser.email,
@@ -105,6 +113,7 @@ export async function login(req: Request, res: Response) {
   }
 
   const safeUser = serializeUser(user);
+  void recordUserAuthEvent(req, safeUser, "email", getClientTimezone(req));
   res.json({ user: safeUser, token: createAccessToken({
     id: safeUser.id,
     email: safeUser.email,
@@ -194,6 +203,7 @@ export async function googleAuth(req: Request, res: Response) {
   }
 
   const safeUser = serializeUser(user);
+  void recordUserAuthEvent(req, safeUser, "google", getClientTimezone(req));
   res.json({
     user: safeUser,
     token: createAccessToken({

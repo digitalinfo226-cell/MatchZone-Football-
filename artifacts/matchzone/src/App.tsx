@@ -73,7 +73,7 @@ import {
   type H2HResult,
   type FormMatchItem,
 } from '@/lib/match-details-helpers';
-import { AdminStreamsPage } from '@/pages/AdminStreamsPage';
+import { AdminDashboardPage } from '@/pages/AdminDashboardPage';
 import { SplashScreen } from '@/components/SplashScreen';
 import { SUPPORTED_COMPETITIONS } from '@/lib/competitions.config';
 import {
@@ -101,6 +101,7 @@ import {
   getMoroccoDateOnly,
   getMoroccoDaysList,
   isMatchToday,
+  trackSiteVisit,
 } from '@/lib/api';
 import {
   getArabicCompetitionName,
@@ -5327,10 +5328,79 @@ function ScrollToTop() {
   return null;
 }
 
+function AnalyticsTracker() {
+  const [location] = useLocation();
+  const lastTrackedRef = useRef<{ path: string; ts: number }>({ path: '', ts: 0 });
+
+  const getVisitorId = useCallback(() => {
+    const key = 'mz_visitor_id';
+    try {
+      let id = window.localStorage.getItem(key);
+      if (!id) {
+        id = `v-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+        window.localStorage.setItem(key, id);
+      }
+      return id;
+    } catch {
+      return `v-session-${Math.random().toString(36).slice(2, 10)}`;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!location || location.startsWith('/admin')) return;
+    const now = Date.now();
+    // Deduplicate rapid duplicate route renders within 2s
+    if (lastTrackedRef.current.path === location && now - lastTrackedRef.current.ts < 2000) {
+      return;
+    }
+    lastTrackedRef.current = { path: location, ts: now };
+
+    let tz: string | undefined;
+    try {
+      tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    } catch {
+      tz = undefined;
+    }
+
+    trackSiteVisit({
+      visitorId: getVisitorId(),
+      path: location,
+      screenWidth: window.innerWidth,
+      timezone: tz,
+    });
+  }, [location, getVisitorId]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      const currentPath = window.location.pathname || '/';
+      if (currentPath.startsWith('/admin')) return;
+      let tz: string | undefined;
+      try {
+        tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      } catch {
+        tz = undefined;
+      }
+      trackSiteVisit({
+        visitorId: getVisitorId(),
+        path: currentPath,
+        screenWidth: window.innerWidth,
+        timezone: tz,
+        heartbeatOnly: true,
+      });
+    }, 120_000);
+
+    return () => clearInterval(interval);
+  }, [getVisitorId]);
+
+  return null;
+}
+
 function Router() {
   return (
     <RoutedErrorBoundary>
       <ScrollToTop />
+      <AnalyticsTracker />
       <AppShell>
         <Switch>
           <Route path="/" component={Home} />
@@ -5343,8 +5413,12 @@ function Router() {
           <Route path="/match/:id" component={MatchDetailsPage} />
           <Route path="/watch/:id" component={WatchPage} />
           <Route path="/favorites" component={FavoritesPage} />
-          <Route path="/admin" component={AdminStreamsPage} />
-          <Route path="/admin/streams" component={AdminStreamsPage} />
+          <Route path="/admin">
+            <AdminDashboardPage initialTab="overview" />
+          </Route>
+          <Route path="/admin/streams">
+            <AdminDashboardPage initialTab="streams" />
+          </Route>
           <Route path="/login">
             <LoginPage />
           </Route>

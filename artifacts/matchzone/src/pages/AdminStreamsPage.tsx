@@ -23,7 +23,7 @@ import {
 import { useMatchZoneData } from '@/lib/app-state';
 import type { Match } from '@/lib/mock-data';
 
-export function AdminStreamsPage() {
+export function AdminStreamsPage({ embedded = false }: { embedded?: boolean }) {
   const { matches, refresh } = useMatchZoneData();
   const [streams, setStreams] = useState<AuthorizedStream[]>([]);
   const [availableFixtures, setAvailableFixtures] = useState<Match[]>([]);
@@ -165,7 +165,7 @@ export function AdminStreamsPage() {
   };
 
   return (
-    <div className="page-frame">
+    <div className={embedded ? '' : 'page-frame'}>
       <div className="content-head">
         <div>
           <span className="eyebrow">

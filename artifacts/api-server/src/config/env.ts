@@ -55,6 +55,8 @@ const envSchema = z.object({
   // Resend API (HTTP Port 443 - never blocked by cloud firewalls like Railway)
   RESEND_API_KEY: z.string().default(""),
   RESEND_FROM: z.string().default("MatchZone <onboarding@resend.dev>"),
+  // Admin Dashboard Password
+  ADMIN_PASSWORD: z.string().default("hamza2026"),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -90,4 +92,5 @@ export const env = {
   smtpFrom: parsed.data.SMTP_FROM || process.env.SMTP_FROM || "MatchZone <no-reply@matchzone.com>",
   resendApiKey: parsed.data.RESEND_API_KEY || process.env.RESEND_API_KEY || "",
   resendFrom: parsed.data.RESEND_FROM || process.env.RESEND_FROM || "MatchZone <onboarding@resend.dev>",
+  adminPassword: parsed.data.ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || "hamza2026",
 } as const;
