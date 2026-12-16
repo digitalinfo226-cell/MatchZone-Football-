@@ -8071,6 +8071,18 @@ html.dark .mz-news-side-cat {
   }
 }
 
+@media (max-width: 768px) {
+  .mz-hero-title {
+    line-height: 1.35;
+  }
+
+  .mz-hero-title-accent {
+    display: block;
+    width: fit-content;
+    margin-top: 10px;
+  }
+}
+
 @media (max-width: 600px) {
   .mz-hero-stage {
     padding: 18px;
