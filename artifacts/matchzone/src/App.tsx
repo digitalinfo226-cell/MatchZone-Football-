@@ -470,7 +470,7 @@ const HOME_MARQUEE_CLUBS = [
   'ريال مدريد', 'برشلونة', 'مانشستر سيتي', 'ليفربول', 'أرسنال', 'بايرن', 'باريس', 'الوداد', 'الرجاء', 'الهلال', 'النصر',
 ];
 
-const QUICK_RIBBON_IDS = [2, 39, 140, 143, 135, 78, 61, 48, 45, 137, 81, 66, 200, 307];
+const QUICK_RIBBON_IDS = [2, 1168, 15, 39, 140, 143, 135, 78, 61, 48, 45, 137, 81, 66, 200, 307];
 
 type HomeNewsTopic = 'all' | 'morocco' | 'europe' | 'tournaments';
 
@@ -593,6 +593,7 @@ function Home() {
 
       const cid = Number(m.competitionId);
       if (cid === 2) s += 550; // UCL
+      else if ([1168, 15].includes(cid)) s += 520; // FIFA Intercontinental Cup & Club World Cup
       else if ([39, 140, 135, 78, 61].includes(cid)) s += 400; // Big 5
       else if ([143, 45, 48, 137, 81, 66].includes(cid)) s += 360; // Big 5 Domestic Cups
       else if ([3, 200, 307, 12, 17].includes(cid)) s += 260;
@@ -1904,7 +1905,7 @@ function StandingsTable({
   );
 }
 
-const KNOCKOUT_CUP_IDS = new Set([143, 45, 48, 137, 81, 66, 201, 308, 556, 547, 529, 526, 528]);
+const KNOCKOUT_CUP_IDS = new Set([1168, 15, 143, 45, 48, 137, 81, 66, 201, 308, 556, 547, 529, 526, 528]);
 
 function CupMatchesView({
   competitionId,
@@ -2155,8 +2156,8 @@ function CompetitionsPage() {
 
       const isContinental =
         sc?.category === 'continental' ||
-        [2, 3, 12, 20, 17, 7, 1, 6, 4].includes(idNum) ||
-        cName.includes('champions') || cName.includes('أبطال') || cName.includes('كأس العالم') || cName.includes('nations');
+        [1168, 15, 2, 3, 12, 20, 17, 7, 1, 6, 4].includes(idNum) ||
+        cName.includes('champions') || cName.includes('أبطال') || cName.includes('كأس العالم') || cName.includes('كأس القارات') || cName.includes('intercontinental') || cName.includes('nations');
 
       if (categoryFilter === 'arab') return isArab;
       if (categoryFilter === 'europe') return isEurope;

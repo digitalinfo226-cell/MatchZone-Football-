@@ -93,6 +93,10 @@ export const MAJOR_LEAGUE_IDS = new Set([
   848,  // UEFA Europa Conference League
   531,  // UEFA Super Cup
 
+  // Global Club Competitions (FIFA):
+  1168, // FIFA Intercontinental Cup
+  15,   // FIFA Club World Cup
+
   // National Teams / International:
   1,    // FIFA World Cup
   29, 30, 31, 32, 33, 34, 35, // World Cup Qualifications
@@ -104,8 +108,7 @@ export const MAJOR_LEAGUE_IDS = new Set([
   9,    // Copa America
   10,   // International Friendlies
   667,  // Friendlies National
-  15,   // AFC Asian Cup
-  16, 17, // Asian Cup Qualifiers
+  16, 17, // Asian Cup Qualifiers / AFC
   22,   // CONCACAF Gold Cup
   400,  // CONCACAF Nations League
   28,   // Arab Cup
@@ -138,7 +141,7 @@ export function isMajorCompetition(f: ApiFootballFixture): boolean {
     /\bwsl\b/i.test(name) || /\bnwsl\b/i.test(name) || /\bliga f\b/i.test(name) ||
     home.endsWith(" w") || away.endsWith(" w") || home.includes("women") || away.includes("women") ||
     home.includes("ladies") || away.includes("ladies") || home.includes("frauen") || away.includes("frauen") ||
-    name.includes("club") || // Rejects "Friendlies Clubs"
+    (name.includes("club") && name.includes("friend")) || name.includes("friendlies clubs") || // Rejects "Friendlies Clubs" but allows FIFA Club World Cup
     /\bu-?1[5-9]\b/i.test(name) || /\bu-?2[0-3]\b/i.test(name) ||
     /\bu-?1[5-9]\b/i.test(home) || /\bu-?2[0-3]\b/i.test(home) ||
     /\bu-?1[5-9]\b/i.test(away) || /\bu-?2[0-3]\b/i.test(away) ||
@@ -187,6 +190,20 @@ export function isMajorCompetition(f: ApiFootballFixture): boolean {
   if ([3, 2146].includes(leagueId) || name.includes("uefa europa league") || name.includes("europa league")) return true;
   if (leagueId === 848 || name.includes("uefa conference league") || name.includes("conference league")) return true;
   if (leagueId === 531 || name.includes("uefa super cup")) return true;
+
+  // FIFA Global Club Tournaments (Intercontinental Cup & Club World Cup)
+  if (
+    leagueId === 1168 ||
+    leagueId === 15 ||
+    name.includes("intercontinental") ||
+    name.includes("كأس القارات") ||
+    name.includes("كاس القارات") ||
+    name.includes("club world cup") ||
+    name.includes("كأس العالم للأندية") ||
+    name.includes("كاس العالم للاندية")
+  ) {
+    return true;
+  }
 
   // National Teams / International
   // World Cup & Qualifiers
@@ -708,6 +725,34 @@ export function normalizeFixtureLeague(fixture: ApiFootballFixture): void {
   if (!fixture || !fixture.league) return;
   if (isWomenOrYouthFixture(fixture)) return;
   const rawName = (fixture.league.name || "").toLowerCase().trim();
+
+  // FIFA Global Club Cups (checked BEFORE generic World Cup / country leagues)
+  if (
+    rawName.includes("intercontinental") ||
+    rawName.includes("كأس القارات") ||
+    rawName.includes("كاس القارات") ||
+    fixture.league.id === 1168
+  ) {
+    fixture.league.name = "كأس القارات للأندية";
+    fixture.league.country = "World";
+    fixture.league.id = 1168;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/1168.png";
+    return;
+  }
+
+  if (
+    rawName.includes("club world cup") ||
+    rawName.includes("fifa.cwc") ||
+    rawName.includes("كأس العالم للأندية") ||
+    rawName.includes("كاس العالم للاندية") ||
+    fixture.league.id === 15
+  ) {
+    fixture.league.name = "كأس العالم للأندية";
+    fixture.league.country = "World";
+    fixture.league.id = 15;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/15.png";
+    return;
+  }
 
   // Big 5 Domestic Cups & Super Cups (MUST be checked BEFORE generic leagues because e.g. "كأس ملك إسبانيا" contains "إسباني"!)
   if (

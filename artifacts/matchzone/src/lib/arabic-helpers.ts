@@ -337,6 +337,8 @@ export function getArabicCompetitionName(name?: string): string {
   if (lower.includes('europa league')) return 'الدوري الأوروبي';
   if (lower.includes('conference league')) return 'دوري المؤتمر الأوروبي';
   if (lower.includes('super cup')) return 'كأس السوبر الأوروبي';
+  if (lower.includes('intercontinental') || lower.includes('كأس القارات') || lower.includes('كاس القارات')) return 'كأس القارات للأندية';
+  if (lower.includes('club world cup') || lower.includes('كأس العالم للأندية') || lower.includes('كاس العالم للاندية')) return 'كأس العالم للأندية';
   if (lower.includes('world cup')) return 'كأس العالم';
   if (lower.includes('copa america') || lower.includes('copa américa')) return 'كوبا أمريكا';
   if (lower.includes('asian cup')) return 'كأس آسيا';

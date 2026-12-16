@@ -78,6 +78,9 @@ const LEAGUES = [
   { slug: "uae.1", id: 301, name: "UAE Pro League", country: "United Arab Emirates" },
   { slug: "caf.champions", id: 12, name: "CAF Champions League", country: "Africa" },
   { slug: "afc.champions", id: 17, name: "AFC Champions League Elite", country: "Asia" },
+  // Global FIFA Club Competitions
+  { slug: "fifa.intercontinental_cup", id: 1168, name: "FIFA Intercontinental Cup", country: "World" },
+  { slug: "fifa.cwc", id: 15, name: "FIFA Club World Cup", country: "World" },
 ];
 
 let cachedMatches: RealMatch[] = [];
@@ -361,6 +364,9 @@ const ESPN_SLUGS_BY_ID: Record<string, string> = {
   // Spanish LaLiga 2
   "141": "esp.2",
   "1006093784": "esp.2",
+  // Global FIFA Club Tournaments
+  "1168": "fifa.intercontinental_cup",
+  "15": "fifa.cwc",
   // International Tournaments
   "1": "fifa.world",
   "4": "uefa.euro",
@@ -402,6 +408,23 @@ export function resolveEspnSlug(competitionId: string | number, competitionName?
   }
 
   const query = `${idStr} ${competitionName || ""}`.toLowerCase();
+
+  // FIFA Global Club Cups (checked BEFORE generic World Cup / country leagues)
+  if (
+    query.includes("intercontinental") ||
+    query.includes("كأس القارات") ||
+    query.includes("كاس القارات")
+  ) {
+    return "fifa.intercontinental_cup";
+  }
+  if (
+    query.includes("club world cup") ||
+    query.includes("fifa.cwc") ||
+    query.includes("كأس العالم للأندية") ||
+    query.includes("كاس العالم للاندية")
+  ) {
+    return "fifa.cwc";
+  }
 
   // Top 5 Domestic Cups & Super Cups (MUST be checked BEFORE generic country/league names!)
   if (
@@ -1384,8 +1407,27 @@ export function espnEventToFixture(ev: any, leagueHint?: string): ApiFootballFix
       return null;
     }
 
-    // Big 5 Domestic Cups & Super Cups (check before generic league names!)
-    if (lowerLeague.includes("copa del rey") || lowerLeague.includes("copa de rey") || lowerLeague.includes("esp.copa_del_rey")) {
+    // FIFA Global Club Cups (check before generic World Cup / league names!)
+    if (
+      lowerLeague.includes("intercontinental") ||
+      lowerLeague.includes("كأس القارات") ||
+      lowerLeague.includes("كاس القارات")
+    ) {
+      leagueName = "FIFA Intercontinental Cup";
+      country = "World";
+      leagueId = 1168;
+      leagueLogo = "https://media.api-sports.io/football/leagues/1168.png";
+    } else if (
+      lowerLeague.includes("club world cup") ||
+      lowerLeague.includes("fifa.cwc") ||
+      lowerLeague.includes("كأس العالم للأندية") ||
+      lowerLeague.includes("كاس العالم للاندية")
+    ) {
+      leagueName = "FIFA Club World Cup";
+      country = "World";
+      leagueId = 15;
+      leagueLogo = "https://media.api-sports.io/football/leagues/15.png";
+    } else if (lowerLeague.includes("copa del rey") || lowerLeague.includes("copa de rey") || lowerLeague.includes("esp.copa_del_rey")) {
       leagueName = "Copa del Rey";
       country = "Spain";
       leagueId = 143;
@@ -1636,6 +1678,34 @@ export async function getEspnFixturesByLeague(
         const f = espnEventToFixture(ev, slug);
         if (f && !byId.has(f.fixture.id)) {
           byId.set(f.fixture.id, f);
+        }
+      }
+    }
+
+    // For FIFA global club cups (Intercontinental Cup & Club World Cup), also scan ESPN all/scoreboard
+    // across a wider window (-2 to +5 days) in case ESPN indexes them under an alternate slug
+    if (
+      byId.size === 0 &&
+      (slug === "fifa.intercontinental_cup" || slug === "fifa.cwc")
+    ) {
+      const targetId = slug === "fifa.intercontinental_cup" ? 1168 : 15;
+      const scanUrls: string[] = [];
+      for (let offset = -2; offset <= 5; offset++) {
+        const d = new Date(now.getTime() + offset * 24 * 60 * 60 * 1000);
+        const ymd = d.toISOString().slice(0, 10).replace(/-/g, "");
+        scanUrls.push(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=${ymd}`);
+      }
+      const scanRes = await Promise.allSettled(
+        scanUrls.map((u) => fetch(u, { headers: { "User-Agent": "MatchZone/1.0" } }).then((r) => (r.ok ? r.json() : null)))
+      );
+      for (const r of scanRes) {
+        if (r.status !== "fulfilled" || !r.value) continue;
+        const events = (r.value as any).events || [];
+        for (const ev of events) {
+          const f = espnEventToFixture(ev);
+          if (f && f.league.id === targetId && !byId.has(f.fixture.id)) {
+            byId.set(f.fixture.id, f);
+          }
         }
       }
     }

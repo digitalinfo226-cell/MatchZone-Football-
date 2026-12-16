@@ -160,6 +160,22 @@ export const VERIFIED_COMPETITION_LOGOS: Record<string, string> = {
   'uefa.nations': 'https://a.espncdn.com/i/leaguelogos/soccer/500/2395.png',
   '7': 'https://a.espncdn.com/i/leaguelogos/soccer/500/2395.png',
 
+  // FIFA Intercontinental Cup & FIFA Club World Cup
+  'fifa intercontinental cup': 'https://media.api-sports.io/football/leagues/1168.png',
+  'intercontinental cup': 'https://media.api-sports.io/football/leagues/1168.png',
+  'كأس القارات للأندية': 'https://media.api-sports.io/football/leagues/1168.png',
+  'كاس القارات للاندية': 'https://media.api-sports.io/football/leagues/1168.png',
+  'كأس القارات': 'https://media.api-sports.io/football/leagues/1168.png',
+  'fifa.intercontinental_cup': 'https://media.api-sports.io/football/leagues/1168.png',
+  '1168': 'https://media.api-sports.io/football/leagues/1168.png',
+
+  'fifa club world cup': 'https://media.api-sports.io/football/leagues/15.png',
+  'club world cup': 'https://media.api-sports.io/football/leagues/15.png',
+  'كأس العالم للأندية': 'https://media.api-sports.io/football/leagues/15.png',
+  'كاس العالم للاندية': 'https://media.api-sports.io/football/leagues/15.png',
+  'fifa.cwc': 'https://media.api-sports.io/football/leagues/15.png',
+  '15': 'https://media.api-sports.io/football/leagues/15.png',
+
   // FIFA World Cup (Official prestigious trophy logo)
   'fifa world cup': 'https://a.espncdn.com/i/leaguelogos/soccer/500/4.png',
   'world cup': 'https://a.espncdn.com/i/leaguelogos/soccer/500/4.png',
@@ -397,8 +413,13 @@ const VERIFIED_ARABIC_COMPETITIONS: Record<string, { arabicName: string; default
   'afc cup': { arabicName: 'كأس الاتحاد الآسيوي', defaultCountry: 'آسيا' },
   'concacaf champions cup': { arabicName: 'كأس أبطال الكونكاكاف', defaultCountry: 'أمريكا الشمالية' },
   'concacaf champions league': { arabicName: 'كأس أبطال الكونكاكاف', defaultCountry: 'أمريكا الشمالية' },
+  'fifa intercontinental cup': { arabicName: 'كأس القارات للأندية', defaultCountry: 'دولي' },
+  'intercontinental cup': { arabicName: 'كأس القارات للأندية', defaultCountry: 'دولي' },
+  'كأس القارات للأندية': { arabicName: 'كأس القارات للأندية', defaultCountry: 'دولي' },
+  'كأس القارات': { arabicName: 'كأس القارات للأندية', defaultCountry: 'دولي' },
   'fifa club world cup': { arabicName: 'كأس العالم للأندية', defaultCountry: 'دولي' },
   'club world cup': { arabicName: 'كأس العالم للأندية', defaultCountry: 'دولي' },
+  'كأس العالم للأندية': { arabicName: 'كأس العالم للأندية', defaultCountry: 'دولي' },
   'friendlies': { arabicName: 'مباريات ودية دولية', defaultCountry: 'دولي' },
   'international friendlies': { arabicName: 'مباريات ودية دولية', defaultCountry: 'دولي' },
 
@@ -1223,6 +1244,20 @@ export function resolveMatchBroadcaster(params: {
 
   if (comp.includes('roshn') || comp.includes('saudi') || comp.includes('سعودي') || (isSaudi && (comp.includes('friendly') || comp.includes('ودية')))) {
     return 'SSC 1 HD';
+  }
+
+  // FIFA Intercontinental Cup & FIFA Club World Cup (beIN Sports in MENA)
+  if (
+    comp.includes('intercontinental') ||
+    comp.includes('كأس القارات') ||
+    comp.includes('كاس القارات') ||
+    comp.includes('club world cup') ||
+    comp.includes('كأس العالم للأندية') ||
+    comp.includes('كاس العالم للاندية') ||
+    idStr === '1168' ||
+    idStr === '15'
+  ) {
+    return 'beIN Sports 1 HD';
   }
 
   // Spanish Copa del Rey & Supercopa de España (SSC in MENA)

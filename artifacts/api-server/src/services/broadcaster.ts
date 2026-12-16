@@ -128,6 +128,20 @@ export function resolveMatchBroadcaster(params: {
     return "SSC 1 HD";
   }
 
+  // FIFA Intercontinental Cup & FIFA Club World Cup (beIN Sports in MENA)
+  if (
+    comp.includes("intercontinental") ||
+    comp.includes("كأس القارات") ||
+    comp.includes("كاس القارات") ||
+    comp.includes("club world cup") ||
+    comp.includes("كأس العالم للأندية") ||
+    comp.includes("كاس العالم للاندية") ||
+    idStr === "1168" ||
+    idStr === "15"
+  ) {
+    return "beIN Sports 1 HD";
+  }
+
   // Spanish Copa del Rey & Supercopa de España (SSC in MENA)
   if (
     comp.includes("copa del rey") ||

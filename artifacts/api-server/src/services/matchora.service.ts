@@ -791,6 +791,10 @@ function hashString(str: string): number {
 
 function resolveLeagueId(name?: string): number {
   const lower = (name || "").toLowerCase();
+  // FIFA Global Club Cups (checked BEFORE generic World Cup)
+  if (lower.includes("intercontinental") || lower.includes("كأس القارات") || lower.includes("كاس القارات")) return 1168;
+  if (lower.includes("club world cup") || lower.includes("كأس العالم للأندية") || lower.includes("كاس العالم للاندية")) return 15;
+
   // Big 5 Domestic Cups & Super Cups (checked BEFORE generic leagues)
   if (lower.includes("copa del rey") || lower.includes("copa de rey")) return 143;
   if (lower.includes("supercopa de espa") || lower.includes("spanish super")) return 556;

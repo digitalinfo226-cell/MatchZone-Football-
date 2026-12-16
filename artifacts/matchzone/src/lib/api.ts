@@ -420,7 +420,8 @@ export function normalizeApiFootballFixture(f: ApiFootballFixtureRaw): Match {
 }
 
 const MAJOR_LEAGUE_IDS = new Set([
-  39, 140, 135, 78, 61, 2, 3, 848, 531, 1, 29, 30, 31, 32, 33, 34, 35, 4, 5, 7, 6, 36, 9, 10, 667, 15, 16, 17, 18, 20, 12, 22, 400, 28,
+  39, 140, 135, 78, 61, 2, 3, 848, 531, 1, 15, 1168, 29, 30, 31, 32, 33, 34, 35, 4, 5, 7, 6, 36, 9, 10, 667, 16, 17, 18, 20, 12, 22, 400, 28,
+  143, 45, 48, 137, 81, 66, 556, 547, 529, 526, 528,
   200, 201, 307, 308, 309, 233, 234, 305, 306, 301, 302, 202, 186, 533,
   2021, 2014, 2019, 2002, 2015, 2001, 2146, 2000, 2018,
 ]);
@@ -441,7 +442,7 @@ export function isMajorCompetitionRaw(f: ApiFootballFixtureRaw): boolean {
     name.includes('wchampions') || /\bwsl\b/i.test(name) || /\bnwsl\b/i.test(name) || /\bliga f\b/i.test(name) ||
     home.endsWith(' w') || away.endsWith(' w') || home.includes('women') || away.includes('women') ||
     home.includes('ladies') || away.includes('ladies') || home.includes('frauen') || away.includes('frauen') ||
-    name.includes('club') || // Rejects "Friendlies Clubs"
+    (name.includes('club') && name.includes('friend')) || name.includes('friendlies clubs') || // Rejects "Friendlies Clubs" but allows FIFA Club World Cup
     /\bu-?1[5-9]\b/i.test(name) || /\bu-?2[0-3]\b/i.test(name) ||
     /\bu-?1[5-9]\b/i.test(home) || /\bu-?2[0-3]\b/i.test(home) ||
     /\bu-?1[5-9]\b/i.test(away) || /\bu-?2[0-3]\b/i.test(away) ||
@@ -548,6 +549,18 @@ export function isMajorCompetitionRaw(f: ApiFootballFixtureRaw): boolean {
   if (
     leagueId === 17 || leagueId === 18 ||
     name.includes('afc champions') || name.includes('دوري أبطال آسيا')
+  ) return true;
+
+  // FIFA Global Club Tournaments (Intercontinental Cup & Club World Cup)
+  if (
+    leagueId === 1168 ||
+    leagueId === 15 ||
+    name.includes('intercontinental') ||
+    name.includes('كأس القارات') ||
+    name.includes('كاس القارات') ||
+    name.includes('club world cup') ||
+    name.includes('كأس العالم للأندية') ||
+    name.includes('كاس العالم للاندية')
   ) return true;
 
   // National Teams / International

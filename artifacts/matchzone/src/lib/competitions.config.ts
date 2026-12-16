@@ -230,6 +230,26 @@ export const SUPPORTED_COMPETITIONS: SupportedCompetition[] = [
   // Continental & International Cups (البطولات القارية والدولية)
   // ==========================================
   {
+    id: 1168,
+    name: 'FIFA Intercontinental Cup',
+    arabicName: 'كأس القارات للأندية',
+    slug: 'fifa-intercontinental-cup',
+    country: 'World',
+    type: 'cup',
+    category: 'continental',
+    active: true,
+  },
+  {
+    id: 15,
+    name: 'FIFA Club World Cup',
+    arabicName: 'كأس العالم للأندية',
+    slug: 'fifa-club-world-cup',
+    country: 'World',
+    type: 'cup',
+    category: 'continental',
+    active: true,
+  },
+  {
     id: 2,
     name: 'UEFA Champions League',
     arabicName: 'دوري أبطال أوروبا',

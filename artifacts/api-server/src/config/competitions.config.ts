@@ -172,7 +172,25 @@ export const SUPPORTED_COMPETITIONS: SupportedCompetition[] = [
     active: true,
   },
 
-  // Major International / National Teams Tournaments
+  // Major International & Global Club Tournaments
+  {
+    id: 1168,
+    name: "FIFA Intercontinental Cup",
+    arabicName: "كأس القارات للأندية",
+    slug: "fifa-intercontinental-cup",
+    country: "World",
+    type: "cup",
+    active: true,
+  },
+  {
+    id: 15,
+    name: "FIFA Club World Cup",
+    arabicName: "كأس العالم للأندية",
+    slug: "fifa-club-world-cup",
+    country: "World",
+    type: "cup",
+    active: true,
+  },
   {
     id: 1,
     name: "FIFA World Cup",
