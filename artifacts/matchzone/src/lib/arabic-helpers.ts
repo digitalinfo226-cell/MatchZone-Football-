@@ -307,6 +307,18 @@ export function getArabicCompetitionName(name?: string): string {
   if (lower.includes('concacaf')) return 'بطولة الكونكاكاف';
   if (lower.includes('uefa nations league')) return 'دوري الأمم الأوروبية';
   if (lower.includes('nations league')) return 'دوري الأمم الأوروبية';
+  // Big 5 Domestic Cups & Super Cups (checked BEFORE generic leagues/super cup)
+  if (lower.includes('copa del rey') || lower.includes('copa de rey')) return 'كأس ملك إسبانيا';
+  if (lower.includes('supercopa de espa') || lower.includes('spanish super')) return 'كأس السوبر الإسباني';
+  if (lower.includes('fa cup')) return 'كأس الاتحاد الإنجليزي';
+  if (lower.includes('carabao') || lower.includes('efl cup') || lower.includes('league cup')) return 'كأس الرابطة الإنجليزية';
+  if (lower.includes('community shield')) return 'درع المجتمع الإنجليزي';
+  if (lower.includes('coppa italia')) return 'كأس إيطاليا';
+  if (lower.includes('supercoppa italiana') || lower.includes('italian super')) return 'كأس السوبر الإيطالي';
+  if (lower.includes('dfb-pokal') || lower.includes('dfb pokal') || lower.includes('german cup')) return 'كأس ألمانيا';
+  if (lower.includes('dfl-supercup') || lower.includes('dfl supercup') || lower.includes('german super')) return 'كأس السوبر الألماني';
+  if (lower.includes('coupe de france')) return 'كأس فرنسا';
+  if (lower.includes('trophee des champions') || lower.includes('trophée des champions') || lower.includes('french super')) return 'كأس السوبر الفرنسي';
   if (lower.includes('premier league')) return 'الدوري الإنجليزي الممتاز';
   if (lower.includes('la liga') || lower.includes('primera')) return 'الدوري الإسباني';
   if (lower.includes('brasileir') || lower.includes('brazilian') || (lower.includes('serie a') && (lower.includes('brazil') || lower.includes('brasil')))) return 'الدوري البرازيلي';

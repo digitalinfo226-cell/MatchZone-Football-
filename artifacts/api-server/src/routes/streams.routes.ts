@@ -31,10 +31,13 @@ router.get("/clean-embed", asyncHandler(async (req, res) => {
   }
 
   try {
+    const parsedTarget = new URL(targetUrl);
+    const origin = parsedTarget.origin;
+
     const response = await fetch(targetUrl, {
       headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36",
-        "Referer": "https://matchora.to/",
+        "Referer": `${origin}/`,
       },
     });
 
@@ -44,38 +47,33 @@ router.get("/clean-embed", asyncHandler(async (req, res) => {
 
     let html = await response.text();
 
-    // 1. Strip all popup ad networks, trackers, and clickjackers
-    html = html.replace(/<script[\s\S]*?clearonclick[\s\S]*?<\/script>/gi, "<!-- clearonclick-stripped -->");
-    html = html.replace(/<script[\s\S]*?aclib[\s\S]*?<\/script>/gi, "<!-- aclib-stripped -->");
-    html = html.replace(/<script[\s\S]*?acscdn[\s\S]*?<\/script>/gi, "<!-- acscdn-stripped -->");
-    html = html.replace(/<script[\s\S]*?__cxwwzo[\s\S]*?<\/script>/gi, "<!-- cxwwzo-stripped -->");
-    html = html.replace(/<script[\s\S]*?extancecompert[\s\S]*?<\/script>/gi, "<!-- ad-stripped -->");
-    html = html.replace(/<script[\s\S]*?boredflix[\s\S]*?<\/script>/gi, "<!-- analytics-stripped -->");
-    html = html.replace(/<script[\s\S]*?googlesyndication[\s\S]*?<\/script>/gi, "<!-- adsense-stripped -->");
-    html = html.replace(/<script[\s\S]*?upwafts[\s\S]*?<\/script>/gi, "<!-- popunder-stripped -->");
-    html = html.replace(/<script[\s\S]*?__moSandbox[\s\S]*?<\/script>/gi, "<!-- sandbox-detector-stripped -->");
-    html = html.replace(/<script[\s\S]*?mosb[\s\S]*?<\/script>/gi, "<!-- sandbox-banner-stripped -->");
-    html = html.replace(/<script[\s\S]*?window\.__moSandbox[\s\S]*?<\/script>/gi, "<!-- sandbox-check-stripped -->");
-    html = html.replace(/<script[\s\S]*?Chrome PDF Viewer[\s\S]*?<\/script>/gi, "<!-- pdf-check-stripped -->");
-    html = html.replace(/<script[\s\S]*?embed-sandboxed[\s\S]*?<\/script>/gi, "<!-- embed-sandboxed-stripped -->");
-    html = html.replace(/u\.searchParams\.set\(["']sb["'],\s*["']1["']\)/gi, 'console.log("sb blocked")');
-    html = html.replace(/var stop=1&&\(reason===["']sandbox["']\|\|reason===["']popups["']\);/gi, 'var stop=0;');
-    html = html.replace(/<script[\s\S]*?249903[\s\S]*?<\/script>/gi, "<!-- popup-zone-stripped -->");
-    html = html.replace(/<script[\s\S]*?last=0,done=false[\s\S]*?<\/script>/gi, "<!-- click-hijack-stripped -->");
-    html = html.replace(/<script[\s\S]*?umami[\s\S]*?<\/script>/gi, "<!-- umami-stripped -->");
-    html = html.replace(/<script[\s\S]*?frubth[\s\S]*?<\/script>/gi, "<!-- ad-burst-stripped -->");
+    // 1. Safely strip ad tags without greedily removing legitimate player scripts
+    const stripScript = (pattern: string) => {
+      html = html.replace(new RegExp(`<script\\b[^>]*>(?:(?!<\\/script>)[\\s\\S])*?${pattern}(?:(?!<\\/script>)[\\s\\S])*?<\\/script>`, 'gi'), '<!-- stripped -->');
+    };
 
-    // 2. Ensure relative assets resolve to matchora.to without adding a base tag (which hijacks relative API routes)
-    html = html.replace(/src=["']\/logo\.webp["']/gi, 'src="https://matchora.to/logo.webp"');
-    html = html.replace(/href=["']\/favicon\.ico["']/gi, 'href="https://matchora.to/favicon.ico"');
-    html = html.replace(/href=["']\/icon\.png["']/gi, 'href="https://matchora.to/icon.png"');
+    stripScript('clearonclick');
+    stripScript('aclib');
+    stripScript('acscdn');
+    stripScript('__cxwwzo');
+    stripScript('extancecompert');
+    stripScript('boredflix');
+    stripScript('googlesyndication');
+    stripScript('upwafts');
+    stripScript('__moSandbox');
+    stripScript('mosb');
+    stripScript('249903');
+    stripScript('frubth');
 
-    // 3. Rewrite /api/play/ calls to our backend proxy
-    html = html.replace(/\/api\/play\//g, "/api/streams/play-proxy/");
-    // Also rewrite telemetry endpoints directly to matchora.to
-    html = html.replace(/\/api\/leave\//g, "https://matchora.to/api/leave/");
-    html = html.replace(/\/api\/report\//g, "https://matchora.to/api/report/");
-    html = html.replace(/\/api\/cap/g, "https://matchora.to/api/cap");
+    // 2. Ensure relative assets resolve to host origin without adding a base tag
+    html = html.replace(/src=["']\/logo\.webp["']/gi, `src="${origin}/logo.webp"`);
+    html = html.replace(/href=["']\/favicon\.ico["']/gi, `href="${origin}/favicon.ico"`);
+    html = html.replace(/href=["']\/icon\.png["']/gi, `href="${origin}/icon.png"`);
+
+    // 3. Rewrite /api/ endpoints to origin
+    html = html.replace(/\/api\/leave\//g, `${origin}/api/leave/`);
+    html = html.replace(/\/api\/report\//g, `${origin}/api/report/`);
+    html = html.replace(/\/api\/cap/g, `${origin}/api/cap`);
 
     // 4. Force START_MUTED=true so Chrome autoplay policy allows immediate seamless playback without manual play button
     html = html.replace(/START_MUTED\s*=\s*false/g, "START_MUTED=true");

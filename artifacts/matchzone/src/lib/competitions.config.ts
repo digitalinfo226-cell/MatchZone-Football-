@@ -69,6 +69,70 @@ export const SUPPORTED_COMPETITIONS: SupportedCompetition[] = [
   },
 
   // ==========================================
+  // Big 5 European Domestic Cups (كؤوس الدوريات الأوروبية الكبرى)
+  // ==========================================
+  {
+    id: 143,
+    name: 'Copa del Rey',
+    arabicName: 'كأس ملك إسبانيا',
+    slug: 'copa-del-rey',
+    country: 'Spain',
+    type: 'cup',
+    category: 'europe',
+    active: true,
+  },
+  {
+    id: 45,
+    name: 'FA Cup',
+    arabicName: 'كأس الاتحاد الإنجليزي',
+    slug: 'fa-cup',
+    country: 'England',
+    type: 'cup',
+    category: 'europe',
+    active: true,
+  },
+  {
+    id: 48,
+    name: 'Carabao Cup',
+    arabicName: 'كأس الرابطة الإنجليزية',
+    slug: 'carabao-cup',
+    country: 'England',
+    type: 'cup',
+    category: 'europe',
+    active: true,
+  },
+  {
+    id: 137,
+    name: 'Coppa Italia',
+    arabicName: 'كأس إيطاليا',
+    slug: 'coppa-italia',
+    country: 'Italy',
+    type: 'cup',
+    category: 'europe',
+    active: true,
+  },
+  {
+    id: 81,
+    name: 'DFB-Pokal',
+    arabicName: 'كأس ألمانيا',
+    slug: 'dfb-pokal',
+    country: 'Germany',
+    type: 'cup',
+    category: 'europe',
+    active: true,
+  },
+  {
+    id: 66,
+    name: 'Coupe de France',
+    arabicName: 'كأس فرنسا',
+    slug: 'coupe-de-france',
+    country: 'France',
+    type: 'cup',
+    category: 'europe',
+    active: true,
+  },
+
+  // ==========================================
   // Major Arab Leagues & Tournaments (الدوريات العربية)
   // ==========================================
   {

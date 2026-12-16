@@ -154,7 +154,7 @@ function teamSimilarity(a: string, b: string): number {
  * Strict validator for Matchora embed URLs:
  * - Must be string
  * - Must use HTTPS
- * - Must belong to matchora.to
+ * - Must belong to matchora domains (.to, .pro, .com, .me, .live, etc.)
  */
 export function isValidMatchoraEmbedUrl(url: any): boolean {
   if (!url || typeof url !== "string") return false;
@@ -163,14 +163,26 @@ export function isValidMatchoraEmbedUrl(url: any): boolean {
   try {
     const parsed = new URL(trimmed);
     const host = parsed.hostname.toLowerCase();
-    return host === "matchora.to" || host.endsWith(".matchora.to");
+    return (
+      host === "matchora.to" ||
+      host.endsWith(".matchora.to") ||
+      host === "matchora.pro" ||
+      host.endsWith(".matchora.pro") ||
+      host === "matchora.com" ||
+      host.endsWith(".matchora.com") ||
+      host === "matchora.me" ||
+      host.endsWith(".matchora.me") ||
+      host === "matchora.live" ||
+      host.endsWith(".matchora.live")
+    );
   } catch {
     return false;
   }
 }
 
 class MatchoraService {
-  private static readonly BASE_URL = "https://matchora.to/api/v1";
+  private static readonly BASE_URL = "https://matchora.pro/api/v1";
+  private static readonly FALLBACK_BASE_URL = "https://matchora.to/api/v1";
   private static readonly TIMEOUT_MS = 10000;
 
   // TTL cache configurations
@@ -339,8 +351,8 @@ class MatchoraService {
 
     // Prefer direct channel embed over match embed to avoid event ID dependency and channel overlays
     const directChannelEmbed = event.channels && event.channels.length > 0
-      ? (event.channels[0].embed_url || `https://matchora.to/embed/channel/${event.channels[0].id}`)
-      : (event.embed_url || `https://matchora.to/embed/channel/${event.id}`);
+      ? (event.channels[0].embed_url || `https://matchora.pro/embed/channel/${event.channels[0].id}`)
+      : (event.embed_url || `https://matchora.pro/embed/match/${event.id}`);
 
     return {
       available: true,
@@ -451,9 +463,6 @@ class MatchoraService {
         if (!clean.includes("HD")) {
           clean = `${clean} HD`;
         }
-        if (!clean.includes("معلق عربي") && !clean.includes("تعليق عربي")) {
-          clean = `${clean} (معلق عربي)`;
-        }
       } else if (ch.lang && ch.lang.toLowerCase() !== "other" && !clean.toLowerCase().includes(ch.lang.toLowerCase())) {
         clean = `${clean} (${ch.lang})`;
       }
@@ -465,13 +474,19 @@ class MatchoraService {
 
     // Filter valid channels - exclude dead ones, and exclude inactive channels if other channels are playing
     // This prevents picking inactive 24/7 channels showing a different match!
-    const valid = event.channels
+    let valid = event.channels
       .filter((ch) => {
         if (!isValidMatchoraEmbedUrl(ch.embed_url) || ch.dead) return false;
         if (anyChannelsPlaying && ch.playing === false) return false;
         return true;
       })
       .sort((a, b) => getChannelScore(b) - getChannelScore(a));
+
+    if (valid.length === 0) {
+      valid = event.channels
+        .filter((ch) => isValidMatchoraEmbedUrl(ch.embed_url) && !ch.dead)
+        .sort((a, b) => getChannelScore(b) - getChannelScore(a));
+    }
 
     if (valid.length === 0) return undefined;
 
@@ -499,10 +514,10 @@ class MatchoraService {
           id: String(selected.id || `matchora-ch-1`),
           name: displayName,
           channel: specificChannel,
-          embedUrl: selected.embed_url || `https://matchora.to/embed/channel/${selected.id}`,
+          embedUrl: selected.embed_url || `https://matchora.pro/embed/channel/${selected.id}`,
           quality: "HD", // Guaranteed HD as requested
           lang: "Arabic",
-          commentator: "معلق عربي",
+          commentator: "",
           isBein,
           isArabic: true,
         },
@@ -517,7 +532,7 @@ class MatchoraService {
         id: String(top.id || `matchora-ch-1`),
         name: formatChannelName(top, 0),
         channel: isBein ? "beIN Sports 1 HD" : top.name,
-        embedUrl: top.embed_url || `https://matchora.to/embed/channel/${top.id}`,
+        embedUrl: top.embed_url || `https://matchora.pro/embed/channel/${top.id}`,
         quality: "HD",
         lang: top.lang,
         commentator: undefined,
@@ -776,6 +791,19 @@ function hashString(str: string): number {
 
 function resolveLeagueId(name?: string): number {
   const lower = (name || "").toLowerCase();
+  // Big 5 Domestic Cups & Super Cups (checked BEFORE generic leagues)
+  if (lower.includes("copa del rey") || lower.includes("copa de rey")) return 143;
+  if (lower.includes("supercopa de espa") || lower.includes("spanish super")) return 556;
+  if (lower.includes("fa cup")) return 45;
+  if (lower.includes("carabao") || lower.includes("efl cup") || lower.includes("league cup")) return 48;
+  if (lower.includes("community shield")) return 528;
+  if (lower.includes("coppa italia")) return 137;
+  if (lower.includes("supercoppa italiana") || lower.includes("italian super")) return 547;
+  if (lower.includes("dfb-pokal") || lower.includes("dfb pokal") || lower.includes("german cup")) return 81;
+  if (lower.includes("dfl-supercup") || lower.includes("dfl supercup") || lower.includes("german super")) return 529;
+  if (lower.includes("coupe de france")) return 66;
+  if (lower.includes("trophee des champions") || lower.includes("trophée des champions") || lower.includes("french super")) return 526;
+
   if (lower.includes("premier league")) return 39;
   if (lower.includes("la liga") && !lower.includes("2")) return 140;
   if (lower.includes("serie a") && !lower.includes("brazil")) return 135;
@@ -807,11 +835,11 @@ function resolveLeagueId(name?: string): number {
 
 function resolveLeagueCountry(name?: string): string {
   const lower = (name || "").toLowerCase();
-  if (lower.includes("premier league") || lower.includes("english")) return "England";
-  if (lower.includes("la liga") || lower.includes("spanish")) return "Spain";
-  if (lower.includes("serie a") || lower.includes("italian")) return "Italy";
-  if (lower.includes("bundesliga") || lower.includes("german")) return "Germany";
-  if (lower.includes("ligue 1") || lower.includes("french")) return "France";
+  if (lower.includes("premier league") || lower.includes("english") || lower.includes("fa cup") || lower.includes("efl cup") || lower.includes("carabao") || lower.includes("community shield")) return "England";
+  if (lower.includes("la liga") || lower.includes("spanish") || lower.includes("copa del rey") || lower.includes("copa de rey") || lower.includes("supercopa de espa")) return "Spain";
+  if (lower.includes("serie a") || lower.includes("italian") || lower.includes("coppa italia") || lower.includes("supercoppa italiana")) return "Italy";
+  if (lower.includes("bundesliga") || lower.includes("german") || lower.includes("dfb-pokal") || lower.includes("dfb pokal") || lower.includes("dfl-supercup") || lower.includes("dfl supercup")) return "Germany";
+  if (lower.includes("ligue 1") || lower.includes("french") || lower.includes("coupe de france") || lower.includes("trophee des champions") || lower.includes("trophée des champions")) return "France";
   if (lower.includes("afc") || lower.includes("asia")) return "Asia";
   if (lower.includes("caf") || lower.includes("africa")) return "Africa";
   if (lower.includes("uefa") || lower.includes("champions league") || lower.includes("europa") || lower.includes("conference")) return "Europe";

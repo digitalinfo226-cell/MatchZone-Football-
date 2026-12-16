@@ -19,6 +19,14 @@ export interface LiveSourcesProps {
   onActiveChannelChange?: (info: { channelName: string; lang?: string; commentator?: string }) => void;
 }
 
+function cleanDisplayChannel(name?: string): string {
+  if (!name) return '';
+  return name
+    .replace(/\s*\(\s*(?:معلق عربي|تعليق عربي|معلق إنجليزي|تعليق إنجليزي)\s*\)/gi, '')
+    .replace(/\s*(?:معلق عربي|تعليق عربي)\s*/gi, ' ')
+    .trim();
+}
+
 export function LiveSources({
   matchId,
   status,
@@ -137,9 +145,9 @@ export function LiveSources({
         if (finalSources.length > 0 && onActiveChannelChange) {
           const s0 = finalSources[0];
           onActiveChannelChange({
-            channelName: s0.name || s0.channel || 'قناة البث المباشر (HD)',
+            channelName: cleanDisplayChannel(s0.name || s0.channel || 'قناة البث المباشر (HD)'),
             lang: s0.lang,
-            commentator: s0.commentator,
+            commentator: s0.commentator?.includes('معلق عربي') ? '' : s0.commentator,
           });
         }
       })
@@ -154,7 +162,7 @@ export function LiveSources({
     setShowChannelsMenu(false);
     if (onActiveChannelChange) {
       onActiveChannelChange({
-        channelName: ch.name,
+        channelName: cleanDisplayChannel(ch.name),
         lang: ch.lang,
       });
     }
@@ -381,7 +389,7 @@ export function LiveSources({
               gap: 8,
             }}
           >
-            {allFailed ? 'البث غير متوفر حالياً' : "Le direct n'est pas disponible pour ce match."}
+            {allFailed ? 'البث غير متوفر حالياً' : 'البث المباشر غير متوفر حالياً'}
           </h3>
           <p
             style={{
@@ -394,7 +402,7 @@ export function LiveSources({
           >
             {allFailed
               ? 'تعذر الوصول إلى مصادر البث المتاحة حالياً. يمكنك إعادة المحاولة أو متابعة الأحداث الحية أدناه.'
-              : "البث المباشر غير متوفر حالياً لهذه المباراة. Live stream unavailable for this match."}
+              : 'البث المباشر غير متوفر حالياً لهذه المباراة. يمكنك متابعة مجريات اللقاء والنتيجة الحية والإحصائيات مباشرة أدناه.'}
           </p>
         </div>
         <button
@@ -552,7 +560,7 @@ export function LiveSources({
                       >
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                           <Play size={10} fill={isSelected ? '#10B981' : '#94A3B8'} style={{ color: isSelected ? '#10B981' : '#94A3B8' }} />
-                          <span>{ch.name}</span>
+                          <span>{cleanDisplayChannel(ch.name)}</span>
                         </span>
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
                           {ch.lang && ch.lang !== 'Other' && (

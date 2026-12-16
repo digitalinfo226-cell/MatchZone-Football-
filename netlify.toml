@@ -1,0 +1,8 @@
+[build]
+  command = "pnpm --filter @workspace/matchzone run build"
+  publish = "artifacts/matchzone/dist/public"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

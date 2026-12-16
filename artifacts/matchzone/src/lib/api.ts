@@ -429,8 +429,12 @@ export function isMajorCompetitionRaw(f: ApiFootballFixtureRaw): boolean {
 
   // 1. Strictly reject Women, Youth, U-teams, Club Friendlies, Lower divisions
   const isYouthOrLower =
-    name.includes('women') || name.includes('féminin') || name.includes('femme') ||
+    name.includes('women') || name.includes('woman') || name.includes('féminin') || name.includes('feminin') ||
+    name.includes('femme') || name.includes('femenil') || name.includes('femenina') || name.includes('frauen') ||
+    name.includes('damen') || name.includes('ladies') || name.includes('girls') || name.includes('uwcl') ||
+    name.includes('wchampions') || /\bwsl\b/i.test(name) || /\bnwsl\b/i.test(name) || /\bliga f\b/i.test(name) ||
     home.endsWith(' w') || away.endsWith(' w') || home.includes('women') || away.includes('women') ||
+    home.includes('ladies') || away.includes('ladies') || home.includes('frauen') || away.includes('frauen') ||
     name.includes('club') || // Rejects "Friendlies Clubs"
     /\bu-?1[5-9]\b/i.test(name) || /\bu-?2[0-3]\b/i.test(name) ||
     /\bu-?1[5-9]\b/i.test(home) || /\bu-?2[0-3]\b/i.test(home) ||
@@ -456,6 +460,22 @@ export function isMajorCompetitionRaw(f: ApiFootballFixtureRaw): boolean {
   if (country === 'italy' && (name === 'serie a' || name.includes('serie a'))) return true;
   if (country === 'germany' && (name === 'bundesliga' || name.includes('bundesliga'))) return true;
   if (country === 'france' && (name === 'ligue 1' || name.includes('ligue 1'))) return true;
+
+  // Big 5 Domestic Cups & Super Cups
+  if ([143, 45, 48, 137, 81, 66, 556, 547, 529, 526, 528].includes(leagueId)) return true;
+  if (
+    name.includes('copa del rey') || name.includes('copa de rey') || name.includes('كأس ملك إسبانيا') ||
+    name.includes('fa cup') || name.includes('كأس الاتحاد الإنجليزي') ||
+    name.includes('carabao cup') || name.includes('efl cup') || name.includes('english league cup') || name.includes('كأس الرابطة') ||
+    name.includes('coppa italia') || name.includes('كأس إيطاليا') ||
+    name.includes('dfb-pokal') || name.includes('dfb pokal') || name.includes('german cup') || name.includes('كأس ألمانيا') ||
+    name.includes('coupe de france') || name.includes('كأس فرنسا') ||
+    name.includes('supercopa de espa') || name.includes('spanish super') || name.includes('السوبر الإسباني') ||
+    name.includes('supercoppa italiana') || name.includes('italian super') || name.includes('السوبر الإيطالي') ||
+    name.includes('dfl-supercup') || name.includes('dfl supercup') || name.includes('german super') || name.includes('السوبر الألماني') ||
+    name.includes('trophee des champions') || name.includes('trophée des champions') || name.includes('french super') || name.includes('السوبر الفرنسي') ||
+    name.includes('community shield') || name.includes('درع المجتمع')
+  ) return true;
 
   // Major Arab Leagues & Tournaments
   // Moroccan Botola Pro & Throne Cup
@@ -939,6 +959,27 @@ export async function loadFixturesByDate(date: string): Promise<Match[]> {
       return uniqueFixtures.map(normalizeApiFootballFixture);
     }
     return [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Load fixtures for a specific competition (especially useful for domestic knockout cups like Copa del Rey, FA Cup, etc.)
+ */
+export async function loadCompetitionMatches(
+  competitionId: string | number,
+  competitionName?: string
+): Promise<Match[]> {
+  try {
+    const params = new URLSearchParams();
+    params.set('league', String(competitionId));
+    if (competitionName) params.set('name', competitionName);
+    const { fixtures } = await request<{ fixtures: ApiFootballFixtureRaw[] }>(
+      `/football/fixtures?${params.toString()}`
+    );
+    if (!fixtures || !Array.isArray(fixtures)) return [];
+    return fixtures.map(normalizeApiFootballFixture);
   } catch {
     return [];
   }

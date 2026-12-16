@@ -26,6 +26,7 @@ import {
 } from "../services/matchora.service";
 import {
   getEspnFixturesByDate,
+  getEspnFixturesByLeague,
   getEspnMatchById,
   getEspnMatchEvents,
   getEspnMatchLineups,
@@ -73,6 +74,19 @@ export const MAJOR_LEAGUE_IDS = new Set([
   78,   // Bundesliga
   61,   // Ligue 1
 
+  // Big 5 Domestic Cups & Super Cups:
+  143,  // Copa del Rey
+  45,   // FA Cup
+  48,   // EFL Cup / Carabao Cup
+  137,  // Coppa Italia
+  81,   // DFB-Pokal
+  66,   // Coupe de France
+  556,  // Supercopa de España
+  547,  // Supercoppa Italiana
+  529,  // DFL-Supercup
+  526,  // Trophée des Champions
+  528,  // FA Community Shield
+
   // European Competitions:
   2,    // UEFA Champions League
   3,    // UEFA Europa League
@@ -118,8 +132,12 @@ export function isMajorCompetition(f: ApiFootballFixture): boolean {
 
   // 1. Strictly reject Women, Youth, U-teams, Club Friendlies, Lower divisions
   const isYouthOrLower =
-    name.includes("women") || name.includes("féminin") || name.includes("femme") ||
+    name.includes("women") || name.includes("woman") || name.includes("féminin") || name.includes("feminin") ||
+    name.includes("femme") || name.includes("femenil") || name.includes("femenina") || name.includes("frauen") ||
+    name.includes("ladies") || name.includes("girls") || name.includes("uwcl") || name.includes("wchampions") ||
+    /\bwsl\b/i.test(name) || /\bnwsl\b/i.test(name) || /\bliga f\b/i.test(name) ||
     home.endsWith(" w") || away.endsWith(" w") || home.includes("women") || away.includes("women") ||
+    home.includes("ladies") || away.includes("ladies") || home.includes("frauen") || away.includes("frauen") ||
     name.includes("club") || // Rejects "Friendlies Clubs"
     /\bu-?1[5-9]\b/i.test(name) || /\bu-?2[0-3]\b/i.test(name) ||
     /\bu-?1[5-9]\b/i.test(home) || /\bu-?2[0-3]\b/i.test(home) ||
@@ -145,6 +163,24 @@ export function isMajorCompetition(f: ApiFootballFixture): boolean {
   if (country === "italy" && (name === "serie a" || name.includes("serie a"))) return true;
   if (country === "germany" && (name === "bundesliga" || name.includes("bundesliga"))) return true;
   if (country === "france" && (name === "ligue 1" || name.includes("ligue 1"))) return true;
+
+  // Big 5 Domestic Cups & Super Cups
+  if ([143, 45, 48, 137, 81, 66, 556, 547, 529, 526, 528].includes(leagueId)) return true;
+  if (
+    name.includes("copa del rey") || name.includes("copa de rey") || name.includes("كأس ملك إسبانيا") ||
+    name.includes("fa cup") || name.includes("كأس الاتحاد الإنجليزي") ||
+    name.includes("carabao cup") || name.includes("efl cup") || name.includes("english league cup") || name.includes("كأس الرابطة") ||
+    name.includes("coppa italia") || name.includes("كأس إيطاليا") ||
+    name.includes("dfb-pokal") || name.includes("dfb pokal") || name.includes("german cup") || name.includes("كأس ألمانيا") ||
+    name.includes("coupe de france") || name.includes("كأس فرنسا") ||
+    name.includes("supercopa de espa") || name.includes("spanish super") || name.includes("السوبر الإسباني") ||
+    name.includes("supercoppa italiana") || name.includes("italian super") || name.includes("السوبر الإيطالي") ||
+    name.includes("dfl-supercup") || name.includes("dfl supercup") || name.includes("german super") || name.includes("السوبر الألماني") ||
+    name.includes("trophee des champions") || name.includes("trophée des champions") || name.includes("french super") || name.includes("السوبر الفرنسي") ||
+    name.includes("community shield") || name.includes("درع المجتمع")
+  ) {
+    return true;
+  }
 
   // Champions League & European Cups
   if ([2, 2001].includes(leagueId) || name.includes("uefa champions league") || name.includes("champions league")) return true;
@@ -647,12 +683,180 @@ export function areMatchesSame(
   return false;
 }
 
+export function isWomenOrYouthFixture(fixture: ApiFootballFixture): boolean {
+  if (!fixture) return false;
+  const name = (fixture.league?.name || "").toLowerCase().trim();
+  const home = (fixture.teams?.home?.name || "").toLowerCase().trim();
+  const away = (fixture.teams?.away?.name || "").toLowerCase().trim();
+  return (
+    name.includes("women") || name.includes("woman") || name.includes("féminin") || name.includes("feminin") ||
+    name.includes("femme") || name.includes("femenil") || name.includes("femenina") || name.includes("frauen") ||
+    name.includes("damen") || name.includes("ladies") || name.includes("girls") || name.includes("uwcl") ||
+    name.includes("wchampions") || /\bwsl\b/i.test(name) || /\bnwsl\b/i.test(name) || /\bliga f\b/i.test(name) ||
+    name.includes("youth") || /\bu-?1[5-9]\b/i.test(name) || /\bu-?2[0-3]\b/i.test(name) ||
+    home.endsWith(" w") || away.endsWith(" w") || home.includes("women") || away.includes("women") ||
+    home.includes("ladies") || away.includes("ladies") || home.includes("frauen") || away.includes("frauen") ||
+    /\bu-?1[5-9]\b/i.test(home) || /\bu-?2[0-3]\b/i.test(home) ||
+    /\bu-?1[5-9]\b/i.test(away) || /\bu-?2[0-3]\b/i.test(away)
+  );
+}
+
 /**
  * Standardizes league naming, IDs, and logos across all providers to avoid duplicate leagues.
  */
 export function normalizeFixtureLeague(fixture: ApiFootballFixture): void {
   if (!fixture || !fixture.league) return;
+  if (isWomenOrYouthFixture(fixture)) return;
   const rawName = (fixture.league.name || "").toLowerCase().trim();
+
+  // Big 5 Domestic Cups & Super Cups (MUST be checked BEFORE generic leagues because e.g. "كأس ملك إسبانيا" contains "إسباني"!)
+  if (
+    rawName.includes("copa del rey") ||
+    rawName.includes("copa de rey") ||
+    rawName.includes("كأس ملك إسبانيا") ||
+    rawName.includes("كاس ملك اسبانيا") ||
+    fixture.league.id === 143
+  ) {
+    fixture.league.name = "كأس ملك إسبانيا";
+    fixture.league.country = "Spain";
+    fixture.league.id = 143;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/143.png";
+    return;
+  }
+
+  if (
+    rawName.includes("supercopa de espa") ||
+    rawName.includes("spanish super") ||
+    rawName.includes("السوبر الإسباني") ||
+    rawName.includes("السوبر الاسباني") ||
+    fixture.league.id === 556
+  ) {
+    fixture.league.name = "كأس السوبر الإسباني";
+    fixture.league.country = "Spain";
+    fixture.league.id = 556;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/556.png";
+    return;
+  }
+
+  if (
+    rawName.includes("fa cup") ||
+    rawName.includes("كأس الاتحاد الإنجليزي") ||
+    rawName.includes("كاس الاتحاد الانجليزي") ||
+    fixture.league.id === 45
+  ) {
+    fixture.league.name = "كأس الاتحاد الإنجليزي";
+    fixture.league.country = "England";
+    fixture.league.id = 45;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/45.png";
+    return;
+  }
+
+  if (
+    rawName.includes("carabao") ||
+    rawName.includes("efl cup") ||
+    rawName.includes("league cup") ||
+    rawName.includes("كأس الرابطة") ||
+    rawName.includes("كاس الرابطة") ||
+    fixture.league.id === 48
+  ) {
+    fixture.league.name = "كأس الرابطة الإنجليزية";
+    fixture.league.country = "England";
+    fixture.league.id = 48;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/48.png";
+    return;
+  }
+
+  if (rawName.includes("community shield") || rawName.includes("درع المجتمع") || fixture.league.id === 528) {
+    fixture.league.name = "درع المجتمع الإنجليزي";
+    fixture.league.country = "England";
+    fixture.league.id = 528;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/528.png";
+    return;
+  }
+
+  if (
+    rawName.includes("coppa italia") ||
+    rawName.includes("كأس إيطاليا") ||
+    rawName.includes("كاس ايطاليا") ||
+    fixture.league.id === 137
+  ) {
+    fixture.league.name = "كأس إيطاليا";
+    fixture.league.country = "Italy";
+    fixture.league.id = 137;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/137.png";
+    return;
+  }
+
+  if (
+    rawName.includes("supercoppa italiana") ||
+    rawName.includes("italian super") ||
+    rawName.includes("السوبر الإيطالي") ||
+    rawName.includes("السوبر الايطالي") ||
+    fixture.league.id === 547
+  ) {
+    fixture.league.name = "كأس السوبر الإيطالي";
+    fixture.league.country = "Italy";
+    fixture.league.id = 547;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/547.png";
+    return;
+  }
+
+  if (
+    rawName.includes("dfb-pokal") ||
+    rawName.includes("dfb pokal") ||
+    rawName.includes("german cup") ||
+    rawName.includes("كأس ألمانيا") ||
+    rawName.includes("كاس المانيا") ||
+    fixture.league.id === 81
+  ) {
+    fixture.league.name = "كأس ألمانيا";
+    fixture.league.country = "Germany";
+    fixture.league.id = 81;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/81.png";
+    return;
+  }
+
+  if (
+    rawName.includes("dfl-supercup") ||
+    rawName.includes("dfl supercup") ||
+    rawName.includes("german super") ||
+    rawName.includes("السوبر الألماني") ||
+    rawName.includes("السوبر الالماني") ||
+    fixture.league.id === 529
+  ) {
+    fixture.league.name = "كأس السوبر الألماني";
+    fixture.league.country = "Germany";
+    fixture.league.id = 529;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/529.png";
+    return;
+  }
+
+  if (
+    rawName.includes("coupe de france") ||
+    rawName.includes("كأس فرنسا") ||
+    rawName.includes("كاس فرنسا") ||
+    fixture.league.id === 66
+  ) {
+    fixture.league.name = "كأس فرنسا";
+    fixture.league.country = "France";
+    fixture.league.id = 66;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/66.png";
+    return;
+  }
+
+  if (
+    rawName.includes("trophee des champions") ||
+    rawName.includes("trophée des champions") ||
+    rawName.includes("french super") ||
+    rawName.includes("السوبر الفرنسي") ||
+    fixture.league.id === 526
+  ) {
+    fixture.league.name = "كأس السوبر الفرنسي";
+    fixture.league.country = "France";
+    fixture.league.id = 526;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/526.png";
+    return;
+  }
 
   // Saudi Pro League
   if (
@@ -902,6 +1106,8 @@ export function deduplicateFixtures(fixtures: ApiFootballFixture[]): ApiFootball
   const result: ApiFootballFixture[] = [];
 
   for (const fixture of fixtures) {
+    // Reject women's / youth matches globally
+    if (isWomenOrYouthFixture(fixture)) continue;
     // Normalize league and resolve genuine team badges
     normalizeFixtureLeague(fixture);
     if (!fixture.teams.home.logo || fixture.teams.home.logo.includes("placeholder") || fixture.teams.home.logo.includes("53.png")) {
@@ -1047,19 +1253,13 @@ router.get(
         return;
       }
 
-      // 2. Try Football-Data.org if token is set
+      // 2. Try Football-Data.org if token is set (strictly LIVE matches only — never return stale past matches!)
       if (env.footballDataToken && env.footballDataToken.trim()) {
         try {
           const live = await getFootballDataLiveFixtures();
           const filteredLive = live.filter(isMajorCompetition);
           if (filteredLive.length > 0) {
             res.json({ fixtures: filteredLive });
-            return;
-          }
-          const recent = await getFootballDataRecentMatches();
-          const filteredRecent = recent.filter(isMajorCompetition);
-          if (filteredRecent.length > 0) {
-            res.json({ fixtures: filteredRecent });
             return;
           }
         } catch (fdErr: any) {
@@ -1114,11 +1314,35 @@ router.get(
           if (env.apiFootballKey && env.apiFootballKey !== "your_api_football_key_here") {
             try {
               const fixtures = await getFixturesByLeagueAndSeason(leagueId, season);
-              res.json({ fixtures, league: leagueId, season });
-              return;
+              if (fixtures.length > 0) {
+                res.json({ fixtures: deduplicateFixtures(fixtures), league: leagueId, season });
+                return;
+              }
             } catch (afErr: any) {
               logger.warn({ err: afErr?.message, leagueId }, "API-Football league fixtures failed");
             }
+          }
+
+          // Fallback to real ESPN league/cup scoreboard + Matchora matches for this competition
+          try {
+            const compNameHint = typeof req.query.name === "string" ? req.query.name : undefined;
+            const [espnLeagueFixtures, matchoraToday] = await Promise.all([
+              getEspnFixturesByLeague(leagueId, compNameHint),
+              getMatchoraFixtures().catch(() => [] as ApiFootballFixture[]),
+            ]);
+
+            const matchoraMatching = matchoraToday.filter((f) => {
+              normalizeFixtureLeague(f);
+              return Number(f.league?.id) === leagueId;
+            });
+
+            const combinedLeague = deduplicateFixtures([...matchoraMatching, ...espnLeagueFixtures]);
+            res.json({ fixtures: combinedLeague, league: leagueId, season });
+            return;
+          } catch (espnErr: any) {
+            logger.warn({ err: espnErr?.message, leagueId }, "ESPN league fixtures fallback failed");
+            res.json({ fixtures: [], league: leagueId, season });
+            return;
           }
         }
       }

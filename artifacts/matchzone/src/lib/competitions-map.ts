@@ -63,6 +63,78 @@ export const VERIFIED_COMPETITION_LOGOS: Record<string, string> = {
   '2015': 'https://media.api-sports.io/football/leagues/61.png',
   'fra.1': 'https://media.api-sports.io/football/leagues/61.png',
 
+  // Big 5 Domestic Cups & Super Cups
+  'copa del rey': 'https://media.api-sports.io/football/leagues/143.png',
+  'spanish copa del rey': 'https://media.api-sports.io/football/leagues/143.png',
+  'copa de rey': 'https://media.api-sports.io/football/leagues/143.png',
+  'كأس ملك إسبانيا': 'https://media.api-sports.io/football/leagues/143.png',
+  '143': 'https://media.api-sports.io/football/leagues/143.png',
+  'esp.copa_del_rey': 'https://media.api-sports.io/football/leagues/143.png',
+
+  'supercopa de espana': 'https://media.api-sports.io/football/leagues/556.png',
+  'supercopa de españa': 'https://media.api-sports.io/football/leagues/556.png',
+  'spanish supercopa': 'https://media.api-sports.io/football/leagues/556.png',
+  'كأس السوبر الإسباني': 'https://media.api-sports.io/football/leagues/556.png',
+  '556': 'https://media.api-sports.io/football/leagues/556.png',
+  'esp.super_cup': 'https://media.api-sports.io/football/leagues/556.png',
+
+  'fa cup': 'https://media.api-sports.io/football/leagues/45.png',
+  'english fa cup': 'https://media.api-sports.io/football/leagues/45.png',
+  'كأس الاتحاد الإنجليزي': 'https://media.api-sports.io/football/leagues/45.png',
+  '45': 'https://media.api-sports.io/football/leagues/45.png',
+  'eng.fa': 'https://media.api-sports.io/football/leagues/45.png',
+
+  'carabao cup': 'https://media.api-sports.io/football/leagues/48.png',
+  'english carabao cup': 'https://media.api-sports.io/football/leagues/48.png',
+  'efl cup': 'https://media.api-sports.io/football/leagues/48.png',
+  'league cup': 'https://media.api-sports.io/football/leagues/48.png',
+  'كأس الرابطة الإنجليزية': 'https://media.api-sports.io/football/leagues/48.png',
+  'كأس رابطة المحترفين الإنجليزية': 'https://media.api-sports.io/football/leagues/48.png',
+  '48': 'https://media.api-sports.io/football/leagues/48.png',
+  'eng.league_cup': 'https://media.api-sports.io/football/leagues/48.png',
+
+  'community shield': 'https://media.api-sports.io/football/leagues/528.png',
+  'fa community shield': 'https://media.api-sports.io/football/leagues/528.png',
+  'درع المجتمع الإنجليزي': 'https://media.api-sports.io/football/leagues/528.png',
+  '528': 'https://media.api-sports.io/football/leagues/528.png',
+  'eng.charity': 'https://media.api-sports.io/football/leagues/528.png',
+
+  'coppa italia': 'https://media.api-sports.io/football/leagues/137.png',
+  'كأس إيطاليا': 'https://media.api-sports.io/football/leagues/137.png',
+  '137': 'https://media.api-sports.io/football/leagues/137.png',
+  'ita.coppa_italia': 'https://media.api-sports.io/football/leagues/137.png',
+
+  'supercoppa italiana': 'https://media.api-sports.io/football/leagues/547.png',
+  'italian supercoppa': 'https://media.api-sports.io/football/leagues/547.png',
+  'كأس السوبر الإيطالي': 'https://media.api-sports.io/football/leagues/547.png',
+  '547': 'https://media.api-sports.io/football/leagues/547.png',
+  'ita.super_cup': 'https://media.api-sports.io/football/leagues/547.png',
+
+  'dfb-pokal': 'https://media.api-sports.io/football/leagues/81.png',
+  'dfb pokal': 'https://media.api-sports.io/football/leagues/81.png',
+  'german cup': 'https://media.api-sports.io/football/leagues/81.png',
+  'كأس ألمانيا': 'https://media.api-sports.io/football/leagues/81.png',
+  '81': 'https://media.api-sports.io/football/leagues/81.png',
+  'ger.dfb_pokal': 'https://media.api-sports.io/football/leagues/81.png',
+
+  'dfl-supercup': 'https://media.api-sports.io/football/leagues/529.png',
+  'dfl supercup': 'https://media.api-sports.io/football/leagues/529.png',
+  'german supercup': 'https://media.api-sports.io/football/leagues/529.png',
+  'كأس السوبر الألماني': 'https://media.api-sports.io/football/leagues/529.png',
+  '529': 'https://media.api-sports.io/football/leagues/529.png',
+  'ger.super_cup': 'https://media.api-sports.io/football/leagues/529.png',
+
+  'coupe de france': 'https://media.api-sports.io/football/leagues/66.png',
+  'كأس فرنسا': 'https://media.api-sports.io/football/leagues/66.png',
+  '66': 'https://media.api-sports.io/football/leagues/66.png',
+  'fra.coupe_de_france': 'https://media.api-sports.io/football/leagues/66.png',
+
+  'trophee des champions': 'https://media.api-sports.io/football/leagues/526.png',
+  'trophée des champions': 'https://media.api-sports.io/football/leagues/526.png',
+  'كأس السوبر الفرنسي': 'https://media.api-sports.io/football/leagues/526.png',
+  '526': 'https://media.api-sports.io/football/leagues/526.png',
+  'fra.super_cup': 'https://media.api-sports.io/football/leagues/526.png',
+
   // European Cups
   'uefa champions league': 'https://media.api-sports.io/football/leagues/2.png',
   'champions league': 'https://media.api-sports.io/football/leagues/2.png',
@@ -221,9 +293,15 @@ export const VERIFIED_COMPETITION_LOGOS: Record<string, string> = {
 const VERIFIED_ARABIC_COMPETITIONS: Record<string, { arabicName: string; defaultCountry: string }> = {
   // English Leagues
   'premier league': { arabicName: 'الدوري الإنجليزي الممتاز', defaultCountry: 'إنجلترا' },
+  'english fa cup': { arabicName: 'كأس الاتحاد الإنجليزي', defaultCountry: 'إنجلترا' },
   'fa cup': { arabicName: 'كأس الاتحاد الإنجليزي', defaultCountry: 'إنجلترا' },
+  'english carabao cup': { arabicName: 'كأس الرابطة الإنجليزية', defaultCountry: 'إنجلترا' },
+  'english efl cup': { arabicName: 'كأس الرابطة الإنجليزية', defaultCountry: 'إنجلترا' },
+  'english league cup': { arabicName: 'كأس الرابطة الإنجليزية', defaultCountry: 'إنجلترا' },
   'efl cup': { arabicName: 'كأس الرابطة الإنجليزية', defaultCountry: 'إنجلترا' },
-  'carabao cup': { arabicName: 'كأس رابطة المحترفين الإنجليزية', defaultCountry: 'إنجلترا' },
+  'carabao cup': { arabicName: 'كأس الرابطة الإنجليزية', defaultCountry: 'إنجلترا' },
+  'league cup': { arabicName: 'كأس الرابطة الإنجليزية', defaultCountry: 'إنجلترا' },
+  'english fa community shield': { arabicName: 'درع المجتمع الإنجليزي', defaultCountry: 'إنجلترا' },
   'community shield': { arabicName: 'درع المجتمع الإنجليزي', defaultCountry: 'إنجلترا' },
 
   // Spanish Leagues
@@ -234,13 +312,18 @@ const VERIFIED_ARABIC_COMPETITIONS: Record<string, { arabicName: string; default
   'laliga': { arabicName: 'الدوري الإسباني', defaultCountry: 'إسبانيا' },
   'primera division': { arabicName: 'الدوري الإسباني', defaultCountry: 'إسبانيا' },
   'primera división': { arabicName: 'الدوري الإسباني', defaultCountry: 'إسبانيا' },
+  'spanish copa del rey': { arabicName: 'كأس ملك إسبانيا', defaultCountry: 'إسبانيا' },
   'copa del rey': { arabicName: 'كأس ملك إسبانيا', defaultCountry: 'إسبانيا' },
+  'copa de rey': { arabicName: 'كأس ملك إسبانيا', defaultCountry: 'إسبانيا' },
+  'spanish supercopa': { arabicName: 'كأس السوبر الإسباني', defaultCountry: 'إسبانيا' },
   'supercopa de espana': { arabicName: 'كأس السوبر الإسباني', defaultCountry: 'إسبانيا' },
   'supercopa de españa': { arabicName: 'كأس السوبر الإسباني', defaultCountry: 'إسبانيا' },
 
   // Italian Leagues
   'serie a': { arabicName: 'الدوري الإيطالي', defaultCountry: 'إيطاليا' },
+  'italian coppa italia': { arabicName: 'كأس إيطاليا', defaultCountry: 'إيطاليا' },
   'coppa italia': { arabicName: 'كأس إيطاليا', defaultCountry: 'إيطاليا' },
+  'italian supercoppa': { arabicName: 'كأس السوبر الإيطالي', defaultCountry: 'إيطاليا' },
   'supercoppa italiana': { arabicName: 'كأس السوبر الإيطالي', defaultCountry: 'إيطاليا' },
 
   // Brazilian Leagues
@@ -257,13 +340,21 @@ const VERIFIED_ARABIC_COMPETITIONS: Record<string, { arabicName: string; default
 
   // German Leagues
   'bundesliga': { arabicName: 'الدوري الألماني', defaultCountry: 'ألمانيا' },
+  'german dfb pokal': { arabicName: 'كأس ألمانيا', defaultCountry: 'ألمانيا' },
+  'german dfb-pokal': { arabicName: 'كأس ألمانيا', defaultCountry: 'ألمانيا' },
+  'german cup': { arabicName: 'كأس ألمانيا', defaultCountry: 'ألمانيا' },
   'dfb pokal': { arabicName: 'كأس ألمانيا', defaultCountry: 'ألمانيا' },
   'dfb-pokal': { arabicName: 'كأس ألمانيا', defaultCountry: 'ألمانيا' },
+  'german supercup': { arabicName: 'كأس السوبر الألماني', defaultCountry: 'ألمانيا' },
+  'dfl-supercup': { arabicName: 'كأس السوبر الألماني', defaultCountry: 'ألمانيا' },
   'dfl supercup': { arabicName: 'كأس السوبر الألماني', defaultCountry: 'ألمانيا' },
 
   // French Leagues
   'ligue 1': { arabicName: 'الدوري الفرنسي', defaultCountry: 'فرنسا' },
+  'french coupe de france': { arabicName: 'كأس فرنسا', defaultCountry: 'فرنسا' },
   'coupe de france': { arabicName: 'كأس فرنسا', defaultCountry: 'فرنسا' },
+  'french trophee des champions': { arabicName: 'كأس السوبر الفرنسي', defaultCountry: 'فرنسا' },
+  'trophée des champions': { arabicName: 'كأس السوبر الفرنسي', defaultCountry: 'فرنسا' },
   'trophee des champions': { arabicName: 'كأس السوبر الفرنسي', defaultCountry: 'فرنسا' },
 
   // European Club Competitions
@@ -1134,6 +1225,20 @@ export function resolveMatchBroadcaster(params: {
     return 'SSC 1 HD';
   }
 
+  // Spanish Copa del Rey & Supercopa de España (SSC in MENA)
+  if (
+    comp.includes('copa del rey') ||
+    comp.includes('copa de rey') ||
+    comp.includes('كأس ملك إسبانيا') ||
+    comp.includes('كاس ملك اسبانيا') ||
+    comp.includes('supercopa de espa') ||
+    comp.includes('السوبر الإسباني') ||
+    idStr === '143' ||
+    idStr === '556'
+  ) {
+    return 'SSC 1 HD';
+  }
+
   // Italian Serie A & Coppa Italia (Exclusive to Abu Dhabi Sports Premium in MENA)
   if (
     comp.includes('serie a') ||
@@ -1142,7 +1247,10 @@ export function resolveMatchBroadcaster(params: {
     comp.includes('coppa italia') ||
     comp.includes('كأس إيطاليا') ||
     comp.includes('كاس ايطاليا') ||
+    comp.includes('supercoppa italiana') ||
     idStr === '135' ||
+    idStr === '137' ||
+    idStr === '547' ||
     idStr === '4'
   ) {
     const isTopSerieA =
@@ -1158,8 +1266,23 @@ export function resolveMatchBroadcaster(params: {
     return 'أبوظبي الرياضية بريميوم 2 HD';
   }
 
-  // Premier League (الدوري الإنجليزي الممتاز)
-  if (comp.includes('premier') || comp.includes('إنجليزي') || comp.includes('انجليزي') || idStr === '39' || idStr === '1') {
+  // Premier League, FA Cup & Carabao Cup (الدوري الإنجليزي الممتاز وكؤوس إنجلترا)
+  if (
+    comp.includes('premier') ||
+    comp.includes('إنجليزي') ||
+    comp.includes('انجليزي') ||
+    comp.includes('fa cup') ||
+    comp.includes('carabao') ||
+    comp.includes('efl cup') ||
+    comp.includes('كأس الاتحاد') ||
+    comp.includes('كأس الرابطة') ||
+    comp.includes('community shield') ||
+    idStr === '39' ||
+    idStr === '45' ||
+    idStr === '48' ||
+    idStr === '528' ||
+    idStr === '1'
+  ) {
     const isTopTier =
       home.includes('arsenal') || home.includes('liverpool') || home.includes('manchester city') ||
       home.includes('manchester united') || home.includes('chelsea') || home.includes('tottenham') ||
@@ -1210,13 +1333,37 @@ export function resolveMatchBroadcaster(params: {
     return 'beIN Sports 2 HD';
   }
 
-  // Bundesliga (الدوري الألماني)
-  if (comp.includes('bundesliga') || comp.includes('ألماني') || comp.includes('الماني') || idStr === '78' || idStr === '5') {
+  // Bundesliga & DFB-Pokal (الدوري الألماني وكأس ألمانيا)
+  if (
+    comp.includes('bundesliga') ||
+    comp.includes('ألماني') ||
+    comp.includes('الماني') ||
+    comp.includes('dfb-pokal') ||
+    comp.includes('dfb pokal') ||
+    comp.includes('german cup') ||
+    comp.includes('كأس ألمانيا') ||
+    idStr === '78' ||
+    idStr === '81' ||
+    idStr === '529' ||
+    idStr === '5'
+  ) {
     return 'beIN Sports 5 HD';
   }
 
-  // Ligue 1 (الدوري الفرنسي)
-  if (comp.includes('ligue 1') || comp.includes('فرنسي') || idStr === '61' || idStr === '6') {
+  // Ligue 1 & Coupe de France (الدوري الفرنسي وكأس فرنسا)
+  if (
+    comp.includes('ligue 1') ||
+    comp.includes('فرنسي') ||
+    comp.includes('coupe de france') ||
+    comp.includes('كأس فرنسا') ||
+    comp.includes('كاس فرنسا') ||
+    comp.includes('trophee des champions') ||
+    comp.includes('trophée des champions') ||
+    idStr === '61' ||
+    idStr === '66' ||
+    idStr === '526' ||
+    idStr === '6'
+  ) {
     return 'beIN Sports 4 HD';
   }
 

@@ -221,17 +221,15 @@ export function IframePlayer({ src, title, onError,
       {/* Responsive Video Player Iframe */}
       {(() => {
         let cleanSrc = src;
-        const chDirectMatch = cleanSrc.match(/matchora\.to\/embed\/channel\/([0-9a-zA-Z_-]+)/i);
+        const chDirectMatch = cleanSrc.match(/matchora\.(?:to|pro|com|me|live)\/embed\/channel\/([0-9a-zA-Z_-]+)/i);
         if (chDirectMatch && chDirectMatch[1]) {
           const pageMatch = typeof window !== 'undefined' ? window.location.pathname.match(/\/match\/(\d+)/) : null;
           if (pageMatch && pageMatch[1]) {
-            cleanSrc = `https://matchora.to/embed/match/${pageMatch[1]}?ch=${chDirectMatch[1]}`;
+            cleanSrc = `https://matchora.pro/embed/match/${pageMatch[1]}?ch=${chDirectMatch[1]}`;
           }
         }
 
-        const finalPlayerSrc = cleanSrc.includes('matchora.to')
-          ? `${API_BASE}/streams/clean-embed?url=${encodeURIComponent(cleanSrc)}`
-          : cleanSrc;
+        const finalPlayerSrc = cleanSrc;
 
         return (
           <>

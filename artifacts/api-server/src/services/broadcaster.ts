@@ -128,6 +128,20 @@ export function resolveMatchBroadcaster(params: {
     return "SSC 1 HD";
   }
 
+  // Spanish Copa del Rey & Supercopa de España (SSC in MENA)
+  if (
+    comp.includes("copa del rey") ||
+    comp.includes("copa de rey") ||
+    comp.includes("كأس ملك إسبانيا") ||
+    comp.includes("كاس ملك اسبانيا") ||
+    comp.includes("supercopa de espa") ||
+    comp.includes("السوبر الإسباني") ||
+    idStr === "143" ||
+    idStr === "556"
+  ) {
+    return "SSC 1 HD";
+  }
+
   // Italian Serie A & Coppa Italia (Exclusive to Abu Dhabi Sports Premium in MENA)
   if (
     comp.includes("serie a") ||
@@ -136,7 +150,10 @@ export function resolveMatchBroadcaster(params: {
     comp.includes("coppa italia") ||
     comp.includes("كأس إيطاليا") ||
     comp.includes("كاس ايطاليا") ||
+    comp.includes("supercoppa italiana") ||
     idStr === "135" ||
+    idStr === "137" ||
+    idStr === "547" ||
     idStr === "4"
   ) {
     const isTopSerieA =
@@ -152,8 +169,23 @@ export function resolveMatchBroadcaster(params: {
     return "أبوظبي الرياضية بريميوم 2 HD";
   }
 
-  // Premier League (الدوري الإنجليزي الممتاز)
-  if (comp.includes("premier") || comp.includes("إنجليزي") || comp.includes("انجليزي") || idStr === "39" || idStr === "1") {
+  // Premier League, FA Cup & Carabao Cup (الدوري الإنجليزي الممتاز وكؤوس إنجلترا)
+  if (
+    comp.includes("premier") ||
+    comp.includes("إنجليزي") ||
+    comp.includes("انجليزي") ||
+    comp.includes("fa cup") ||
+    comp.includes("carabao") ||
+    comp.includes("efl cup") ||
+    comp.includes("كأس الاتحاد") ||
+    comp.includes("كأس الرابطة") ||
+    comp.includes("community shield") ||
+    idStr === "39" ||
+    idStr === "45" ||
+    idStr === "48" ||
+    idStr === "528" ||
+    idStr === "1"
+  ) {
     const isTopTier =
       home.includes("arsenal") || home.includes("liverpool") || home.includes("manchester city") ||
       home.includes("manchester united") || home.includes("chelsea") || home.includes("tottenham") ||
@@ -204,13 +236,37 @@ export function resolveMatchBroadcaster(params: {
     return "beIN Sports 2 HD";
   }
 
-  // Bundesliga (الدوري الألماني)
-  if (comp.includes("bundesliga") || comp.includes("ألماني") || comp.includes("الماني") || idStr === "78" || idStr === "5") {
+  // Bundesliga & DFB-Pokal (الدوري الألماني وكأس ألمانيا)
+  if (
+    comp.includes("bundesliga") ||
+    comp.includes("ألماني") ||
+    comp.includes("الماني") ||
+    comp.includes("dfb-pokal") ||
+    comp.includes("dfb pokal") ||
+    comp.includes("german cup") ||
+    comp.includes("كأس ألمانيا") ||
+    idStr === "78" ||
+    idStr === "81" ||
+    idStr === "529" ||
+    idStr === "5"
+  ) {
     return "beIN Sports 5 HD";
   }
 
-  // Ligue 1 (الدوري الفرنسي)
-  if (comp.includes("ligue 1") || comp.includes("فرنسي") || idStr === "61" || idStr === "6") {
+  // Ligue 1 & Coupe de France (الدوري الفرنسي وكأس فرنسا)
+  if (
+    comp.includes("ligue 1") ||
+    comp.includes("فرنسي") ||
+    comp.includes("coupe de france") ||
+    comp.includes("كأس فرنسا") ||
+    comp.includes("كاس فرنسا") ||
+    comp.includes("trophee des champions") ||
+    comp.includes("trophée des champions") ||
+    idStr === "61" ||
+    idStr === "66" ||
+    idStr === "526" ||
+    idStr === "6"
+  ) {
     return "beIN Sports 4 HD";
   }
 

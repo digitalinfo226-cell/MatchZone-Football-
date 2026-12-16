@@ -3,6 +3,7 @@ import {
   CalendarDays,
   Camera,
   CheckCircle2,
+  ChevronLeft,
   ChevronRight,
   CircleAlert,
   Clock,
@@ -11,6 +12,7 @@ import {
   KeyRound,
   LockKeyhole,
   Mail,
+  Play,
   Radio,
   RefreshCw,
   Shield,
@@ -61,6 +63,7 @@ import { ArticleReader, cacheArticleForNavigation, getCachedArticle } from '@/co
 import { formatCompetitionInfo, normalizeCompetitionName, resolveTeamLogo, resolveMatchBroadcaster } from '@/lib/competitions-map';
 import {
   resolveMatchStadium,
+  cleanStadiumString,
   resolveMatchCommentator,
   isBrazilianMatch,
   parseMatchGoalScorers,
@@ -75,6 +78,7 @@ import { SplashScreen } from '@/components/SplashScreen';
 import { SUPPORTED_COMPETITIONS } from '@/lib/competitions.config';
 import {
   loadCompetitionStandings,
+  loadCompetitionMatches,
   loadRealMatchEvents,
   loadRealMatchLineups,
   loadRealMatchStatistics,
@@ -457,12 +461,80 @@ function deduplicateMatchesList(list: Match[]): Match[] {
   return result;
 }
 
+const HOME_MARQUEE_CLUBS = [
+  'real madrid', 'barcelona', 'atletico', 'manchester city', 'liverpool', 'arsenal',
+  'chelsea', 'manchester united', 'tottenham', 'bayern', 'dortmund', 'leverkusen',
+  'paris', 'psg', 'inter', 'milan', 'juventus', 'napoli', 'roma', 'sevilla',
+  'wydad', 'raja', 'hilal', 'nassr', 'ittihad', 'ahly', 'zamalek', 'morocco',
+  'ريال مدريد', 'برشلونة', 'مانشستر سيتي', 'ليفربول', 'أرسنال', 'بايرن', 'باريس', 'الوداد', 'الرجاء', 'الهلال', 'النصر',
+];
+
+const QUICK_RIBBON_IDS = [2, 39, 140, 143, 135, 78, 61, 48, 45, 137, 81, 66, 200, 307];
+
+type HomeNewsTopic = 'all' | 'morocco' | 'europe' | 'tournaments';
+
+function classifyHomeNewsTopic(article: LiveNewsArticle): { key: Exclude<HomeNewsTopic, 'all'> | 'general'; label: string } {
+  const txt = `${article.title || ''} ${article.excerpt || ''}`.toLowerCase();
+  if (
+    txt.includes('المغرب') || txt.includes('مغاربة') || txt.includes('المغربي') ||
+    txt.includes('حكيمي') || txt.includes('الركراكي') || txt.includes('الوداد') ||
+    txt.includes('الرجاء') || txt.includes('بركان') || txt.includes('بنسليمان') ||
+    txt.includes('بوعدي') || txt.includes('دياز') || txt.includes('زياش') ||
+    txt.includes('بونو') || txt.includes('النصيري') || txt.includes('البطولة')
+  ) {
+    return { key: 'morocco', label: 'الكرة المغربية' };
+  }
+  if (
+    txt.includes('ريال مدريد') || txt.includes('برشلونة') || txt.includes('باريس') ||
+    txt.includes('السيتي') || txt.includes('ليفربول') || txt.includes('أرسنال') ||
+    txt.includes('بايرن') || txt.includes('إنتر') || txt.includes('ميلان') ||
+    txt.includes('يوفنتوس') || txt.includes('تشيلسي') || txt.includes('أوروبا') ||
+    txt.includes('إنريكي') || txt.includes('تيباس') || txt.includes('رين') ||
+    txt.includes('الليغا') || txt.includes('البريميرليغ') || txt.includes('ميسي') ||
+    txt.includes('رونالدو') || txt.includes('مبابي') || txt.includes('انتقالات')
+  ) {
+    return { key: 'europe', label: 'الكرة العالمية' };
+  }
+  if (
+    txt.includes('مونديال') || txt.includes('المونديال') || txt.includes('فيفا') ||
+    txt.includes('الفيفا') || txt.includes('كأس') || txt.includes('إفريقيا') ||
+    txt.includes('أبطال') || txt.includes('دوري') || txt.includes('المنتخب')
+  ) {
+    return { key: 'tournaments', label: 'البطولات والمونديال' };
+  }
+  return { key: 'general', label: article.category || 'أخبار الملاعب' };
+}
+
 function Home() {
-  const { matches, competitions, loading, error, refresh } = useMatchZoneData();
-  const { favorites, toggleFavorite } = useFavorites();
+  const { matches, error, refresh } = useMatchZoneData();
   const [, setLocation] = useLocation();
   const [newsArticles, setNewsArticles] = useState<LiveNewsArticle[]>([]);
   const [loadingNews, setLoadingNews] = useState(true);
+  const [showAllNews, setShowAllNews] = useState(false);
+  const [tomorrowMatches, setTomorrowMatches] = useState<Match[]>([]);
+  const [spotlightIdx, setSpotlightIdx] = useState(0);
+  const [spotlightPaused, setSpotlightPaused] = useState(false);
+
+  const tomorrowDateStr = useMemo(() => {
+    const t = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    return getMoroccoDateOnly(t);
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+    loadFixturesByDate(tomorrowDateStr)
+      .then((fetched) => {
+        if (isMounted && Array.isArray(fetched)) {
+          setTomorrowMatches(deduplicateMatchesList(fetched));
+        }
+      })
+      .catch(() => {
+        if (isMounted) setTomorrowMatches([]);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [tomorrowDateStr]);
 
   useEffect(() => {
     let isMounted = true;
@@ -486,227 +558,520 @@ function Home() {
     };
   }, []);
 
-  const live = deduplicateMatchesList(matches.filter((match) => match.status === 'live'));
-  const today = deduplicateMatchesList(
-    matches.filter((match) => {
-      if (match.status !== 'upcoming') return false;
-      const isToday = match.rawDate ? isMatchToday(match.rawDate) : (match.date === 'اليوم' || match.date === 'Today');
-      if (!isToday) return false;
-      return !live.some((l) => areMatchesSameFrontend(l.homeName, l.awayName, match.homeName, match.awayName));
-    })
+  const allUniqueMatches = useMemo(() => deduplicateMatchesList(matches), [matches]);
+
+  const live = useMemo(
+    () => allUniqueMatches.filter((m) => m.status === 'live'),
+    [allUniqueMatches]
   );
-  const upcoming = deduplicateMatchesList(
-    matches.filter((match) => {
-      if (match.status !== 'upcoming') return false;
-      const isToday = match.rawDate ? isMatchToday(match.rawDate) : (match.date === 'اليوم' || match.date === 'Today');
-      if (isToday) return false;
-      return !live.some((l) => areMatchesSameFrontend(l.homeName, l.awayName, match.homeName, match.awayName));
-    })
+
+  const upcomingMatches = useMemo(
+    () =>
+      allUniqueMatches.filter(
+        (m) =>
+          m.status === 'upcoming' &&
+          !live.some((l) => areMatchesSameFrontend(l.homeName, l.awayName, m.homeName, m.awayName))
+      ),
+    [allUniqueMatches, live]
   );
-  const breakingHeadline = newsArticles[0]?.title;
+
+  // Rank top 5 real marquee matches ONLY from: Live now + Today's upcoming + Tomorrow's upcoming (never finished)
+  const spotlightMatches = useMemo(() => {
+    const activeTomorrow = tomorrowMatches.filter((m) => m.status === 'upcoming');
+    const pool = deduplicateMatchesList([...live, ...upcomingMatches, ...activeTomorrow]);
+    if (pool.length === 0) return [];
+
+    const scoreMatch = (m: Match) => {
+      let s = 0;
+      const mDate = m.rawDate ? getMoroccoDateOnly(m.rawDate) : '';
+      const isTomorrow = mDate === tomorrowDateStr;
+
+      if (m.status === 'live') s += 1200;
+      else if (!isTomorrow) s += 550; // Today upcoming
+      else s += 380; // Tomorrow upcoming
+
+      const cid = Number(m.competitionId);
+      if (cid === 2) s += 550; // UCL
+      else if ([39, 140, 135, 78, 61].includes(cid)) s += 400; // Big 5
+      else if ([143, 45, 48, 137, 81, 66].includes(cid)) s += 360; // Big 5 Domestic Cups
+      else if ([3, 200, 307, 12, 17].includes(cid)) s += 260;
+
+      const teamsText = `${m.homeName || ''} ${m.awayName || ''}`.toLowerCase();
+      for (const club of HOME_MARQUEE_CLUBS) {
+        if (teamsText.includes(club)) s += 240;
+      }
+      return s;
+    };
+
+    return [...pool]
+      .sort((a, b) => scoreMatch(b) - scoreMatch(a))
+      .slice(0, 5);
+  }, [live, upcomingMatches, tomorrowMatches, tomorrowDateStr]);
+
+  useEffect(() => {
+    if (spotlightIdx >= spotlightMatches.length && spotlightMatches.length > 0) {
+      setSpotlightIdx(0);
+    }
+  }, [spotlightIdx, spotlightMatches.length]);
+
+  useEffect(() => {
+    if (spotlightMatches.length <= 1 || spotlightPaused) return undefined;
+    const timer = setInterval(() => {
+      setSpotlightIdx((prev) => (prev + 1) % spotlightMatches.length);
+    }, 8000);
+    return () => clearInterval(timer);
+  }, [spotlightMatches.length, spotlightPaused]);
+
+  // Quick competitions ribbon items
+  const quickRibbonCompetitions = useMemo(() => {
+    return QUICK_RIBBON_IDS.map((id) => SUPPORTED_COMPETITIONS.find((c) => c.id === id))
+      .filter((c): c is NonNullable<typeof c> => Boolean(c))
+      .map((sc) => {
+        const info = formatCompetitionInfo({
+          id: sc.id,
+          name: sc.arabicName || sc.name,
+          country: sc.country,
+        });
+        return {
+          id: String(sc.id),
+          name: info.competitionName,
+          logo: info.competitionLogo || `https://media.api-sports.io/football/leagues/${sc.id}.png`,
+        };
+      });
+  }, []);
+
+  const featuredMatch = spotlightMatches[spotlightIdx] || null;
+  const featuredCompInfo = featuredMatch
+    ? formatCompetitionInfo({
+        id: featuredMatch.competitionId,
+        name: featuredMatch.competitionName || featuredMatch.competitionId,
+        country: featuredMatch.competitionCountry,
+        logo: featuredMatch.competitionLogo,
+      })
+    : null;
+  const featuredStadium = featuredMatch
+    ? resolveMatchStadium({
+        venue: featuredMatch.venue,
+        homeName: featuredMatch.homeName,
+        awayName: featuredMatch.awayName,
+        country: featuredMatch.competitionCountry,
+        competitionName: featuredCompInfo?.competitionName,
+      })
+    : '';
+
+  const enrichedNews = useMemo(
+    () =>
+      newsArticles.map((article) => ({
+        article,
+        topic: classifyHomeNewsTopic(article),
+      })),
+    [newsArticles]
+  );
+
+  const leadItem = enrichedNews[0] || null;
+  const latestFeedItems = enrichedNews.slice(1, 5);
+  const gridNewsItems = showAllNews ? enrichedNews.slice(5) : enrichedNews.slice(5, 9);
+
+  const openNewsArticle = (article: LiveNewsArticle) => {
+    cacheArticleForNavigation(article);
+    setLocation(`/news/${encodeURIComponent(article.id)}`);
+  };
 
   return (
-    <div className="page-frame">
-      <section className="hero">
-        <div className="hero-orbit" />
-        <div className="hero-content">
-          <h1>
-            شاهد كرة القدم <span>مباشرة.</span>
-          </h1>
-          <p>
-            بث حي للمباريات، نتائج لحظية، تشكيلات الفرق الرسمية وجداول المواعيد الحية لأقوى البطولات العالمية.
-          </p>
-          <div className="hero-actions">
-            <Link href="/live" className="btn btn-primary" data-testid="link-hero-watch-live">
-              <Radio size={15} /> شاهد الآن
-            </Link>
-            <Link href="/matches" className="btn btn-secondary" data-testid="link-hero-explore">
-              <CalendarDays size={15} /> جدول المباريات
-            </Link>
+    <div className="page-frame mz-home-page">
+      {/* ============================================================
+          1. STADIUM BROADCAST HERO + FEATURED MATCH SPOTLIGHT
+         ============================================================ */}
+      <section className="mz-hero-stage" data-testid="home-hero-stage">
+        <div className="mz-hero-grid-bg" aria-hidden="true" />
+        <div className="mz-hero-glow-primary" aria-hidden="true" />
+        <div className="mz-hero-glow-secondary" aria-hidden="true" />
+
+        <div className="mz-hero-inner">
+          {/* Primary Copy */}
+          <div className="mz-hero-copy">
+            <h1 className="mz-hero-title">
+              عيش نبض الملاعب{' '}
+              <span className="mz-hero-title-accent">مباشرة.</span>
+            </h1>
+
+            <p className="mz-hero-subtitle">
+              بث مباشر بجودة عالية، نتائج لحظية، إحصائيات وتشكيلات رسمية لمباريات الدوريات الأوروبية الـ 5 الكبرى، الكؤوس المحلية، دوري الأبطال والبطولات العربية.
+            </p>
+
+            <div className="mz-hero-actions">
+              <Link href="/live" className="btn btn-primary mz-hero-cta-live" data-testid="link-hero-watch-live">
+                <Radio size={15} />
+                <span>شاهد المباشر الآن</span>
+                {live.length > 0 && <span className="mz-cta-count">{live.length}</span>}
+              </Link>
+              <Link href="/matches" className="btn btn-secondary mz-hero-cta-schedule" data-testid="link-hero-explore">
+                <CalendarDays size={15} />
+                <span>جدول المباريات</span>
+              </Link>
+            </div>
+          </div>
+
+          {/* Featured Match Spotlight Card */}
+          <div
+            className="mz-spotlight-wrap"
+            onMouseEnter={() => setSpotlightPaused(true)}
+            onMouseLeave={() => setSpotlightPaused(false)}
+          >
+            {featuredMatch && featuredCompInfo ? (
+              <div className="mz-spotlight-card" data-testid="home-spotlight-card">
+                <div className="mz-spotlight-top">
+                  <div className="mz-spotlight-comp">
+                    {featuredCompInfo.competitionLogo ? (
+                      <img
+                        src={featuredCompInfo.competitionLogo}
+                        alt={featuredCompInfo.competitionName}
+                        className="mz-spotlight-comp-logo"
+                      />
+                    ) : (
+                      <Trophy size={15} />
+                    )}
+                    <span>{featuredCompInfo.competitionName}</span>
+                  </div>
+
+                  {featuredMatch.status === 'live' ? (
+                    <span className="mz-spotlight-status is-live">
+                      <span className="mz-pulse-dot is-live" />
+                      <span dir="ltr">{formatMatchMinute(featuredMatch.minute)}</span>
+                    </span>
+                  ) : (featuredMatch.rawDate ? getMoroccoDateOnly(featuredMatch.rawDate) : '') === tomorrowDateStr ? (
+                    <span className="mz-spotlight-status is-tomorrow">
+                      <CalendarDays size={12} />
+                      <span>غداً</span>
+                    </span>
+                  ) : (
+                    <span className="mz-spotlight-status is-upcoming">
+                      <Clock size={12} />
+                      <span>اليوم</span>
+                    </span>
+                  )}
+                </div>
+
+                <div className="mz-spotlight-teams">
+                  <div className="mz-spotlight-team">
+                    <div className="mz-spotlight-crest">
+                      {featuredMatch.homeLogo ? (
+                        <img
+                          src={featuredMatch.homeLogo}
+                          alt={getArabicTeamName(featuredMatch.homeName)}
+                        />
+                      ) : (
+                        <span>⚽</span>
+                      )}
+                    </div>
+                    <b className="mz-spotlight-team-name">
+                      {getArabicTeamName(featuredMatch.homeName)}
+                    </b>
+                  </div>
+
+                  <div className="mz-spotlight-center">
+                    {featuredMatch.status === 'upcoming' ? (
+                      <>
+                        <span className="mz-spotlight-vs">VS</span>
+                        <span className="mz-spotlight-time" dir="ltr">
+                          {featuredMatch.kickoffTime || featuredMatch.time}
+                        </span>
+                      </>
+                    ) : (
+                      <div className="mz-spotlight-score" dir="ltr">
+                        <span>{featuredMatch.homeScore ?? 0}</span>
+                        <span className="mz-spotlight-score-sep">:</span>
+                        <span>{featuredMatch.awayScore ?? 0}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="mz-spotlight-team">
+                    <div className="mz-spotlight-crest">
+                      {featuredMatch.awayLogo ? (
+                        <img
+                          src={featuredMatch.awayLogo}
+                          alt={getArabicTeamName(featuredMatch.awayName)}
+                        />
+                      ) : (
+                        <span>⚽</span>
+                      )}
+                    </div>
+                    <b className="mz-spotlight-team-name">
+                      {getArabicTeamName(featuredMatch.awayName)}
+                    </b>
+                  </div>
+                </div>
+
+                {featuredStadium && (
+                  <div className="mz-spotlight-venue">
+                    <MapPin size={13} />
+                    <span>{featuredStadium}</span>
+                  </div>
+                )}
+
+                <div className="mz-spotlight-footer">
+                  <Link
+                    href={`/match/${featuredMatch.id}`}
+                    className={`mz-spotlight-cta ${featuredMatch.status === 'live' ? 'is-live' : ''}`}
+                    data-testid="link-spotlight-match"
+                  >
+                    {featuredMatch.status === 'live' ? (
+                      <>
+                        <Play size={14} fill="currentColor" />
+                        <span>شاهد البث المباشر</span>
+                      </>
+                    ) : (
+                      <>
+                        <Zap size={14} />
+                        <span>تفاصيل المباراة والتشكيلة</span>
+                      </>
+                    )}
+                  </Link>
+
+                  {spotlightMatches.length > 1 && (
+                    <div className="mz-spotlight-controls">
+                      <button
+                        type="button"
+                        className="mz-spotlight-nav-btn"
+                        aria-label="المباراة السابقة"
+                        onClick={() =>
+                          setSpotlightIdx((prev) => (prev - 1 + spotlightMatches.length) % spotlightMatches.length)
+                        }
+                      >
+                        <ChevronRight size={15} />
+                      </button>
+                      <div className="mz-spotlight-dots">
+                        {spotlightMatches.map((sm, idx) => (
+                          <button
+                            key={sm.id}
+                            type="button"
+                            aria-label={`مباراة ${idx + 1}`}
+                            className={`mz-spotlight-dot ${idx === spotlightIdx ? 'active' : ''}`}
+                            onClick={() => setSpotlightIdx(idx)}
+                          />
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        className="mz-spotlight-nav-btn"
+                        aria-label="المباراة التالية"
+                        onClick={() => setSpotlightIdx((prev) => (prev + 1) % spotlightMatches.length)}
+                      >
+                        <ChevronLeft size={15} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="mz-spotlight-card mz-spotlight-placeholder">
+                <Trophy size={32} style={{ color: '#22C55E', marginBottom: 10 }} />
+                <b>مرحباً بك في MatchZone</b>
+                <p>أهم قمم اليوم ستظهر هنا تلقائياً فور تحديث جدول المباريات.</p>
+                <Link href="/competitions" className="mz-spotlight-cta">
+                  <span>تصفح البطولات والدوريات</span>
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       </section>
 
-      {/* Breaking News Ticker on Home */}
-      {breakingHeadline && (
-        <div
-          className="breaking-news-ticker"
-          style={{ cursor: 'pointer', margin: '20px 0 10px' }}
-          onClick={() => {
-            if (newsArticles[0]) {
-              cacheArticleForNavigation(newsArticles[0]);
-              setLocation(`/news/${encodeURIComponent(newsArticles[0].id)}`);
-            }
-          }}
-          data-testid="ticker-breaking-news-home"
-        >
-          <span className="breaking-pill">
-            <Flame size={13} />
-            عاجل
-          </span>
-          <div className="breaking-text">
-            🔴 {breakingHeadline}
-          </div>
+      {/* ============================================================
+          2. QUICK COMPETITIONS RIBBON (شريط البطولات السريع — متحرك من اليمين إلى اليسار)
+         ============================================================ */}
+      <div className="mz-leagues-ribbon" aria-label="وصول سريع للبطولات">
+        <div className="mz-leagues-ribbon-track">
+          {[0, 1].map((dupIdx) => (
+            <div
+              key={dupIdx}
+              className="mz-leagues-ribbon-group"
+              dir="rtl"
+              aria-hidden={dupIdx === 1}
+            >
+              {quickRibbonCompetitions.map((comp) => (
+                <Link
+                  key={`${dupIdx}-${comp.id}`}
+                  href={`/competitions?focus=${comp.id}`}
+                  className="mz-league-pill"
+                  tabIndex={dupIdx === 1 ? -1 : undefined}
+                >
+                  <img
+                    src={comp.logo}
+                    alt={comp.name}
+                    className="mz-league-pill-logo"
+                    loading="lazy"
+                  />
+                  <span>{comp.name}</span>
+                </Link>
+              ))}
+            </div>
+          ))}
         </div>
-      )}
+      </div>
 
       {error && <ErrorBanner message={error} onRetry={refresh} />}
 
-      {loading && matches.length === 0 ? (
-        <LoadingSkeleton rows={4} />
-      ) : (
-        <>
-          {/* Live Section */}
-          <section className="home-section">
-            <div className="section-row">
-              <div className="section-header-block">
-                <span className="eyebrow">01 / تجري الآن</span>
-                <h2 className="section-title">المباريات المباشرة</h2>
-                <p className="section-desc">متابعة حية للنتائج، التشكيلات، وإحصائيات اللقاءات الجارية الآن.</p>
-              </div>
-              <Link href="/live" className="section-link" data-testid="link-home-live-more">
-                عرض جميع المباشر ({live.length}) <ChevronRight size={13} style={{ verticalAlign: 'middle' }} />
-              </Link>
+      {/* ============================================================
+          3. ENHANCED SPORTS NEWSROOM SECTION
+         ============================================================ */}
+      <section className="home-section mz-newsroom-section" data-testid="section-home-news">
+        <div className="mz-newsroom-header">
+          <div className="section-header-block">
+            <h2 className="section-title">آخر الأخبار والتقارير الرياضية</h2>
+            <p className="section-desc">
+              أبرز عناوين الكرة المغربية والعالمية، كواليس الأندية الكبرى، وتغطية حصرية على مدار الساعة.
+            </p>
+          </div>
+
+          <Link href="/news" className="mz-newsroom-all-btn" data-testid="link-home-news-more">
+            <span>جميع الأخبار</span>
+            <span className="mz-newsroom-all-count">{newsArticles.length}</span>
+            <ChevronLeft size={14} />
+          </Link>
+        </div>
+
+        {loadingNews ? (
+          <div className="news-grid">
+            <LoadingSkeleton rows={3} />
+            <LoadingSkeleton rows={3} />
+            <LoadingSkeleton rows={3} />
+          </div>
+        ) : leadItem ? (
+          <>
+            {/* Top Bento: Lead Hero Story + Numbered Latest Feed */}
+            <div className="mz-news-bento">
+              {/* Lead Featured Story */}
+              <article
+                className="mz-news-lead mz-news-lead-pro"
+                onClick={() => openNewsArticle(leadItem.article)}
+                data-testid={`card-news-${leadItem.article.id}`}
+              >
+                <img
+                  src={leadItem.article.imageUrl}
+                  alt={leadItem.article.title}
+                  className="mz-news-lead-img"
+                />
+                <div className="mz-news-lead-overlay" />
+
+                <div className="mz-news-lead-top-badges">
+                  <span className="mz-news-featured-tag">
+                    <Flame size={12} />
+                    <span>خبر بارز</span>
+                  </span>
+                  <span className="mz-news-cat-pill">{leadItem.topic.label}</span>
+                </div>
+
+                <div className="mz-news-lead-content">
+                  <div className="mz-news-lead-meta">
+                    <span className="mz-news-lead-source">{leadItem.article.source}</span>
+                    <span>•</span>
+                    <span>{leadItem.article.timeAgo}</span>
+                    {leadItem.article.readTime && (
+                      <>
+                        <span>•</span>
+                        <span>{leadItem.article.readTime}</span>
+                      </>
+                    )}
+                  </div>
+                  <h3 className="mz-news-lead-title">{leadItem.article.title}</h3>
+                  <p className="mz-news-lead-excerpt">{leadItem.article.excerpt}</p>
+                  <span className="mz-news-lead-cta-btn">
+                    <BookOpen size={14} />
+                    <span>قراءة التقرير الكامل</span>
+                    <ChevronLeft size={14} />
+                  </span>
+                </div>
+              </article>
+
+              {/* Numbered Latest News Panel */}
+              {latestFeedItems.length > 0 && (
+                <div className="mz-news-feed-panel">
+                  <div className="mz-news-feed-head">
+                    <div className="mz-news-feed-title">
+                      <Zap size={15} />
+                      <span>الأحدث الآن</span>
+                    </div>
+                    <span className="mz-news-feed-sub">مختارات سريعة</span>
+                  </div>
+
+                  <div className="mz-news-feed-list">
+                    {latestFeedItems.map((item, idx) => (
+                      <article
+                        key={item.article.id}
+                        className="mz-news-feed-row"
+                        onClick={() => openNewsArticle(item.article)}
+                        data-testid={`card-news-${item.article.id}`}
+                      >
+                        <span className="mz-news-feed-rank">0{idx + 1}</span>
+                        <div className="mz-news-feed-thumb">
+                          <img src={item.article.imageUrl} alt={item.article.title} loading="lazy" />
+                        </div>
+                        <div className="mz-news-feed-body">
+                          <div className="mz-news-feed-meta">
+                            <span className="mz-news-feed-tag">{item.topic.label}</span>
+                            <span>{item.article.timeAgo}</span>
+                          </div>
+                          <h4 className="mz-news-feed-headline">{item.article.title}</h4>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
-            {live.length > 0 ? (
-              <div className="live-grid">
-                {live.slice(0, 3).map((match) => (
-                  <LiveMatchCard
-                    key={match.id}
-                    match={match}
-                    favorite={favorites.includes(match.id)}
-                    onFavorite={toggleFavorite}
-                  />
+
+            {/* Bottom 4-Column Visual News Grid */}
+            {gridNewsItems.length > 0 && (
+              <div className="mz-news-cards-grid">
+                {gridNewsItems.map((item) => (
+                  <article
+                    key={item.article.id}
+                    className="mz-news-grid-card"
+                    onClick={() => openNewsArticle(item.article)}
+                    data-testid={`card-news-${item.article.id}`}
+                  >
+                    <div className="mz-news-grid-media">
+                      <img src={item.article.imageUrl} alt={item.article.title} loading="lazy" />
+                      <span className="mz-news-grid-badge">{item.topic.label}</span>
+                    </div>
+                    <div className="mz-news-grid-body">
+                      <div className="mz-news-grid-meta">
+                        <span className="mz-news-grid-source">{item.article.source}</span>
+                        <span>{item.article.timeAgo}</span>
+                      </div>
+                      <h4 className="mz-news-grid-title">{item.article.title}</h4>
+                      <p className="mz-news-grid-excerpt">{item.article.excerpt}</p>
+                      <div className="mz-news-grid-foot">
+                        <span>{item.article.readTime || 'دقيقتان قراءة'}</span>
+                        <span className="mz-news-grid-read">
+                          اقرأ المزيد <ChevronLeft size={13} />
+                        </span>
+                      </div>
+                    </div>
+                  </article>
                 ))}
-              </div>
-            ) : (
-              <div className="compact-empty-state">
-                <Radio size={22} style={{ margin: '0 auto 6px', display: 'block', color: '#16A34A' }} />
-                <b style={{ color: '#111827', fontSize: 14, display: 'block', marginBottom: 2 }}>
-                  لا توجد مباريات جارية في هذه اللحظة
-                </b>
-                <p style={{ color: '#6B7280', fontSize: 12, margin: 0 }}>
-                  ستظهر المباريات تلقائياً فور انطلاق صافرة البداية والتحديثات المباشرة.
-                </p>
               </div>
             )}
-          </section>
 
-          {/* Today's Fixtures */}
-          <section className="home-section">
-            <div className="section-row">
-              <div className="section-header-block">
-                <span className="eyebrow">02 / مركز المباريات</span>
-                <h2 className="section-title">مباريات اليوم</h2>
-                <p className="section-desc">مواعيد وجدول لقاءات اليوم في مختلف المسابقات والبطولات الكبرى.</p>
-              </div>
-              <Link href="/matches" className="section-link" data-testid="link-home-matches-more">
-                جميع المباريات <ChevronRight size={13} style={{ verticalAlign: 'middle' }} />
-              </Link>
-            </div>
-            {today.length > 0 ? (
-              <div className="match-grid">
-                {today.slice(0, 3).map((match) => (
-                  <MatchCard
-                    key={match.id}
-                    match={match}
-                    favorite={favorites.includes(match.id)}
-                    onFavorite={toggleFavorite}
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="compact-empty-state">
-                <p style={{ color: '#4B5563', fontSize: 13, fontWeight: 500, margin: 0 }}>
-                  لا توجد مباريات قادمة متبقية لليوم. يمكنك الاطلاع على مواعيد الأيام القادمة.
-                </p>
+            {/* Show More / All News Action */}
+            {enrichedNews.length > 9 && (
+              <div className="mz-show-more-wrap">
+                <button
+                  type="button"
+                  className="mz-show-more-btn"
+                  onClick={() => setShowAllNews((v) => !v)}
+                >
+                  {showAllNews
+                    ? 'عرض عدد أقل'
+                    : `عرض باقي الأخبار (+${enrichedNews.length - 9})`}
+                </button>
               </div>
             )}
-          </section>
-
-          {/* Upcoming Matches */}
-          {upcoming.length > 0 && (
-            <section className="home-section">
-              <div className="section-row">
-                <div className="section-header-block">
-                  <span className="eyebrow">03 / المواعيد القادمة</span>
-                  <h2 className="section-title">المباريات القادمة</h2>
-                  <p className="section-desc">جدول مواعيد مباريات الأيام القادمة والقنوات الناقلة للمواجهات المرتقبة.</p>
-                </div>
-                <Link href="/matches" className="section-link" data-testid="link-home-upcoming-more">
-                  جدول المباريات <ChevronRight size={13} style={{ verticalAlign: 'middle' }} />
-                </Link>
-              </div>
-              <div className="match-grid">
-                {upcoming.slice(0, 3).map((match) => (
-                  <MatchCard
-                    key={match.id}
-                    match={match}
-                    favorite={favorites.includes(match.id)}
-                    onFavorite={toggleFavorite}
-                  />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* Competitions */}
-          {competitions.length > 0 && (
-            <section className="home-section">
-              <div className="section-row">
-                <div className="section-header-block">
-                  <span className="eyebrow">04 / البطولات والدوريات</span>
-                  <h2 className="section-title">أبرز البطولات</h2>
-                  <p className="section-desc">تصفح أقوى الدوريات والمسابقات العالمية ومواعيد الجولات وتفاصيلها.</p>
-                </div>
-                <Link href="/competitions" className="section-link" data-testid="link-home-competitions-more">
-                  تصفح الكل <ChevronRight size={13} style={{ verticalAlign: 'middle' }} />
-                </Link>
-              </div>
-              <div className="competition-grid">
-                {competitions.slice(0, 4).map((competition) => (
-                  <CompetitionCard key={competition.id} competition={competition} />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* Latest Football News Section */}
-          <section className="home-section" data-testid="section-home-news">
-            <div className="section-row">
-              <div className="section-header-block">
-                <span className="eyebrow">05 / أحدث المستجدات</span>
-                <h2 className="section-title">آخر الأخبار والتقارير الرياضية</h2>
-                <p className="section-desc">متابعة حية وشاملة لأبرز أخبار كرة القدم العالمية، سوق الانتقالات، وكواليس الدوريات الكبرى.</p>
-              </div>
-              <Link href="/news" className="section-link" data-testid="link-home-news-more">
-                جميع الأخبار ({newsArticles.length}) <ChevronRight size={13} style={{ verticalAlign: 'middle' }} />
-              </Link>
-            </div>
-
-            {loadingNews ? (
-              <div className="news-grid">
-                <LoadingSkeleton rows={3} />
-                <LoadingSkeleton rows={3} />
-                <LoadingSkeleton rows={3} />
-              </div>
-            ) : newsArticles.length > 0 ? (
-              <div className="news-grid">
-                {newsArticles.slice(0, 3).map((article) => (
-                  <NewsCardItem
-                    key={article.id}
-                    article={article}
-                    onClick={() => {
-                      cacheArticleForNavigation(article);
-                      setLocation(`/news/${encodeURIComponent(article.id)}`);
-                    }}
-                  />
-                ))}
-              </div>
-            ) : null}
-          </section>
-        </>
-      )}
+          </>
+        ) : null}
+      </section>
     </div>
   );
 }
@@ -1538,6 +1903,165 @@ function StandingsTable({
   );
 }
 
+const KNOCKOUT_CUP_IDS = new Set([143, 45, 48, 137, 81, 66, 201, 308, 556, 547, 529, 526, 528]);
+
+function CupMatchesView({
+  competitionId,
+  competitionName,
+}: {
+  competitionId: string;
+  competitionName?: string;
+}) {
+  const [cupMatches, setCupMatches] = useState<Match[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    loadCompetitionMatches(competitionId, competitionName).then((list) => {
+      if (!cancelled) {
+        setCupMatches(list);
+        setLoading(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [competitionId, competitionName]);
+
+  if (loading) {
+    return (
+      <div className="standings-loading-wrap" style={{ padding: '24px 0' }}>
+        <LoadingSkeleton rows={6} />
+      </div>
+    );
+  }
+
+  if (!cupMatches.length) {
+    return (
+      <div style={{ padding: '32px 16px', textAlign: 'center' }}>
+        <p style={{ color: 'hsl(var(--muted-foreground))', fontSize: 14, margin: 0 }}>
+          لا توجد مباريات مجدولة في هذه البطولة خلال الأيام القريبة حالياً.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="dimalive-league-group" style={{ marginTop: 8 }}>
+      <div className="dimalive-matches-list">
+        {cupMatches.map((match) => {
+          const isLive = match.status === 'live';
+          const isFinished = match.status === 'finished';
+          const homeName = getArabicTeamName(match.homeName || match.home);
+          const awayName = getArabicTeamName(match.awayName || match.away);
+          const dateLabel = match.rawDate
+            ? new Date(match.rawDate).toLocaleDateString('ar-MA', {
+                day: 'numeric',
+                month: 'short',
+              })
+            : match.date || '';
+
+          return (
+            <Link
+              key={match.id}
+              href={`/match/${match.id}`}
+              className={`dimalive-match-row ${isLive ? 'is-live' : ''} ${isFinished ? 'is-finished' : ''}`}
+            >
+              <div className="dimalive-row-status">
+                {isLive ? (
+                  <span className="dimalive-status-live">
+                    <span className="dimalive-live-dot" />
+                    <span dir="ltr">{formatMatchMinute(match.minute)}</span>
+                  </span>
+                ) : isFinished ? (
+                  <span className="dimalive-status-finished">انتهت</span>
+                ) : (
+                  <span className="dimalive-status-upcoming">{dateLabel || 'قادمة'}</span>
+                )}
+              </div>
+
+              <div className="dimalive-row-fixture">
+                <div className="dimalive-team-side home-side">
+                  <span className="dimalive-team-name" title={homeName}>
+                    {homeName}
+                  </span>
+                  <div className="dimalive-team-logo-wrap">
+                    {match.homeLogo ? (
+                      <img
+                        src={match.homeLogo}
+                        alt={homeName}
+                        className="dimalive-team-logo"
+                        loading="lazy"
+                        onError={(e) => {
+                          (e.currentTarget as HTMLElement).style.display = 'none';
+                        }}
+                      />
+                    ) : (
+                      <span className="dimalive-team-logo-fallback">⚽</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="dimalive-center-wrap">
+                  <div className="dimalive-score-box">
+                    {match.status === 'upcoming' ? (
+                      <span className="dimalive-score-time">
+                        {match.kickoffTime || match.time}
+                      </span>
+                    ) : (
+                      <>
+                        <span className="dimalive-score-num home">{match.homeScore ?? 0}</span>
+                        <span className="dimalive-score-divider" />
+                        <span className="dimalive-score-num away">{match.awayScore ?? 0}</span>
+                      </>
+                    )}
+                  </div>
+                  <div className="dimalive-mobile-status">
+                    {isLive ? (
+                      <span className="dimalive-status-live">
+                        <span className="dimalive-live-dot" />
+                        <span dir="ltr">{formatMatchMinute(match.minute)}</span>
+                      </span>
+                    ) : isFinished ? (
+                      <span className="dimalive-status-finished">انتهت</span>
+                    ) : (
+                      <span className="dimalive-status-upcoming">{dateLabel || 'قادمة'}</span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="dimalive-team-side away-side">
+                  <div className="dimalive-team-logo-wrap">
+                    {match.awayLogo ? (
+                      <img
+                        src={match.awayLogo}
+                        alt={awayName}
+                        className="dimalive-team-logo"
+                        loading="lazy"
+                        onError={(e) => {
+                          (e.currentTarget as HTMLElement).style.display = 'none';
+                        }}
+                      />
+                    ) : (
+                      <span className="dimalive-team-logo-fallback">⚽</span>
+                    )}
+                  </div>
+                  <span className="dimalive-team-name" title={awayName}>
+                    {awayName}
+                  </span>
+                </div>
+              </div>
+
+              <div className="dimalive-row-status-spacer" aria-hidden="true" />
+            </Link>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 function CompetitionsPage() {
   const { competitions } = useMatchZoneData();
   const [selectedComp, setSelectedComp] = useState<string | null>(
@@ -1621,7 +2145,7 @@ function CompetitionsPage() {
 
       const isEurope =
         sc?.category === 'europe' ||
-        [39, 140, 135, 78, 61, 141].includes(idNum) ||
+        [39, 140, 135, 78, 61, 141, 143, 45, 48, 137, 81, 66, 556, 547, 529, 526, 528].includes(idNum) ||
         cCountry.includes('إنجلترا') || cCountry.includes('england') ||
         cCountry.includes('إسبانيا') || cCountry.includes('spain') ||
         cCountry.includes('إيطاليا') || cCountry.includes('italy') ||
@@ -1694,7 +2218,7 @@ function CompetitionsPage() {
               </span>
               <div>
                 <div className="focused-comp-eyebrow">
-                  <span>جدول الترتيب</span>
+                  <span>{KNOCKOUT_CUP_IDS.has(Number(focused.id)) ? 'مباريات البطولة' : 'جدول الترتيب'}</span>
                   {compInfo.competitionCountry && (
                     <span className="focused-comp-country">
                       •{' '}
@@ -1718,7 +2242,11 @@ function CompetitionsPage() {
         </div>
 
         <div className="focused-comp-body">
-          <StandingsTable competitionId={focused.id} competitionName={focused.name} />
+          {KNOCKOUT_CUP_IDS.has(Number(focused.id)) ? (
+            <CupMatchesView competitionId={focused.id} competitionName={focused.name} />
+          ) : (
+            <StandingsTable competitionId={focused.id} competitionName={focused.name} />
+          )}
         </div>
       </div>
     );
@@ -1730,7 +2258,7 @@ function CompetitionsPage() {
       <PageHeading
         eyebrow="عالم كرة القدم"
         title="البطولات والدوريات"
-        subtitle="تصفح أقوى الدوريات العربية والعالمية، جداول ترتيب الأندية والمباريات."
+        subtitle="تصفح أقوى الدوريات والكؤوس الأوروبية والعربية والعالمية، جداول الترتيب والمباريات."
       />
 
       {/* Category Navigation Pills */}
@@ -1747,7 +2275,7 @@ function CompetitionsPage() {
           className={`matches-nav-pill ${categoryFilter === 'europe' ? 'active' : ''}`}
           onClick={() => setCategoryFilter('europe')}
         >
-          الدوريات الأوروبية الكبرى ⚽
+          الدوريات والكؤوس الأوروبية ⚽
         </button>
         <button
           type="button"
@@ -1773,6 +2301,7 @@ function CompetitionsPage() {
             country: competition.country,
             logo: competition.logoUrl,
           });
+          const isKnockoutCup = KNOCKOUT_CUP_IDS.has(Number(competition.id));
 
           return (
             <button
@@ -1810,7 +2339,7 @@ function CompetitionsPage() {
               <div className="competition-card-info">
                 <b className="competition-name">{compInfo.competitionName}</b>
                 <span className="competition-action-hint">
-                  <span>عرض الترتيب</span>
+                  <span>{isKnockoutCup ? 'عرض المباريات' : 'عرض الترتيب'}</span>
                   <ArrowRight size={13} className="competition-arrow-icon" />
                 </span>
               </div>
@@ -3223,13 +3752,15 @@ function MatchDetailsPage() {
                 <span>الملعب</span>
                 <b style={{ color: '#60A5FA', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                   <MapPin size={14} style={{ color: '#3B82F6' }} />
-                  {resolveMatchStadium({
-                    venue: match.venue,
-                    homeName,
-                    awayName,
-                    country: compInfo.competitionCountry,
-                    competitionName: compInfo.competitionName,
-                  })}
+                  {cleanStadiumString(
+                    resolveMatchStadium({
+                      venue: match.venue,
+                      homeName,
+                      awayName,
+                      country: compInfo.competitionCountry,
+                      competitionName: compInfo.competitionName,
+                    })
+                  )}
                 </b>
               </div>
               {(() => {
@@ -3248,20 +3779,28 @@ function MatchDetailsPage() {
                   channelName: currentChannel,
                   rawCommentator: activeChannelInfo.commentator || match.commentator,
                 });
+                const cleanChannel = (currentChannel || '')
+                  .replace(/\s*\(\s*(?:معلق عربي|تعليق عربي|معلق إنجليزي|تعليق إنجليزي)\s*\)/gi, '')
+                  .replace(/\s*(?:معلق عربي|تعليق عربي)\s*/gi, ' ')
+                  .trim();
+                const cleanCommentator = (currentCommentator || '')
+                  .replace(/\s*\(\s*(?:معلق عربي|تعليق عربي|معلق إنجليزي|تعليق إنجليزي)\s*\)/gi, '')
+                  .replace(/\s*(?:معلق عربي|تعليق عربي)\s*/gi, ' ')
+                  .trim();
                 return (
                   <>
                     <div className="info-row">
                       <span>القناة الناقلة</span>
                       <b style={{ color: '#C084FC', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                         <Tv size={14} style={{ color: '#A855F7' }} />
-                        {currentChannel}
+                        {cleanChannel}
                       </b>
                     </div>
                     <div className="info-row">
                       <span>المعلق الصوتي</span>
                       <b style={{ color: '#34D399', display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                         <Mic size={14} style={{ color: '#10B981' }} />
-                        {currentCommentator}
+                        {cleanCommentator}
                       </b>
                     </div>
                   </>

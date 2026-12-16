@@ -64,6 +64,13 @@ const LEAGUES = [
   { slug: "ger.1", id: 5, name: "Bundesliga", country: "Germany" },
   { slug: "fra.1", id: 6, name: "Ligue 1", country: "France" },
   { slug: "uefa.europa", id: 7, name: "UEFA Europa League", country: "Europe" },
+  // Big 5 Domestic Cups
+  { slug: "esp.copa_del_rey", id: 143, name: "Copa del Rey", country: "Spain" },
+  { slug: "eng.fa", id: 45, name: "FA Cup", country: "England" },
+  { slug: "eng.league_cup", id: 48, name: "Carabao Cup", country: "England" },
+  { slug: "ita.coppa_italia", id: 137, name: "Coppa Italia", country: "Italy" },
+  { slug: "ger.dfb_pokal", id: 81, name: "DFB-Pokal", country: "Germany" },
+  { slug: "fra.coupe_de_france", id: 66, name: "Coupe de France", country: "France" },
   { slug: "mar.1", id: 200, name: "Botola Pro", country: "Morocco" },
   { slug: "ksa.1", id: 307, name: "Saudi Pro League", country: "Saudi Arabia" },
   { slug: "egy.1", id: 233, name: "Egyptian Premier League", country: "Egypt" },
@@ -151,7 +158,7 @@ async function fetchLeagueScoreboard(leagueSlug: string, compId: number, compNam
         minute: status === "live" ? displayClock : status === "finished" ? "FT" : null,
         homeScore,
         awayScore,
-        venue: comp.venue?.fullName || comp.venue?.address?.city || null,
+        venue: comp.venue?.fullName || null,
         competitionId: compId,
         competitionName: compName,
         competitionSlug: leagueSlug,
@@ -335,6 +342,18 @@ const ESPN_SLUGS_BY_ID: Record<string, string> = {
   "135": "ita.1",
   "78": "ger.1",
   "61": "fra.1",
+  // Top 5 Domestic Cups & Super Cups
+  "143": "esp.copa_del_rey",
+  "45": "eng.fa",
+  "48": "eng.league_cup",
+  "137": "ita.coppa_italia",
+  "81": "ger.dfb_pokal",
+  "66": "fra.coupe_de_france",
+  "556": "esp.super_cup",
+  "547": "ita.super_cup",
+  "529": "ger.super_cup",
+  "526": "fra.super_cup",
+  "528": "eng.charity",
   // European Cups
   "2": "uefa.champions",
   "3": "uefa.europa",
@@ -365,11 +384,111 @@ export function resolveEspnSlug(competitionId: string | number, competitionName?
   const idStr = String(competitionId).trim().toLowerCase();
   if (ESPN_SLUGS_BY_ID[idStr]) return ESPN_SLUGS_BY_ID[idStr];
 
-  if (idStr.includes(".1") || idStr.includes(".2") || idStr.includes("uefa.") || idStr.includes("fifa.") || idStr.includes("concacaf.")) {
+  if (
+    idStr.includes(".1") ||
+    idStr.includes(".2") ||
+    idStr.includes("uefa.") ||
+    idStr.includes("fifa.") ||
+    idStr.includes("concacaf.") ||
+    idStr.includes("copa_del_rey") ||
+    idStr.includes("eng.fa") ||
+    idStr.includes("eng.league_cup") ||
+    idStr.includes("coppa_italia") ||
+    idStr.includes("dfb_pokal") ||
+    idStr.includes("coupe_de_france") ||
+    idStr.includes("super_cup")
+  ) {
     return idStr;
   }
 
   const query = `${idStr} ${competitionName || ""}`.toLowerCase();
+
+  // Top 5 Domestic Cups & Super Cups (MUST be checked BEFORE generic country/league names!)
+  if (
+    query.includes("copa del rey") ||
+    query.includes("copa de rey") ||
+    query.includes("كأس ملك إسبانيا") ||
+    query.includes("كاس ملك اسبانيا") ||
+    query.includes("كأس الملك الإسباني")
+  ) {
+    return "esp.copa_del_rey";
+  }
+  if (
+    query.includes("supercopa de espa") ||
+    query.includes("spanish super") ||
+    query.includes("السوبر الإسباني") ||
+    query.includes("السوبر الاسباني")
+  ) {
+    return "esp.super_cup";
+  }
+  if (
+    query.includes("fa cup") ||
+    query.includes("كأس الاتحاد الإنجليزي") ||
+    query.includes("كاس الاتحاد الانجليزي")
+  ) {
+    return "eng.fa";
+  }
+  if (
+    query.includes("carabao") ||
+    query.includes("efl cup") ||
+    query.includes("league cup") ||
+    query.includes("كأس الرابطة") ||
+    query.includes("كاس الرابطة") ||
+    query.includes("كأس كاراباو")
+  ) {
+    return "eng.league_cup";
+  }
+  if (query.includes("community shield") || query.includes("درع المجتمع")) {
+    return "eng.charity";
+  }
+  if (
+    query.includes("coppa italia") ||
+    query.includes("كأس إيطاليا") ||
+    query.includes("كاس ايطاليا")
+  ) {
+    return "ita.coppa_italia";
+  }
+  if (
+    query.includes("supercoppa italiana") ||
+    query.includes("italian super") ||
+    query.includes("السوبر الإيطالي") ||
+    query.includes("السوبر الايطالي")
+  ) {
+    return "ita.super_cup";
+  }
+  if (
+    query.includes("dfb-pokal") ||
+    query.includes("dfb pokal") ||
+    query.includes("german cup") ||
+    query.includes("كأس ألمانيا") ||
+    query.includes("كاس المانيا")
+  ) {
+    return "ger.dfb_pokal";
+  }
+  if (
+    query.includes("dfl-supercup") ||
+    query.includes("dfl supercup") ||
+    query.includes("german super") ||
+    query.includes("السوبر الألماني") ||
+    query.includes("السوبر الالماني")
+  ) {
+    return "ger.super_cup";
+  }
+  if (
+    query.includes("coupe de france") ||
+    query.includes("كأس فرنسا") ||
+    query.includes("كاس فرنسا")
+  ) {
+    return "fra.coupe_de_france";
+  }
+  if (
+    query.includes("trophee des champions") ||
+    query.includes("trophée des champions") ||
+    query.includes("french super") ||
+    query.includes("السوبر الفرنسي")
+  ) {
+    return "fra.super_cup";
+  }
 
   // Spanish LaLiga 2 / Segunda (MUST be checked before generic LaLiga!)
   if (
@@ -682,85 +801,489 @@ function isBrazilianClub(home?: string, away?: string): boolean {
 }
 
 function getHomeTeamStadium(home?: string, country?: string): string {
-  const h = (home || "").toLowerCase();
-  if (h.includes("gibraltar") || h.includes("جبل طارق")) return "ملعب فيكتوريا (Victoria Stadium)";
-  if (h.includes("liechtenstein") || h.includes("ليختنشتاين")) return "ملعب راين بارك (Rheinpark Stadion)";
-  if (h.includes("mirassol")) return "ملعب خوسيه ماريا دي كامبوس مايا";
-  if (h.includes("gremio") || h.includes("grêmio")) return "أرينا دو غريميو (Arena do Grêmio)";
-  if (h.includes("bragantino")) return "ملعب نابي أبي شديد (براغانسا)";
-  if (h.includes("remo")) return "ملعب باينياو (Estádio Baenão)";
-  if (h.includes("real madrid") || h.includes("ريال مدريد")) return "ملعب سانتياغو برنابيو (Santiago Bernabéu)";
-  if (h.includes("barcelona") || h.includes("برشلونة")) return "ملعب لويس كومبانيس الأولمبي (مونتجويك)";
-  if (h.includes("arsenal") || h.includes("أرسنال")) return "ملعب الإمارات (Emirates Stadium)";
-  if (h.includes("manchester city") || h.includes("مانشستر سيتي")) return "ملعب الاتحاد (Etihad Stadium)";
-  if (h.includes("liverpool") || h.includes("ليفربول")) return "ملعب آنفيلد (Anfield)";
-  if (h.includes("manchester united") || h.includes("مانشستر يونايتد")) return "ملعب أولد ترافورد (Old Trafford)";
-  if (h.includes("chelsea") || h.includes("تشيلسي")) return "ملعب ستامفورد بريدج (Stamford Bridge)";
-  if (h.includes("tottenham") || h.includes("توتنهام")) return "ملعب توتنهام هوتسبير (Tottenham Hotspur Stadium)";
-  if (h.includes("aston villa") || h.includes("أستون فيلا")) return "ملعب فيلا بارك (Villa Park)";
-  if (h.includes("newcastle") || h.includes("نيوكاسل")) return "ملعب سانت جيمس بارك (St James' Park)";
-  if (h.includes("atletico") || h.includes("أتلتيكو")) return "ملعب سيفيتاس ميتروبوليتانو (Metropolitano)";
-  if (h.includes("athletic") || h.includes("بيلباو")) return "ملعب سان ماميس (San Mamés)";
-  if (h.includes("sevilla") || h.includes("إشبيلية")) return "ملعب رامون سانشيز بيزخوان (Sánchez Pizjuán)";
-  if (h.includes("valencia") || h.includes("فالنسيا")) return "ملعب المستايا (Mestalla)";
-  if (h.includes("bayern") || h.includes("بايرن")) return "أليانز أرينا (Allianz Arena - ميونخ)";
-  if (h.includes("dortmund") || h.includes("دورتموند")) return "ملعب سيغنال إيدونا بارك (Signal Iduna Park)";
-  if (h.includes("leverkusen") || h.includes("ليفركوزن")) return "باي أرينا (BayArena - ليفركوزن)";
-  if (h.includes("paris") || h.includes("باريس")) return "ملعب حديقة الأمراء (Parc des Princes - باريس)";
-  if (h.includes("marseille") || h.includes("مارسيليا")) return "ملعب أورانج فيلودروم (Orange Vélodrome)";
-  if (h.includes("juventus") || h.includes("يوفنتوس")) return "ملعب أليانز ستاديوم (Allianz Stadium - تورينو)";
-  if (h.includes("inter") || h.includes("إنتر") || h.includes("انتر") || h.includes("milan") || h.includes("ميلان")) return "ملعب سان سيرو (San Siro - ميلانو)";
-  if (h.includes("roma") || h.includes("روما") || h.includes("lazio") || h.includes("لاتسيو")) return "ملعب الأولمبيكو (Stadio Olimpico - روما)";
-  if (h.includes("napoli") || h.includes("نابولي")) return "ملعب دييغو أرماندو مارادونا (نابولي)";
+  const h = (home || "").toLowerCase().trim();
   
-  // Turkish clubs
-  if (h.includes("galatasaray") || h.includes("غلطة سراي") || h.includes("غلطةسراي")) return "ملعب رامس بارك (Rams Park - إسطنبول)";
-  if (h.includes("fenerbahce") || h.includes("fenerbahçe") || h.includes("فنربخشة")) return "ملعب شكري سراج أوغلو (Şükrü Saracoğlu - إسطنبول)";
-  if (h.includes("besiktas") || h.includes("beşiktaş") || h.includes("بشكتاش")) return "ملعب توبراش (Tüpraş Stadyumu - إسطنبول)";
-  if (h.includes("trabzonspor") || h.includes("طرابزون")) return "ملعب بابارا بارك (Papara Park - طرابزون)";
+  // Search in accurate team stadiums
+  const dict = {
+  "gibraltar": "ملعب فيكتوريا",
+  "جبل طارق": "ملعب فيكتوريا",
+  "liechtenstein": "ملعب راين بارك",
+  "ليختنشتاين": "ملعب راين بارك",
+  "morocco": "المجمع الرياضي الأمير مولاي عبد الله / ملعب طنجة الكبير",
+  "المغرب": "المجمع الرياضي الأمير مولاي عبد الله / ملعب طنجة الكبير",
+  "algeria": "ملعب نيلسون مانديلا",
+  "الجزائر": "ملعب نيلسون مانديلا",
+  "egypt": "ستاد القاهرة الدولي",
+  "مصر": "ستاد القاهرة الدولي",
+  "saudi arabia": "مدينة الملك عبد الله الرياضية (الجوهرة المشعة)",
+  "السعودية": "مدينة الملك عبد الله الرياضية (الجوهرة المشعة)",
+  "england": "ملعب ويمبلي الشهير",
+  "إنجلترا": "ملعب ويمبلي الشهير",
+  "france": "ملعب فرنسا الدولي",
+  "فرنسا": "ملعب فرنسا الدولي",
+  "spain": "ملعب سانتياغو برنابيو",
+  "إسبانيا": "ملعب سانتياغو برنابيو",
+  "germany": "الملعب الأولمبي ببرلين",
+  "ألمانيا": "الملعب الأولمبي ببرلين",
+  "italy": "ملعب الأولمبيكو",
+  "إيطاليا": "ملعب الأولمبيكو",
+  "brazil": "ملعب ماراكانا",
+  "البرازيل": "ملعب ماراكانا",
+  "argentina": "ملعب المونومنتال",
+  "الأرجنتين": "ملعب المونومنتال",
+  "portugal": "ملعب النور",
+  "البرتغال": "ملعب النور",
+  "netherlands": "ملعب يوهان كرويف أرينا",
+  "هولندا": "ملعب يوهان كرويف أرينا",
+  "arsenal": "ملعب الإمارات (Emirates Stadium)",
+  "أرسنال": "ملعب الإمارات (Emirates Stadium)",
+  "manchester city": "ملعب الاتحاد (Etihad Stadium)",
+  "مانشستر سيتي": "ملعب الاتحاد (Etihad Stadium)",
+  "مان سيتي": "ملعب الاتحاد (Etihad Stadium)",
+  "liverpool": "ملعب آنفيلد (Anfield)",
+  "ليفربول": "ملعب آنفيلد (Anfield)",
+  "manchester united": "ملعب أولد ترافورد (Old Trafford)",
+  "مانشستر يونايتد": "ملعب أولد ترافورد (Old Trafford)",
+  "مان يونايتد": "ملعب أولد ترافورد (Old Trafford)",
+  "chelsea": "ملعب ستامفورد بريدج (Stamford Bridge)",
+  "تشيلسي": "ملعب ستامفورد بريدج (Stamford Bridge)",
+  "tottenham": "ملعب توتنهام هوتسبير (Tottenham Hotspur Stadium)",
+  "توتنهام": "ملعب توتنهام هوتسبير (Tottenham Hotspur Stadium)",
+  "newcastle": "ملعب سانت جيمس بارك (St James' Park)",
+  "نيوكاسل": "ملعب سانت جيمس بارك (St James' Park)",
+  "aston villa": "ملعب فيلا بارك (Villa Park)",
+  "أستون فيلا": "ملعب فيلا بارك (Villa Park)",
+  "west ham": "ملعب لندن الأولمبي (London Stadium)",
+  "وست هام": "ملعب لندن الأولمبي (London Stadium)",
+  "brighton": "ملعب أميكس (Amex Stadium)",
+  "برايتون": "ملعب أميكس (Amex Stadium)",
+  "fulham": "ملعب كرافن كوتيج (Craven Cottage)",
+  "فولهام": "ملعب كرافن كوتيج (Craven Cottage)",
+  "brentford": "ملعب غتيك كوميونيتي (Gtech Community Stadium)",
+  "برينتفورد": "ملعب غتيك كوميونيتي (Gtech Community Stadium)",
+  "crystal palace": "ملعب سيلهورست بارك (Selhurst Park)",
+  "كريستال بالاس": "ملعب سيلهورست بارك (Selhurst Park)",
+  "wolves": "ملعب مولينيو (Molineux Stadium)",
+  "wolverhampton": "ملعب مولينيو (Molineux Stadium)",
+  "وولفرهامبتون": "ملعب مولينيو (Molineux Stadium)",
+  "وولفز": "ملعب مولينيو (Molineux Stadium)",
+  "bournemouth": "ملعب فيتاليتي (Vitality Stadium)",
+  "بورنموث": "ملعب فيتاليتي (Vitality Stadium)",
+  "nottingham": "ملعب سيتي غراوند (City Ground)",
+  "نوتنغهام": "ملعب سيتي غراوند (City Ground)",
+  "نوتنجهام": "ملعب سيتي غراوند (City Ground)",
+  "everton": "ملعب غوديسون بارك (Goodison Park)",
+  "إيفرتون": "ملعب غوديسون بارك (Goodison Park)",
+  "leicester": "ملعب كينغ باور (King Power Stadium)",
+  "ليستر": "ملعب كينغ باور (King Power Stadium)",
+  "ليستر سيتي": "ملعب كينغ باور (King Power Stadium)",
+  "ipswich": "ملعب بورتمن رود (Portman Road)",
+  "إيبسويتش": "ملعب بورتمن رود (Portman Road)",
+  "southampton": "ملعب سانت ماري (St Mary's Stadium)",
+  "ساوثهامبتون": "ملعب سانت ماري (St Mary's Stadium)",
+  "real madrid": "ملعب سانتياغو برنابيو",
+  "ريال مدريد": "ملعب سانتياغو برنابيو",
+  "barcelona": "ملعب لويس كومبانيس الأولمبي (مونتجويك)",
+  "برشلونة": "ملعب لويس كومبانيس الأولمبي (مونتجويك)",
+  "atletico madrid": "ملعب سيفيتاس ميتروبوليتانو (Metropolitano)",
+  "أتلتيكو مدريد": "ملعب سيفيتاس ميتروبوليتانو (Metropolitano)",
+  "اتلتيكو مدريد": "ملعب سيفيتاس ميتروبوليتانو (Metropolitano)",
+  "athletic bilbao": "ملعب سان ماميس (San Mamés)",
+  "أتلتيك بيلباو": "ملعب سان ماميس (San Mamés)",
+  "بلباو": "ملعب سان ماميس (San Mamés)",
+  "real sociedad": "ملعب أنويتا (Reale Arena)",
+  "ريال سوسيداد": "ملعب أنويتا (Reale Arena)",
+  "real betis": "ملعب بينيتو فيامارين (Benito Villamarín)",
+  "ريال بيتيس": "ملعب بينيتو فيامارين (Benito Villamarín)",
+  "villarreal": "ملعب لا سيراميكا (Estadio de la Cerámica)",
+  "فياريال": "ملعب لا سيراميكا (Estadio de la Cerámica)",
+  "sevilla": "ملعب رامون سانشيز بيزخوان (Sánchez Pizjuán)",
+  "إشبيلية": "ملعب رامون سانشيز بيزخوان (Sánchez Pizjuán)",
+  "اشبيلية": "ملعب رامون سانشيز بيزخوان (Sánchez Pizjuán)",
+  "girona": "ملعب مونتيليفي (Estadi Montilivi)",
+  "جيرونا": "ملعب مونتيليفي (Estadi Montilivi)",
+  "celta vigo": "ملعب بالايدوس (Abanca-Balaídos)",
+  "celta": "ملعب بالايدوس (Abanca-Balaídos)",
+  "سلتا فيغو": "ملعب بالايدوس (Abanca-Balaídos)",
+  "سيلتا فيغو": "ملعب بالايدوس (Abanca-Balaídos)",
+  "سلتا": "ملعب بالايدوس (Abanca-Balaídos)",
+  "mallorca": "ملعب إيبيرو ستار (Son Moix)",
+  "مايوركا": "ملعب إيبيرو ستار (Son Moix)",
+  "ريال مايوركا": "ملعب إيبيرو ستار (Son Moix)",
+  "osasuna": "ملعب إل سادار (El Sadar)",
+  "أوساسونا": "ملعب إل سادار (El Sadar)",
+  "getafe": "ملعب كوليسيوم (Coliseum)",
+  "خيتافي": "ملعب كوليسيوم (Coliseum)",
+  "rayo vallecano": "ملعب كامبو دي فايكاس (Vallecas)",
+  "rayo": "ملعب كامبو دي فايكاس (Vallecas)",
+  "رايو فايكانو": "ملعب كامبو دي فايكاس (Vallecas)",
+  "رايو": "ملعب كامبو دي فايكاس (Vallecas)",
+  "las palmas": "ملعب غران كناريا (Estadio Gran Canaria)",
+  "لاس بالماس": "ملعب غران كناريا (Estadio Gran Canaria)",
+  "alaves": "ملعب مينديزوروتزا (Mendizorrotza)",
+  "ألافيس": "ملعب مينديزوروتزا (Mendizorrotza)",
+  "ديبورتيفو ألافيس": "ملعب مينديزوروتزا (Mendizorrotza)",
+  "leganes": "ملعب بوتاركي البلدي (Butarque)",
+  "ليغانيس": "ملعب بوتاركي البلدي (Butarque)",
+  "ليجانيس": "ملعب بوتاركي البلدي (Butarque)",
+  "valladolid": "ملعب خوسيه زوريلا (José Zorrilla)",
+  "بلد الوليد": "ملعب خوسيه زوريلا (José Zorrilla)",
+  "espanyol": "ملعب كورنيلا إل برات (RCDE Stadium)",
+  "إسبانيول": "ملعب كورنيلا إل برات (RCDE Stadium)",
+  "valencia": "ملعب المستايا (Mestalla)",
+  "فالنسيا": "ملعب المستايا (Mestalla)",
+  "inter": "ملعب سان سيرو",
+  "إنتر": "ملعب سان سيرو",
+  "انتر": "ملعب سان سيرو",
+  "milan": "ملعب سان سيرو",
+  "ميلان": "ملعب سان سيرو",
+  "juventus": "ملعب أليانز ستاديوم (Allianz Stadium)",
+  "يوفنتوس": "ملعب أليانز ستاديوم (Allianz Stadium)",
+  "napoli": "ملعب دييغو أرماندو مارادونا",
+  "نابولي": "ملعب دييغو أرماندو مارادونا",
+  "roma": "ملعب الأولمبيكو (Stadio Olimpico)",
+  "روما": "ملعب الأولمبيكو (Stadio Olimpico)",
+  "lazio": "ملعب الأولمبيكو (Stadio Olimpico)",
+  "لاتسيو": "ملعب الأولمبيكو (Stadio Olimpico)",
+  "atalanta": "ملعب جيويس (Gewiss Stadium)",
+  "أتالانتا": "ملعب جيويس (Gewiss Stadium)",
+  "fiorentina": "ملعب أرتيميو فرانكي",
+  "فيورنتينا": "ملعب أرتيميو فرانكي",
+  "bologna": "ملعب ريناتو دالارا (Renato Dall'Ara)",
+  "بولونيا": "ملعب ريناتو دالارا (Renato Dall'Ara)",
+  "torino": "ملعب تورينو الأولمبي (Grande Torino)",
+  "تورينو": "ملعب تورينو الأولمبي (Grande Torino)",
+  "genoa": "ملعب لويجي فيراريس (Luigi Ferraris)",
+  "جنوى": "ملعب لويجي فيراريس (Luigi Ferraris)",
+  "sampdoria": "ملعب لويجي فيراريس (Luigi Ferraris)",
+  "سامبدوريا": "ملعب لويجي فيراريس (Luigi Ferraris)",
+  "monza": "ملعب بريانتيو (U-Power Stadium)",
+  "مونزا": "ملعب بريانتيو (U-Power Stadium)",
+  "verona": "ملعب مارك أنتونيو بينتيغودي (Bentegodi)",
+  "فيرونا": "ملعب مارك أنتونيو بينتيغودي (Bentegodi)",
+  "cagliari": "ملعب أونيبول دوموس (Unipol Domus)",
+  "كالياري": "ملعب أونيبول دوموس (Unipol Domus)",
+  "lecce": "ملعب فيا ديل ماري (Via del Mare)",
+  "ليتشي": "ملعب فيا ديل ماري (Via del Mare)",
+  "empoli": "ملعب كارلو كاستيلاني (Carlo Castellani)",
+  "إمبولي": "ملعب كارلو كاستيلاني (Carlo Castellani)",
+  "udinese": "ملعب داسيا أرينا (Friuli)",
+  "أودينيزي": "ملعب داسيا أرينا (Friuli)",
+  "parma": "ملعب إنيو تارديني (Ennio Tardini)",
+  "بارما": "ملعب إنيو تارديني (Ennio Tardini)",
+  "como": "ملعب جوزيبي سينيغاليا (Giuseppe Sinigaglia)",
+  "كومو": "ملعب جوزيبي سينيغاليا (Giuseppe Sinigaglia)",
+  "venezia": "ملعب بيير لويجي بينزو (Pier Luigi Penzo)",
+  "فينيسيا": "ملعب بيير لويجي بينزو (Pier Luigi Penzo)",
+  "bayern": "أليانز أرينا (Allianz Arena)",
+  "بايرن ميونخ": "أليانز أرينا (Allianz Arena)",
+  "بايرن": "أليانز أرينا (Allianz Arena)",
+  "borussia dortmund": "ملعب سيغنال إيدونا بارك (Signal Iduna Park)",
+  "dortmund": "ملعب سيغنال إيدونا بارك (Signal Iduna Park)",
+  "بوروسيا دورتموند": "ملعب سيغنال إيدونا بارك (Signal Iduna Park)",
+  "دورتموند": "ملعب سيغنال إيدونا بارك (Signal Iduna Park)",
+  "leverkusen": "باي أرينا (BayArena)",
+  "باير ليفركوزن": "باي أرينا (BayArena)",
+  "ليفركوزن": "باي أرينا (BayArena)",
+  "rb leipzig": "ريد بول أرينا (Red Bull Arena)",
+  "leipzig": "ريد بول أرينا (Red Bull Arena)",
+  "لايبزيغ": "ريد بول أرينا (Red Bull Arena)",
+  "eintracht frankfurt": "ملعب دويتشه بانك بارك (Deutsche Bank Park)",
+  "frankfurt": "ملعب دويتشه بانك بارك (Deutsche Bank Park)",
+  "فرانكفورت": "ملعب دويتشه بانك بارك (Deutsche Bank Park)",
+  "آينتراخت فرانكفورت": "ملعب دويتشه بانك بارك (Deutsche Bank Park)",
+  "stuttgart": "ملعب إم إتش بي أرينا (MHPArena)",
+  "شتوتغارت": "ملعب إم إتش بي أرينا (MHPArena)",
+  "freiburg": "ملعب أوروبا بارك (Europa-Park Stadion)",
+  "فرايبورغ": "ملعب أوروبا بارك (Europa-Park Stadion)",
+  "wolfsburg": "ملعب فولكسفاغن أرينا (Volkswagen Arena)",
+  "فولفسبورغ": "ملعب فولكسفاغن أرينا (Volkswagen Arena)",
+  "werder bremen": "ملعب فيزر شتاديون (Weserstadion)",
+  "bremen": "ملعب فيزر شتاديون (Weserstadion)",
+  "فيردر بريمن": "ملعب فيزر شتاديون (Weserstadion)",
+  "بريمن": "ملعب فيزر شتاديون (Weserstadion)",
+  "gladbach": "بوروسيا بارك (Borussia-Park)",
+  "mönchengladbach": "بوروسيا بارك (Borussia-Park)",
+  "مونشنغلادباخ": "بوروسيا بارك (Borussia-Park)",
+  "بوروسيا مونشنغلادباخ": "بوروسيا بارك (Borussia-Park)",
+  "mainz": "ملعب ميوا أرينا (Mewa Arena)",
+  "ماينز": "ملعب ميوا أرينا (Mewa Arena)",
+  "augsburg": "ملعب دبليو دبليو كيه أرينا (WWK Arena)",
+  "أوغسبورغ": "ملعب دبليو دبليو كيه أرينا (WWK Arena)",
+  "أوجسبورج": "ملعب دبليو دبليو كيه أرينا (WWK Arena)",
+  "union berlin": "ملعب آلته فورشتراي (Alten Försterei)",
+  "يونيون برلين": "ملعب آلته فورشتراي (Alten Försterei)",
+  "heidenheim": "ملعب فويت أرينا (Voith-Arena)",
+  "هايدنهايم": "ملعب فويت أرينا (Voith-Arena)",
+  "st pauli": "ملعب ميلرنتور (Millerntor-Stadion)",
+  "سانت باولي": "ملعب ميلرنتور (Millerntor-Stadion)",
+  "bochum": "ملعب فونوفيا رورشتاديون (Ruhrstadion)",
+  "بوخوم": "ملعب فونوفيا رورشتاديون (Ruhrstadion)",
+  "holstein kiel": "ملعب هولشتاين شتاديون (Holstein-Stadion)",
+  "kiel": "ملعب هولشتاين شتاديون (Holstein-Stadion)",
+  "هولشتاين كيل": "ملعب هولشتاين شتاديون (Holstein-Stadion)",
+  "كيل": "ملعب هولشتاين شتاديون (Holstein-Stadion)",
+  "hoffenheim": "ملعب بريزيرو أرينا (PreZero Arena)",
+  "هوفنهايم": "ملعب بريزيرو أرينا (PreZero Arena)",
+  "paris": "ملعب حديقة الأمراء (Parc des Princes)",
+  "باريس سان جيرمان": "ملعب حديقة الأمراء (Parc des Princes)",
+  "باريس": "ملعب حديقة الأمراء (Parc des Princes)",
+  "marseille": "ملعب أورانج فيلودروم (Orange Vélodrome)",
+  "مارسيليا": "ملعب أورانج فيلودروم (Orange Vélodrome)",
+  "monaco": "ملعب لويس الثاني (Stade Louis II)",
+  "موناكو": "ملعب لويس الثاني (Stade Louis II)",
+  "lyon": "ملعب غروپاما (Groupama Stadium)",
+  "ليون": "ملعب غروپاما (Groupama Stadium)",
+  "lille": "ملعب بيير موروا (Stade Pierre-Mauroy)",
+  "ليل": "ملعب بيير موروا (Stade Pierre-Mauroy)",
+  "nice": "ملعب أليانز ريفييرا (Allianz Riviera)",
+  "نيس": "ملعب أليانز ريفييرا (Allianz Riviera)",
+  "lens": "ملعب بولار دوليليه (Stade Bollaert-Delelis)",
+  "لانس": "ملعب بولار دوليليه (Stade Bollaert-Delelis)",
+  "rennes": "ملعب روازون بارك (Roazhon Park)",
+  "رين": "ملعب روازون بارك (Roazhon Park)",
+  "reims": "ملعب أوغست ديلون (Stade Auguste-Delaune)",
+  "ريمس": "ملعب أوغست ديلون (Stade Auguste-Delaune)",
+  "strasbourg": "ملعب دي لا ميناو (Stade de la Meinau)",
+  "ستراسبورغ": "ملعب دي لا ميناو (Stade de la Meinau)",
+  "brest": "ملعب فرانسيس لو بليه (Stade Francis-Le Blé)",
+  "بريست": "ملعب فرانسيس لو بليه (Stade Francis-Le Blé)",
+  "nantes": "ملعب لا بوجوار (Stade de la Beaujoire)",
+  "نانت": "ملعب لا بوجوار (Stade de la Beaujoire)",
+  "toulouse": "الملعب البلدي بتولوز (Stadium de Toulouse)",
+  "تولوز": "الملعب البلدي بتولوز (Stadium de Toulouse)",
+  "montpellier": "ملعب دي لا موسون (Stade de la Mosson)",
+  "مونبلييه": "ملعب دي لا موسون (Stade de la Mosson)",
+  "auxerre": "ملعب دي لابي ديشان (Stade de l'Abbé-Deschamps)",
+  "أوكسير": "ملعب دي لابي ديشان (Stade de l'Abbé-Deschamps)",
+  "saint-etienne": "ملعب جوفروا غيشار (Stade Geoffroy-Guichard)",
+  "سانت إتيان": "ملعب جوفروا غيشار (Stade Geoffroy-Guichard)",
+  "le havre": "ملعب أوشيان (Stade Océane)",
+  "لوهافر": "ملعب أوشيان (Stade Océane)",
+  "angers": "ملعب ريموند كوبا (Stade Raymond-Kopa)",
+  "أنجيه": "ملعب ريموند كوبا (Stade Raymond-Kopa)",
+  "wydad": "المركب الرياضي محمد الخامس",
+  "الوداد": "المركب الرياضي محمد الخامس",
+  "الوداد الرياضي": "المركب الرياضي محمد الخامس",
+  "raja": "المركب الرياضي محمد الخامس",
+  "الرجاء": "المركب الرياضي محمد الخامس",
+  "الرجاء الرياضي": "المركب الرياضي محمد الخامس",
+  "as far": "المجمع الرياضي الأمير مولاي عبد الله",
+  "الجيش الملكي": "المجمع الرياضي الأمير مولاي عبد الله",
+  "rs berkane": "الملعب البلدي ببركان",
+  "نهضة بركان": "الملعب البلدي ببركان",
+  "fus rabat": "ملعب مولاي الحسن",
+  "الفتح الرباطي": "ملعب مولاي الحسن",
+  "ittihad tanger": "ملعب طنجة الكبير (ابن بطوطة)",
+  "اتحاد طنجة": "ملعب طنجة الكبير (ابن بطوطة)",
+  "mas fes": "المركب الرياضي بفاس",
+  "المغرب الفاسي": "المركب الرياضي بفاس",
+  "husa agadir": "ملعب أدرار",
+  "حسنية أكادير": "ملعب أدرار",
+  "olympic safi": "ملعب المسيرة الخضراء",
+  "أولمبيك آسفي": "ملعب المسيرة الخضراء",
+  "moghreb tetouan": "ملعب سانية الرمل",
+  "المغرب التطواني": "ملعب سانية الرمل",
+  "renaissance zemamra": "ملعب أحمد شكري",
+  "نهضة الزمامرة": "ملعب أحمد شكري",
+  "js soualem": "الملعب البلدي ببرشيد",
+  "شباب السوالم": "الملعب البلدي ببرشيد",
+  "chabab mohammedia": "ملعب البشير",
+  "شباب المحمدية": "ملعب البشير",
+  "codm meknes": "الملعب الشرفي بمكناس",
+  "النادي المكناسي": "الملعب الشرفي بمكناس",
+  "diffa el jadida": "ملعب أحمد العبدي",
+  "الدفاع الحسني الجديدي": "ملعب أحمد العبدي",
+  "union touarga": "ملعب مولاي الحسن",
+  "اتحاد تواركة": "ملعب مولاي الحسن",
+  "mouloudia oujda": "الملعب الشرفي بوجدة",
+  "مولودية وجدة": "الملعب الشرفي بوجدة",
+  "youssoufia berrechid": "الملعب البلدي ببرشيد",
+  "يوسفية برشيد": "الملعب البلدي ببرشيد",
+  "al hilal": "المملكة أرينا (Kingdom Arena)",
+  "الهلال": "المملكة أرينا (Kingdom Arena)",
+  "al nassr": "ملعب الأول بارك (Al-Awwal Park)",
+  "النصر": "ملعب الأول بارك (Al-Awwal Park)",
+  "al ittihad": "مدينة الملك عبد الله الرياضية (الجوهرة المشعة)",
+  "الاتحاد": "مدينة الملك عبد الله الرياضية (الجوهرة المشعة)",
+  "al ahli": "مدينة الملك عبد الله الرياضية (الجوهرة المشعة)",
+  "الأهلي السعودي": "مدينة الملك عبد الله الرياضية (الجوهرة المشعة)",
+  "al shabab": "ملعب نادي الشباب",
+  "الشباب": "ملعب نادي الشباب",
+  "al ettifaq": "ملعب نادي الاتفاق",
+  "الاتفاق": "ملعب نادي الاتفاق",
+  "al taawoun": "مدينة الملك عبد الله الرياضية ببريدة",
+  "التعاون": "مدينة الملك عبد الله الرياضية ببريدة",
+  "al fateh": "ملعب نادي الفتح",
+  "الفتح": "ملعب نادي الفتح",
+  "al wehda": "ملعب مدينة الملك عبد العزيز الرياضية",
+  "الوحدة": "ملعب مدينة الملك عبد العزيز الرياضية",
+  "al fayha": "مدينة المجمعة الرياضية",
+  "الفيحاء": "مدينة المجمعة الرياضية",
+  "damac": "ملعب نادي ضمك",
+  "ضمك": "ملعب نادي ضمك",
+  "al raed": "مدينة الملك عبد الله الرياضية ببريدة",
+  "الرائد": "مدينة الملك عبد الله الرياضية ببريدة",
+  "al khaleej": "ملعب نادي الخليج",
+  "الخليج": "ملعب نادي الخليج",
+  "al okhdood": "مدينة الأمير هذلول بن عبد العزيز الرياضية",
+  "الأخدود": "مدينة الأمير هذلول بن عبد العزيز الرياضية",
+  "al riyadh": "ملعب الأمير فيصل بن فهد (الملز)",
+  "الرياض": "ملعب الأمير فيصل بن فهد (الملز)",
+  "al qadsiah": "ملعب مدينة الأمير سعود بن جلوي الرياضية",
+  "القادسية": "ملعب مدينة الأمير سعود بن جلوي الرياضية",
+  "al kholood": "ملعب نادي الحزم",
+  "الخلود": "ملعب نادي الحزم",
+  "al orobah": "ملعب نادي العروبة",
+  "العروبة": "ملعب نادي العروبة",
+  "al ahly": "ستاد القاهرة الدولي",
+  "الأهلي": "ستاد القاهرة الدولي",
+  "الأهلي المصري": "ستاد القاهرة الدولي",
+  "zamalek": "ستاد القاهرة الدولي",
+  "الزمالك": "ستاد القاهرة الدولي",
+  "pyramids": "ستاد الدفاع الجوي (30 يونيو)",
+  "بيراميدز": "ستاد الدفاع الجوي (30 يونيو)",
+  "future": "ستاد السلام",
+  "مودرن سبورت": "ستاد السلام",
+  "فيوتشر": "ستاد السلام",
+  "al masry": "ستاد برج العرب",
+  "المصري": "ستاد برج العرب",
+  "ismaily": "ستاد الإسماعيلية",
+  "الإسماعيلي": "ستاد الإسماعيلية",
+  "al ittihad alexandria": "ستاد الإسكندرية",
+  "الاتحاد السكندري": "ستاد الإسكندرية",
+  "smouha": "ستاد الإسكندرية",
+  "سموحة": "ستاد الإسكندرية",
+  "enppi": "ستاد بتروسبورت",
+  "إنبي": "ستاد بتروسبورت",
+  "ceramica cleopatra": "ستاد المقاولون العرب",
+  "سيراميكا": "ستاد المقاولون العرب",
+  "zed": "ستاد القاهرة الدولي",
+  "زد": "ستاد القاهرة الدولي",
+  "national bank": "ستاد القاهرة الدولي",
+  "البنك الأهلي": "ستاد القاهرة الدولي",
+  "al ain": "استاد هزاع بن زايد",
+  "العين": "استاد هزاع بن زايد",
+  "shabab al ahli": "استاد راشد",
+  "شباب الأهلي": "استاد راشد",
+  "al jazira": "استاد محمد بن زايد",
+  "الجزيرة": "استاد محمد بن زايد",
+  "sharjah": "استاد نادي الشارقة",
+  "الشارقة": "استاد نادي الشارقة",
+  "al sadd": "استاد جاسم بن حمد",
+  "السد": "استاد جاسم بن حمد",
+  "al duhail": "استاد عبد الله بن خليفة",
+  "الدحيل": "استاد عبد الله بن خليفة",
+  "al rayyan": "استاد أحمد بن علي",
+  "الريان": "استاد أحمد بن علي",
+  "esperance": "الملعب الأولمبي حمادي العقربي",
+  "الترجي": "الملعب الأولمبي حمادي العقربي",
+  "club africain": "الملعب الأولمبي حمادي العقربي",
+  "النادي الإفريقي": "الملعب الأولمبي حمادي العقربي",
+  "etoile": "الملعب الأولمبي بسوسة",
+  "النجم الساحلي": "الملعب الأولمبي بسوسة",
+  "mc alger": "ملعب 5 جويلية 1962",
+  "مولودية الجزائر": "ملعب 5 جويلية 1962",
+  "cr belouizdad": "ملعب 5 جويلية 1962",
+  "شباب بلوزداد": "ملعب 5 جويلية 1962",
+  "usm alger": "ملعب 5 جويلية 1962",
+  "اتحاد الجزائر": "ملعب 5 جويلية 1962",
+  "js kabylie": "ملعب حسين آيت أحمد",
+  "شبيبة القبائل": "ملعب حسين آيت أحمد",
+  "porto": "ملعب الدراجاو (Estádio do Dragão)",
+  "بورتو": "ملعب الدراجاو (Estádio do Dragão)",
+  "benfica": "ملعب النور (Estádio da Luz)",
+  "بنفيكا": "ملعب النور (Estádio da Luz)",
+  "sporting": "ملعب خوسيه ألفالادي (José Alvalade)",
+  "سبورتينغ": "ملعب خوسيه ألفالادي (José Alvalade)",
+  "سبورتنج": "ملعب خوسيه ألفالادي (José Alvalade)",
+  "braga": "الملعب البلدي ببراغا",
+  "براغا": "الملعب البلدي ببراغا",
+  "ajax": "يوهان كرويف أرينا (Johan Cruyff Arena)",
+  "أياكس": "يوهان كرويف أرينا (Johan Cruyff Arena)",
+  "psv": "ملعب فيليبس (Philips Stadion)",
+  "آيندهوفن": "ملعب فيليبس (Philips Stadion)",
+  "feyenoord": "ملعب دي كويب (De Kuip)",
+  "فاينورد": "ملعب دي كويب (De Kuip)",
+  "celtic": "سلتيك بارك (Celtic Park)",
+  "سلتيك": "سلتيك بارك (Celtic Park)",
+  "rangers": "ملعب إيبروكس (Ibrox Stadium)",
+  "رينجرز": "ملعب إيبروكس (Ibrox Stadium)",
+  "galatasaray": "ملعب رامس بارك (Rams Park)",
+  "غلطة سراي": "ملعب رامس بارك (Rams Park)",
+  "غلطةسراي": "ملعب رامس بارك (Rams Park)",
+  "fenerbahce": "ملعب شكري سراج أوغلو (Şükrü Saracoğlu)",
+  "fenerbahçe": "ملعب شكري سراج أوغلو (Şükrü Saracoğlu)",
+  "فنربخشة": "ملعب شكري سراج أوغلو (Şükrü Saracoğlu)",
+  "besiktas": "ملعب توبراش (Tüpraş Stadyumu)",
+  "beşiktaş": "ملعب توبراش (Tüpraş Stadyumu)",
+  "بشكتاش": "ملعب توبراش (Tüpraş Stadyumu)",
+  "trabzonspor": "ملعب بابارا بارك (Papara Park)",
+  "طرابزون سبور": "ملعب بابارا بارك (Papara Park)",
+  "olympiacos": "ملعب كارايسكاكيس (Karaiskakis Stadium)",
+  "أولمبياكوس": "ملعب كارايسكاكيس (Karaiskakis Stadium)",
+  "panathinaikos": "ملعب أبوستولوس نيكولايديس",
+  "باناثينايكوس": "ملعب أبوستولوس نيكولايديس",
+  "red star": "ملعب راجكو ميتيتش",
+  "النجم الأحمر": "ملعب راجكو ميتيتش",
+  "dinamo zagreb": "ملعب ماكسيمير (Maksimir)",
+  "دينامو زغرب": "ملعب ماكسيمير (Maksimir)",
+  "flamengo": "ملعب ماراكانا",
+  "فلامنغو": "ملعب ماراكانا",
+  "fluminense": "ملعب ماراكانا",
+  "فلومينينسي": "ملعب ماراكانا",
+  "palmeiras": "أليانز باركي (Allianz Parque)",
+  "بالميراس": "أليانز باركي (Allianz Parque)",
+  "sao paulo": "ملعب مورومبي (Morumbi)",
+  "ساو باولو": "ملعب مورومبي (Morumbi)",
+  "corinthians": "أرينا كورينثيانز (Neo Química Arena)",
+  "كورينثيانز": "أرينا كورينثيانز (Neo Química Arena)",
+  "santos": "ملعب فيلا بيلميرو (Vila Belmiro)",
+  "سانتوس": "ملعب فيلا بيلميرو (Vila Belmiro)",
+  "gremio": "أرينا دو غريميو (Arena do Grêmio)",
+  "غريميو": "أرينا دو غريميو (Arena do Grêmio)",
+  "internacional": "ملعب بيرا-ريو (Estádio Beira-Rio)",
+  "إنترناسيونال": "ملعب بيرا-ريو (Estádio Beira-Rio)",
+  "cruzeiro": "ملعب مينيراو (Mineirão)",
+  "كروزيرو": "ملعب مينيراو (Mineirão)",
+  "atletico mineiro": "أرينا إم آر في (Arena MRV)",
+  "أتلتيكو مينيرو": "أرينا إم آر في (Arena MRV)",
+  "botafogo": "ملعب نيلتون سانتوس الأولمبي (إنخينياو)",
+  "بوتافوغو": "ملعب نيلتون سانتوس الأولمبي (إنخينياو)",
+  "vasco da gama": "ملعب ساو جانواريو (São Januário)",
+  "فاسكو دا غاما": "ملعب ساو جانواريو (São Januário)",
+  "boca juniors": "ملعب لا بومبونيرا (La Bombonera)",
+  "بوكا جونيورز": "ملعب لا بومبونيرا (La Bombonera)",
+  "river plate": "ملعب المونومنتال (El Monumental)",
+  "ريفر بليت": "ملعب المونومنتال (El Monumental)"
+};
+  for (const [key, stadium] of Object.entries(dict)) {
+    if (h.includes(key) || key.includes(h)) {
+      return stadium;
+    }
+  }
 
-  // Portuguese & Dutch clubs
-  if (h.includes("porto") || h.includes("بورتو")) return "ملعب الدراجاو (Estádio do Dragão - بورتو)";
-  if (h.includes("benfica") || h.includes("بنفيكا")) return "ملعب النور (Estádio da Luz - لشبونة)";
-  if (h.includes("sporting") || h.includes("سبورتينغ") || h.includes("سبورتنج")) return "ملعب خوسيه ألفالادي (José Alvalade - لشبونة)";
-  if (h.includes("ajax") || h.includes("أياكس")) return "يوهان كرويف أرينا (Johan Cruyff Arena - أمستردام)";
-  if (h.includes("psv") || h.includes("آيندهوفن")) return "ملعب فيليبس (Philips Stadion - آيندهوفن)";
-  if (h.includes("feyenoord") || h.includes("فاينورد")) return "ملعب دي كويب (De Kuip - روتردام)";
-  if (h.includes("celtic") || h.includes("سلتيك")) return "سلتيك بارك (Celtic Park - غلاسكو)";
-  if (h.includes("rangers") || h.includes("رينجرز")) return "ملعب إيبروكس (Ibrox Stadium - غلاسكو)";
+  // Country fallback if home team not directly matched
+  if (home && home.trim() && !home.toLowerCase().includes('team')) {
+    return `ملعب ${home.trim()}`;
+  }
 
-  // Arab & African clubs
-  if (h.includes("al hilal") || h.includes("الهلال")) return "المملكة أرينا (Kingdom Arena - الرياض)";
-  if (h.includes("al nassr") || h.includes("النصر")) return "ملعب الأول بارك (Al-Awwal Park - الرياض)";
-  if (h.includes("al ittihad") || h.includes("الاتحاد")) return "مدينة الملك عبد الله الرياضية (الجوهرة المشعة)";
-  if (h.includes("al ahli") || h.includes("الأهلي السعودي")) return "مدينة الملك عبد الله الرياضية (الجوهرة المشعة)";
-  if (h.includes("al ain") || h.includes("العين")) return "استاد هزاع بن زايد (العين)";
-  if (h.includes("shabab al ahli") || h.includes("شباب الأهلي")) return "استاد راشد (دبي)";
-  if (h.includes("al sadd") || h.includes("السد")) return "استاد جاسم بن حمد (الدوحة)";
-  if (h.includes("wydad") || h.includes("raja") || h.includes("الوداد") || h.includes("الرجاء")) return "المركب الرياضي محمد الخامس (الدار البيضاء)";
-  if (h.includes("as far") || h.includes("الجيش الملكي")) return "المجمع الرياضي الأمير مولاي عبد الله (الرباط)";
-  if (h.includes("rs berkane") || h.includes("نهضة بركان")) return "الملعب البلدي ببركان";
-  if (h.includes("al ahly") || h.includes("zamalek") || h.includes("الأهلي") || h.includes("الزمالك")) return "ستاد القاهرة الدولي";
-  if (h.includes("esperance") || h.includes("الترجي")) return "الملعب الأولمبي حمادي العقربي (رادس)";
-  if (h.includes("mc alger") || h.includes("مولودية الجزائر")) return "ملعب 5 جويلية 1962 (الجزائر)";
-
-  // Country fallback
-  if (country === "Brazil" || country === "البرازيل") return "ملعب ماراكانا الشهير (ريو دي جانيرو)";
-  if (country === "England" || country === "إنجلترا") return "ملعب ويمبلي الشهير (لندن)";
-  if (country === "Spain" || country === "إسبانيا") return "ملعب سانتياغو برنابيو (مدريد)";
-  if (country === "Germany" || country === "ألمانيا") return "أليانز أرينا (ميونخ)";
-  if (country === "Italy" || country === "إيطاليا") return "ملعب سان سيرو (ميلانو)";
-  if (country === "France" || country === "فرنسا") return "ملعب فرنسا الدولي (باريس)";
-  if (country === "Turkey" || country === "تركيا") return "ملعب رامس بارك (Rams Park - إسطنبول)";
-  if (country === "Portugal" || country === "البرتغال") return "ملعب النور (Estádio da Luz - لشبونة)";
-  if (country === "Morocco" || country === "المغرب") return "المركب الرياضي محمد الخامس (الدار البيضاء)";
+  if (country === "Brazil" || country === "البرازيل") return "ملعب ماراكانا";
+  if (country === "England" || country === "إنجلترا") return "ملعب ويمبلي الشهير";
+  if (country === "Spain" || country === "إسبانيا") return "ملعب سانتياغو برنابيو";
+  if (country === "Germany" || country === "ألمانيا") return "أليانز أرينا";
+  if (country === "Italy" || country === "إيطاليا") return "ملعب سان سيرو";
+  if (country === "France" || country === "فرنسا") return "ملعب فرنسا الدولي";
+  if (country === "Turkey" || country === "تركيا") return "ملعب رامس بارك (Rams Park)";
+  if (country === "Portugal" || country === "البرتغال") return "ملعب النور (Estádio da Luz)";
+  if (country === "Morocco" || country === "المغرب") return "المركب الرياضي محمد الخامس";
   if (country === "Saudi Arabia" || country === "السعودية") return "مدينة الملك عبد الله الرياضية (الجوهرة المشعة)";
   if (country === "Egypt" || country === "مصر") return "ستاد القاهرة الدولي";
 
-  return "ملعب ويمبلي الشهير (لندن)";
+  return "ملعب ويمبلي الشهير";
 }
 
-export function espnEventToFixture(ev: any): ApiFootballFixture | null {
+export function espnEventToFixture(ev: any, leagueHint?: string): ApiFootballFixture | null {
   try {
     const comp = ev.competitions?.[0];
     if (!comp) return null;
@@ -800,8 +1323,15 @@ export function espnEventToFixture(ev: any): ApiFootballFixture | null {
     const homeName = homeComp.team?.displayName || homeComp.team?.name || "Home Team";
     const awayName = awayComp.team?.displayName || awayComp.team?.name || "Away Team";
 
-    // Extract exact league and round from ESPN altGameNote / notes
+    // Extract exact league and round from ESPN altGameNote / notes / links / hint
     const altNote = (comp.altGameNote || comp.notes?.[0]?.headline || "").trim();
+    const linkLeagueMatch = Array.isArray(ev.links)
+      ? ev.links
+          .map((l: any) => String(l?.href || "").match(/\/league\/([a-z0-9._-]+)/i)?.[1])
+          .find(Boolean)
+      : null;
+    const leagueSlugHint = (leagueHint || linkLeagueMatch || "").toLowerCase();
+
     let leagueName = "كرة القدم العالمية";
     let roundText = "الجولة الرسمية";
     let country = "World";
@@ -821,8 +1351,96 @@ export function espnEventToFixture(ev: any): ApiFootballFixture | null {
       leagueName = ev.season.name;
     }
 
-    const lowerLeague = leagueName.toLowerCase();
-    if (lowerLeague.includes("uefa nations league") || (lowerLeague.includes("nations league") && !lowerLeague.includes("concacaf"))) {
+    const lowerLeague = `${leagueName} ${leagueSlugHint} ${altNote}`.toLowerCase();
+    const lowerTeams = `${homeName} ${awayName}`.toLowerCase();
+
+    // Strictly skip Women's and Youth/Reserve matches so they are never mixed with senior men's competitions
+    if (
+      lowerLeague.includes("women") ||
+      lowerLeague.includes("woman") ||
+      lowerLeague.includes("wchampions") ||
+      lowerLeague.includes("uwcl") ||
+      /\bwsl\b/i.test(lowerLeague) ||
+      /\bnwsl\b/i.test(lowerLeague) ||
+      /\bliga f\b/i.test(lowerLeague) ||
+      lowerLeague.includes("féminin") ||
+      lowerLeague.includes("feminin") ||
+      lowerLeague.includes("femme") ||
+      lowerLeague.includes("femenil") ||
+      lowerLeague.includes("femenina") ||
+      lowerLeague.includes("frauen") ||
+      lowerLeague.includes("damen") ||
+      lowerLeague.includes("ladies") ||
+      lowerLeague.includes("girls") ||
+      lowerLeague.includes("youth") ||
+      /\bu-?1[5-9]\b/i.test(lowerLeague) ||
+      /\bu-?2[0-3]\b/i.test(lowerLeague) ||
+      lowerTeams.includes("women") ||
+      lowerTeams.includes("ladies") ||
+      lowerTeams.includes("femenino") ||
+      lowerTeams.includes("frauen") ||
+      lowerTeams.includes("féminin")
+    ) {
+      return null;
+    }
+
+    // Big 5 Domestic Cups & Super Cups (check before generic league names!)
+    if (lowerLeague.includes("copa del rey") || lowerLeague.includes("copa de rey") || lowerLeague.includes("esp.copa_del_rey")) {
+      leagueName = "Copa del Rey";
+      country = "Spain";
+      leagueId = 143;
+      leagueLogo = "https://media.api-sports.io/football/leagues/143.png";
+    } else if (lowerLeague.includes("supercopa de espa") || lowerLeague.includes("spanish supercopa") || lowerLeague.includes("esp.super_cup")) {
+      leagueName = "Supercopa de España";
+      country = "Spain";
+      leagueId = 556;
+      leagueLogo = "https://media.api-sports.io/football/leagues/556.png";
+    } else if (lowerLeague.includes("fa cup") || lowerLeague.includes("eng.fa")) {
+      leagueName = "FA Cup";
+      country = "England";
+      leagueId = 45;
+      leagueLogo = "https://media.api-sports.io/football/leagues/45.png";
+    } else if (lowerLeague.includes("carabao") || lowerLeague.includes("efl cup") || lowerLeague.includes("league cup") || lowerLeague.includes("eng.league_cup")) {
+      leagueName = "Carabao Cup";
+      country = "England";
+      leagueId = 48;
+      leagueLogo = "https://media.api-sports.io/football/leagues/48.png";
+    } else if (lowerLeague.includes("community shield") || lowerLeague.includes("eng.charity")) {
+      leagueName = "FA Community Shield";
+      country = "England";
+      leagueId = 528;
+      leagueLogo = "https://media.api-sports.io/football/leagues/528.png";
+    } else if (lowerLeague.includes("coppa italia") || lowerLeague.includes("ita.coppa_italia")) {
+      leagueName = "Coppa Italia";
+      country = "Italy";
+      leagueId = 137;
+      leagueLogo = "https://media.api-sports.io/football/leagues/137.png";
+    } else if (lowerLeague.includes("supercoppa italiana") || lowerLeague.includes("italian supercoppa") || lowerLeague.includes("ita.super_cup")) {
+      leagueName = "Supercoppa Italiana";
+      country = "Italy";
+      leagueId = 547;
+      leagueLogo = "https://media.api-sports.io/football/leagues/547.png";
+    } else if (lowerLeague.includes("dfb-pokal") || lowerLeague.includes("dfb pokal") || lowerLeague.includes("german cup") || lowerLeague.includes("ger.dfb_pokal")) {
+      leagueName = "DFB-Pokal";
+      country = "Germany";
+      leagueId = 81;
+      leagueLogo = "https://media.api-sports.io/football/leagues/81.png";
+    } else if (lowerLeague.includes("dfl-supercup") || lowerLeague.includes("dfl supercup") || lowerLeague.includes("german supercup") || lowerLeague.includes("ger.super_cup")) {
+      leagueName = "DFL-Supercup";
+      country = "Germany";
+      leagueId = 529;
+      leagueLogo = "https://media.api-sports.io/football/leagues/529.png";
+    } else if (lowerLeague.includes("coupe de france") || lowerLeague.includes("fra.coupe_de_france")) {
+      leagueName = "Coupe de France";
+      country = "France";
+      leagueId = 66;
+      leagueLogo = "https://media.api-sports.io/football/leagues/66.png";
+    } else if (lowerLeague.includes("trophee des champions") || lowerLeague.includes("trophée des champions") || lowerLeague.includes("fra.super_cup")) {
+      leagueName = "Trophée des Champions";
+      country = "France";
+      leagueId = 526;
+      leagueLogo = "https://media.api-sports.io/football/leagues/526.png";
+    } else if (lowerLeague.includes("uefa nations league") || (lowerLeague.includes("nations league") && !lowerLeague.includes("concacaf"))) {
       leagueName = "UEFA Nations League";
       country = "Europe";
       leagueId = 7;
@@ -901,7 +1519,7 @@ export function espnEventToFixture(ev: any): ApiFootballFixture | null {
         periods: { first: null, second: null },
         venue: {
           id: null,
-          name: comp.venue?.fullName || comp.venue?.address?.city || getHomeTeamStadium(homeName, country),
+          name: comp.venue?.fullName || getHomeTeamStadium(homeName, country),
           city: comp.venue?.address?.city || null,
         },
         status: { long: longStatus, short: shortStatus, elapsed, extra },
@@ -976,6 +1594,64 @@ export async function getEspnFixturesByDate(dateStr: string): Promise<ApiFootbal
     return fixtures;
   } catch (err) {
     logger.warn({ err, dateStr }, "Failed to fetch ESPN fixtures by date");
+    return [];
+  }
+}
+
+const espnLeagueFixturesCache = new Map<string, { data: ApiFootballFixture[]; expiresAt: number }>();
+
+export async function getEspnFixturesByLeague(
+  competitionId: string | number,
+  competitionName?: string
+): Promise<ApiFootballFixture[]> {
+  try {
+    const slug = resolveEspnSlug(competitionId, competitionName);
+    if (!slug) return [];
+
+    const cacheKey = slug.toLowerCase();
+    const cached = espnLeagueFixturesCache.get(cacheKey);
+    if (cached && Date.now() < cached.expiresAt) {
+      return cached.data;
+    }
+
+    // Fetch current active round + today & next 3 days so cup rounds spanning multiple days are complete
+    const urls = [`https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard`];
+    const now = new Date();
+    for (let offset = 0; offset <= 3; offset++) {
+      const d = new Date(now.getTime() + offset * 24 * 60 * 60 * 1000);
+      const ymd = d.toISOString().slice(0, 10).replace(/-/g, "");
+      urls.push(`https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard?dates=${ymd}`);
+    }
+
+    const responses = await Promise.allSettled(
+      urls.map((u) => fetch(u, { headers: { "User-Agent": "MatchZone/1.0" } }).then((r) => (r.ok ? r.json() : null)))
+    );
+
+    const byId = new Map<number, ApiFootballFixture>();
+    for (const res of responses) {
+      if (res.status !== "fulfilled" || !res.value) continue;
+      const data = res.value as any;
+      const events = data.events || [];
+      for (const ev of events) {
+        const f = espnEventToFixture(ev, slug);
+        if (f && !byId.has(f.fixture.id)) {
+          byId.set(f.fixture.id, f);
+        }
+      }
+    }
+
+    const fixtures = Array.from(byId.values()).sort(
+      (a, b) => new Date(a.fixture.date).getTime() - new Date(b.fixture.date).getTime()
+    );
+
+    espnLeagueFixturesCache.set(cacheKey, {
+      data: fixtures,
+      expiresAt: Date.now() + 5 * 60 * 1000,
+    });
+
+    return fixtures;
+  } catch (err) {
+    logger.warn({ err, competitionId, competitionName }, "Failed to fetch ESPN fixtures by league");
     return [];
   }
 }

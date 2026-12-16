@@ -5,6 +5,7 @@
   "license": "MIT",
   "scripts": {
     "preinstall": "node -e \"if (process.env.npm_config_user_agent && !process.env.npm_config_user_agent.startsWith('pnpm/')) { console.error('Use pnpm instead'); process.exit(1); }\"",
+    "dev": "pnpm --parallel --filter @workspace/api-server --filter @workspace/matchzone run dev",
     "dev:backend": "pnpm --filter @workspace/api-server run dev",
     "dev:frontend": "pnpm --filter @workspace/matchzone run dev",
     "build": "pnpm -r --if-present run build",
