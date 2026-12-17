@@ -1,5 +1,5 @@
 import type { Match } from './mock-data';
-import type { StandingEntry } from './api';
+import type { ApiMatchEvent, StandingEntry } from './api';
 import type { TeamFormResult, H2HResult, FormMatchItem } from './match-details-helpers';
 import { getArabicCompetitionName, getArabicTeamName } from './arabic-helpers';
 import { formatCompetitionInfo } from './competitions-map';
@@ -780,4 +780,216 @@ export async function fetchMatchRealMetaDirectFromEspn(params: {
 
   ESPN_MATCH_META_CACHE.set(cacheKey, { data: result, expiresAt: Date.now() + 5 * 60 * 1000 });
   return result;
+}
+
+// ============================================================
+// DIRECT BROWSER ESPN REAL MATCH EVENTS (LIVE GOALSCORERS)
+// ============================================================
+
+const ESPN_EVENT_ID_MAP = new Map<string, { espnId: string; expiresAt: number }>();
+const ESPN_EVENTS_CACHE = new Map<string, { data: ApiMatchEvent[]; expiresAt: number }>();
+
+function parseEspnClock(clock: any): { elapsed: number; extra: number | null } {
+  let elapsed = 0;
+  let extra: number | null = null;
+  if (clock?.displayValue) {
+    const parts = String(clock.displayValue).replace(/'/g, '').split('+');
+    if (parts[0]) elapsed = parseInt(parts[0], 10) || 0;
+    if (parts[1]) extra = parseInt(parts[1], 10) || null;
+  } else if (clock?.value) {
+    elapsed = Math.floor(Number(clock.value) / 60);
+  }
+  return { elapsed, extra };
+}
+
+function parseEventsFromEspnSummary(summary: any): ApiMatchEvent[] {
+  if (!summary) return [];
+
+  const rawDetails = summary.header?.competitions?.[0]?.details || [];
+  const rawKeyEvents = summary.keyEvents || summary.plays || [];
+  const competitors = summary.header?.competitions?.[0]?.competitors || [];
+  const teamLogoMap = new Map<string, { id: number; name: string; logo: string }>();
+
+  for (const c of competitors) {
+    const tId = String(c.id || c.team?.id || '');
+    const logo = c.team?.logos?.[0]?.href || c.team?.logo || '';
+    const name = c.team?.displayName || c.team?.name || '';
+    if (tId) teamLogoMap.set(tId, { id: parseInt(tId, 10) || 0, name, logo });
+  }
+
+  const events: ApiMatchEvent[] = [];
+  const seenGoalKeys = new Set<string>();
+
+  for (const d of rawDetails) {
+    if (!d.scoringPlay && !d.penaltyKick && !d.ownGoal) continue;
+    const { elapsed, extra } = parseEspnClock(d.clock);
+    const tId = String(d.team?.id || '');
+    const teamInfo = teamLogoMap.get(tId);
+    const athlete = d.participants?.[0]?.athlete;
+    const playerName = athlete?.displayName || athlete?.shortName || 'هدف';
+    const assistAthlete = d.participants?.[1]?.athlete;
+    const assistName = assistAthlete?.displayName || assistAthlete?.shortName || null;
+
+    let detail = 'Goal';
+    if (d.ownGoal) detail = 'Own Goal';
+    else if (d.penaltyKick) detail = 'Penalty';
+
+    const goalKey = `${elapsed}+${extra || 0}-${tId}-${playerName.toLowerCase()}`;
+    if (seenGoalKeys.has(goalKey)) continue;
+    seenGoalKeys.add(goalKey);
+
+    events.push({
+      time: { elapsed, extra },
+      team: {
+        id: teamInfo?.id || parseInt(tId, 10) || 0,
+        name: teamInfo?.name || d.team?.displayName || d.team?.name || 'فريق',
+        logo: teamInfo?.logo || d.team?.logos?.[0]?.href || '',
+      },
+      player: {
+        id: parseInt(athlete?.id || '0', 10) || null,
+        name: playerName,
+      },
+      assist: {
+        id: parseInt(assistAthlete?.id || '0', 10) || null,
+        name: assistName,
+      },
+      type: 'Goal',
+      detail,
+      comments: null,
+    });
+  }
+
+  for (const k of rawKeyEvents) {
+    const rawType = (k.type?.text || k.type?.type || '').toLowerCase();
+    const isGoal = rawType.includes('goal') || Boolean(k.scoringPlay);
+    const isCard = rawType.includes('card');
+    const isSub = rawType.includes('sub');
+    const isVar = rawType.includes('var');
+
+    if (!isGoal && !isCard && !isSub && !isVar) continue;
+
+    const { elapsed, extra } = parseEspnClock(k.clock);
+    const tId = String(k.team?.id || '');
+    const teamInfo = teamLogoMap.get(tId);
+    const athlete = k.participants?.[0]?.athlete;
+    const playerName = athlete?.displayName || athlete?.shortName || k.shortText || null;
+
+    if (isGoal) {
+      const goalKey = `${elapsed}+${extra || 0}-${tId}-${(playerName || '').toLowerCase()}`;
+      if (seenGoalKeys.has(goalKey)) continue;
+      seenGoalKeys.add(goalKey);
+    }
+
+    let type = 'Goal';
+    if (isCard) type = 'Card';
+    else if (isSub) type = 'subst';
+    else if (isVar) type = 'Var';
+
+    events.push({
+      time: { elapsed, extra },
+      team: {
+        id: teamInfo?.id || parseInt(tId, 10) || 0,
+        name: teamInfo?.name || k.team?.displayName || k.team?.name || 'فريق',
+        logo: teamInfo?.logo || k.team?.logos?.[0]?.href || '',
+      },
+      player: {
+        id: parseInt(athlete?.id || '0', 10) || null,
+        name: playerName,
+      },
+      assist: k.participants?.[1]?.athlete
+        ? {
+            id: parseInt(k.participants[1].athlete.id || '0', 10) || null,
+            name: k.participants[1].athlete.displayName || k.participants[1].athlete.shortName || null,
+          }
+        : { id: null, name: null },
+      type,
+      detail: k.type?.text || k.text || type,
+      comments: k.text || null,
+    });
+  }
+
+  events.sort((a, b) => a.time.elapsed * 100 + (a.time.extra || 0) - (b.time.elapsed * 100 + (b.time.extra || 0)));
+  return events;
+}
+
+export async function fetchMatchEventsDirectFromEspn(params: {
+  matchId?: string | number;
+  homeName?: string;
+  awayName?: string;
+  rawDate?: string;
+}): Promise<ApiMatchEvent[]> {
+  const cacheKey = `${params.matchId || ''}::${normClub(params.homeName)}::${normClub(params.awayName)}`;
+  const cached = ESPN_EVENTS_CACHE.get(cacheKey);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.data;
+  }
+
+  let resolvedEspnId: string | null = null;
+  const cachedId = ESPN_EVENT_ID_MAP.get(cacheKey);
+  if (cachedId && Date.now() < cachedId.expiresAt) {
+    resolvedEspnId = cachedId.espnId;
+  }
+
+  const numId = Number(params.matchId);
+  if (!resolvedEspnId && !Number.isNaN(numId) && numId >= 400_000_000) {
+    resolvedEspnId = String(numId);
+  }
+
+  // If non-ESPN ID (e.g. Matchora / API-Football), resolve ESPN event ID by teams on scoreboard
+  if (!resolvedEspnId && params.homeName && params.awayName) {
+    const baseMs = params.rawDate ? new Date(params.rawDate).getTime() : Date.now();
+    const safeBase = Number.isNaN(baseMs) ? Date.now() : baseMs;
+    const dates = Array.from(
+      new Set(
+        [0, -1, 1].map((offset) =>
+          new Date(safeBase + offset * 86400000).toISOString().slice(0, 10).replace(/-/g, '')
+        )
+      )
+    );
+
+    const responses = await Promise.allSettled(
+      dates.map((ymd) =>
+        fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=${ymd}`, {
+          signal: AbortSignal.timeout(5000),
+        }).then((r) => (r.ok ? r.json() : null))
+      )
+    );
+
+    for (const r of responses) {
+      if (r.status !== 'fulfilled' || !r.value) continue;
+      for (const ev of (r.value as any).events || []) {
+        const comp = ev.competitions?.[0];
+        const competitors = comp?.competitors || [];
+        if (competitors.length < 2) continue;
+        const c0 = competitors[0]?.team?.displayName || competitors[0]?.team?.name || '';
+        const c1 = competitors[1]?.team?.displayName || competitors[1]?.team?.name || '';
+        const directMatch =
+          (teamsRoughlyMatch(c0, params.homeName) && teamsRoughlyMatch(c1, params.awayName)) ||
+          (teamsRoughlyMatch(c0, params.awayName) && teamsRoughlyMatch(c1, params.homeName));
+        if (directMatch && ev.id) {
+          resolvedEspnId = String(ev.id);
+          ESPN_EVENT_ID_MAP.set(cacheKey, { espnId: resolvedEspnId, expiresAt: Date.now() + CACHE_20M });
+          break;
+        }
+      }
+      if (resolvedEspnId) break;
+    }
+  }
+
+  if (!resolvedEspnId) return [];
+
+  try {
+    const res = await fetch(
+      `https://site.api.espn.com/apis/site/v2/sports/soccer/all/summary?event=${encodeURIComponent(resolvedEspnId)}`,
+      { signal: AbortSignal.timeout(5000) }
+    );
+    if (!res.ok) return [];
+    const summary = (await res.json()) as any;
+    const events = parseEventsFromEspnSummary(summary);
+    // Short 20s cache so newly scored goals appear promptly during live polling
+    ESPN_EVENTS_CACHE.set(cacheKey, { data: events, expiresAt: Date.now() + 20 * 1000 });
+    return events;
+  } catch {
+    return [];
+  }
 }

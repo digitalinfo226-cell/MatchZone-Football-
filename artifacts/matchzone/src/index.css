@@ -6436,7 +6436,7 @@ html:not(.dark) .footer-disclaimer {
   align-items: center;
   gap: 5px;
   margin-top: 8px;
-  max-width: 220px;
+  max-width: 260px;
   width: 100%;
 }
 
@@ -6480,7 +6480,7 @@ html.dark .goalscorer-item:hover {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 120px;
+  max-width: 160px;
 }
 
 .goal-minute {

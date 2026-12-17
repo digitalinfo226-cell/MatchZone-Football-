@@ -476,33 +476,35 @@ type HomeNewsTopic = 'all' | 'morocco' | 'europe' | 'tournaments';
 function classifyHomeNewsTopic(article: LiveNewsArticle): { key: Exclude<HomeNewsTopic, 'all'> | 'general'; label: string } {
   const txt = `${article.title || ''} ${article.excerpt || ''}`.toLowerCase();
   if (
-    txt.includes('المغرب') || txt.includes('مغاربة') || txt.includes('المغربي') ||
-    txt.includes('حكيمي') || txt.includes('الركراكي') || txt.includes('الوداد') ||
-    txt.includes('الرجاء') || txt.includes('بركان') || txt.includes('بنسليمان') ||
-    txt.includes('بوعدي') || txt.includes('دياز') || txt.includes('زياش') ||
-    txt.includes('بونو') || txt.includes('النصيري') || txt.includes('البطولة')
-  ) {
-    return { key: 'morocco', label: 'الكرة المغربية' };
-  }
-  if (
     txt.includes('ريال مدريد') || txt.includes('برشلونة') || txt.includes('باريس') ||
     txt.includes('السيتي') || txt.includes('ليفربول') || txt.includes('أرسنال') ||
     txt.includes('بايرن') || txt.includes('إنتر') || txt.includes('ميلان') ||
-    txt.includes('يوفنتوس') || txt.includes('تشيلسي') || txt.includes('أوروبا') ||
-    txt.includes('إنريكي') || txt.includes('تيباس') || txt.includes('رين') ||
+    txt.includes('يوفنتوس') || txt.includes('نابولي') || txt.includes('فيورنتينا') ||
+    txt.includes('تشيلسي') || txt.includes('مانشستر') || txt.includes('أتلتيكو') ||
+    txt.includes('أوروبا') || txt.includes('إنريكي') || txt.includes('تيباس') ||
     txt.includes('الليغا') || txt.includes('البريميرليغ') || txt.includes('ميسي') ||
-    txt.includes('رونالدو') || txt.includes('مبابي') || txt.includes('انتقالات')
+    txt.includes('رونالدو') || txt.includes('مبابي') || txt.includes('يامال') ||
+    txt.includes('صلاح') || txt.includes('هالاند') || txt.includes('انتقالات') ||
+    txt.includes('النصر') || txt.includes('الهلال')
   ) {
     return { key: 'europe', label: 'الكرة العالمية' };
   }
   if (
     txt.includes('مونديال') || txt.includes('المونديال') || txt.includes('فيفا') ||
-    txt.includes('الفيفا') || txt.includes('كأس') || txt.includes('إفريقيا') ||
-    txt.includes('أبطال') || txt.includes('دوري') || txt.includes('المنتخب')
+    txt.includes('الفيفا') || txt.includes('كأس القارات') || txt.includes('كأس العالم') ||
+    txt.includes('أبطال') || txt.includes('كأس') || txt.includes('إفريقيا')
   ) {
     return { key: 'tournaments', label: 'البطولات والمونديال' };
   }
-  return { key: 'general', label: article.category || 'أخبار الملاعب' };
+  if (
+    txt.includes('المغرب') || txt.includes('مغاربة') || txt.includes('المغربي') ||
+    txt.includes('الركراكي') || txt.includes('الوداد') || txt.includes('الرجاء') ||
+    txt.includes('بركان') || txt.includes('بنسليمان') || txt.includes('البطولة') ||
+    txt.includes('لقجع') || txt.includes('الجيش الملكي')
+  ) {
+    return { key: 'morocco', label: 'الكرة المغربية' };
+  }
+  return { key: 'general', label: article.category || 'الكرة العالمية' };
 }
 
 function Home() {
@@ -671,7 +673,7 @@ function Home() {
 
   const leadItem = enrichedNews[0] || null;
   const latestFeedItems = enrichedNews.slice(1, 5);
-  const gridNewsItems = showAllNews ? enrichedNews.slice(5) : enrichedNews.slice(5, 9);
+  const gridNewsItems = showAllNews ? enrichedNews.slice(5) : enrichedNews.slice(5, 17);
 
   const openNewsArticle = (article: LiveNewsArticle) => {
     cacheArticleForNavigation(article);
@@ -1057,7 +1059,7 @@ function Home() {
             )}
 
             {/* Show More / All News Action */}
-            {enrichedNews.length > 9 && (
+            {enrichedNews.length > 17 && (
               <div className="mz-show-more-wrap">
                 <button
                   type="button"
@@ -1066,7 +1068,7 @@ function Home() {
                 >
                   {showAllNews
                     ? 'عرض عدد أقل'
-                    : `عرض باقي الأخبار (+${enrichedNews.length - 9})`}
+                    : `عرض باقي الأخبار (+${enrichedNews.length - 17})`}
                 </button>
               </div>
             )}
@@ -3413,9 +3415,17 @@ function MatchDetailsPage() {
 
   const [matchEvents, setMatchEvents] = useState<ApiMatchEvent[]>([]);
 
-  useEffect(() => {
+  const rawHomeForEvents = match?.homeName || homeTeam?.name || '';
+  const rawAwayForEvents = match?.awayName || awayTeam?.name || '';
+  const rawDateForEvents = match?.rawDate || '';
+
+  const refreshMatchEvents = useCallback(() => {
     if (!id) return;
-    loadRealMatchEvents(id)
+    loadRealMatchEvents(id, {
+      homeName: rawHomeForEvents || undefined,
+      awayName: rawAwayForEvents || undefined,
+      rawDate: rawDateForEvents || undefined,
+    })
       .then((evts) => {
         if (Array.isArray(evts)) {
           setMatchEvents(evts);
@@ -3424,7 +3434,13 @@ function MatchDetailsPage() {
       .catch((err) => {
         console.warn('[MatchDetailsPage] Could not load events:', err);
       });
-  }, [id]);
+  }, [id, rawHomeForEvents, rawAwayForEvents, rawDateForEvents]);
+
+  useEffect(() => {
+    refreshMatchEvents();
+    const eventsPollTimer = setInterval(refreshMatchEvents, 15000);
+    return () => clearInterval(eventsPollTimer);
+  }, [refreshMatchEvents]);
 
   // Fetch exact authentic venue & official broadcaster directly from ESPN (never guesses or fabricates)
   useEffect(() => {
@@ -3456,8 +3472,10 @@ function MatchDetailsPage() {
       ...match,
       homeName,
       awayName,
+      rawHomeName: match.homeName || homeTeam?.name,
+      rawAwayName: match.awayName || awayTeam?.name,
     });
-  }, [matchEvents, match, homeName, awayName]);
+  }, [matchEvents, match, homeName, awayName, homeTeam?.name, awayTeam?.name]);
 
   if ((loading || fetchingDirect) && !match) {
     return (
@@ -3574,6 +3592,7 @@ function MatchDetailsPage() {
               <div className="team-goalscorers-list" data-testid="home-goalscorers">
                 {homeGoals.map((g, idx) => (
                   <div key={idx} className="goalscorer-item">
+                    <span className="goal-icon" aria-hidden="true">⚽</span>
                     <span className="goalscorer-name">{g.playerName}</span>
                     <span className="goal-minute" dir="ltr">{g.minute}</span>
                     {g.isPenalty && <span className="goal-tag-badge">ر.ج</span>}
@@ -3662,6 +3681,7 @@ function MatchDetailsPage() {
               <div className="team-goalscorers-list" data-testid="away-goalscorers">
                 {awayGoals.map((g, idx) => (
                   <div key={idx} className="goalscorer-item">
+                    <span className="goal-icon" aria-hidden="true">⚽</span>
                     <span className="goalscorer-name">{g.playerName}</span>
                     <span className="goal-minute" dir="ltr">{g.minute}</span>
                     {g.isPenalty && <span className="goal-tag-badge">ر.ج</span>}

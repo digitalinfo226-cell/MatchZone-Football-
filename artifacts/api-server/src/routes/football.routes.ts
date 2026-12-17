@@ -1552,7 +1552,10 @@ router.get(
 
       // 1. Try ESPN events
       try {
-        const events = await getEspnMatchEvents(id);
+        const home = typeof req.query.home === "string" ? req.query.home : undefined;
+        const away = typeof req.query.away === "string" ? req.query.away : undefined;
+        const date = typeof req.query.date === "string" ? req.query.date : undefined;
+        const events = await getEspnMatchEvents(id, { home, away, date });
         if (events && events.length > 0) {
           res.json({ events });
           return;

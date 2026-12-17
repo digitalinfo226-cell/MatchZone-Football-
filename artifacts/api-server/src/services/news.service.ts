@@ -62,14 +62,226 @@ function formatArabicTimeAgo(dateStr: string): string {
   }
 }
 
+interface RssFeedConfig {
+  idPrefix: string;
+  url: string;
+  source: string;
+  footballOnly: boolean;
+  defaultTags: string[];
+}
+
+const RSS_FEEDS: RssFeedConfig[] = [
+  {
+    idPrefix: "winwin",
+    url: "https://www.winwin.com/rss",
+    source: "winwin",
+    footballOnly: true,
+    defaultTags: ["كرة القدم", "الدوريات العالمية"],
+  },
+  {
+    idPrefix: "france24",
+    url: "https://www.france24.com/ar/%D8%B1%D9%8A%D8%A7%D8%B6%D8%A9/rss",
+    source: "فرانس 24",
+    footballOnly: true,
+    defaultTags: ["كرة القدم العالمية", "البطولات الكبرى"],
+  },
+  {
+    idPrefix: "cnn",
+    url: "https://arabic.cnn.com/api/v1/rss/sport/rss.xml",
+    source: "CNN بالعربية",
+    footballOnly: true,
+    defaultTags: ["كرة القدم", "رياضة عالمية"],
+  },
+  {
+    idPrefix: "rt",
+    url: "https://arabic.rt.com/rss/sport/",
+    source: "RT عربي",
+    footballOnly: true,
+    defaultTags: ["كرة القدم", "أخبار الرياضة"],
+  },
+  {
+    idPrefix: "hespress",
+    url: "https://www.hespress.com/sport/feed",
+    source: "هسبريس الرياضية",
+    footballOnly: true,
+    defaultTags: ["كرة القدم", "رياضة المغرب والعالم"],
+  },
+];
+
+const FOOTBALL_RELEVANCE_KEYWORDS = [
+  "كرة القدم",
+  "الدوري",
+  "دوري",
+  "كأس",
+  "مونديال",
+  "هدف",
+  "أهداف",
+  "مرمى",
+  "مباراة",
+  "مباريات",
+  "منتخب",
+  "المنتخب",
+  "نادي",
+  "ملعب",
+  "حارس",
+  "مهاجم",
+  "مدافع",
+  "مدرب",
+  "الليغا",
+  "البريميرليغ",
+  "الكالتشيو",
+  "البوندسليغا",
+  "تشامبيونز",
+  "فيفا",
+  "يويفا",
+  "كاف",
+  "ميركاتو",
+  "انتقال",
+  "صفقة",
+  "ريال مدريد",
+  "برشلونة",
+  "أتلتيكو",
+  "بايرن",
+  "ليفربول",
+  "مانشستر",
+  "السيتي",
+  "أرسنال",
+  "تشيلسي",
+  "توتنهام",
+  "باريس",
+  "إنتر",
+  "ميلان",
+  "نابولي",
+  "فيورنتينا",
+  "يوفنتوس",
+  "روما",
+  "الهلال",
+  "النصر",
+  "الاتحاد",
+  "الأهلي",
+  "الزمالك",
+  "الوداد",
+  "الرجاء",
+  "بركان",
+  "المغرب",
+  "ميسي",
+  "رونالدو",
+  "مبابي",
+  "صلاح",
+  "حكيمي",
+  "يامال",
+  "فينيسيوس",
+  "بيلينغهام",
+  "هالاند",
+  "غوارديولا",
+  "أنشيلوتي",
+  "أبطال أوروبا",
+  "أبطال إفريقيا",
+  "كأس العالم",
+  "القارات",
+];
+
+const NON_FOOTBALL_EXCLUSIONS = [
+  "فورمولا",
+  "التنس",
+  "كرة السلة",
+  "nba",
+  "الملاكمة",
+  "مصارعة",
+  "ufc",
+  "الغولف",
+  "سباق",
+  "الدراجات",
+  "السباحة",
+  "ألعاب القوى",
+  "الشطرنج",
+  "هوكي",
+  "الكريكيت",
+];
+
+function isFootballArticle(title: string, desc: string, tags: string[]): boolean {
+  const combined = `${title} ${desc} ${tags.join(" ")}`.toLowerCase();
+  const isOtherSport = NON_FOOTBALL_EXCLUSIONS.some((ex) => combined.includes(ex.toLowerCase()));
+  if (isOtherSport && !combined.includes("كرة القدم")) return false;
+  return FOOTBALL_RELEVANCE_KEYWORDS.some((kw) => combined.includes(kw.toLowerCase()));
+}
+
+function inferArticleCategory(title: string, desc: string, tags: string[]): { category: string; categorySlug: string } {
+  const combined = `${title} ${desc} ${tags.join(" ")}`.toLowerCase();
+  for (const [slug, rule] of Object.entries(CATEGORY_KEYWORDS)) {
+    if (rule.keywords.some((kw) => combined.includes(kw.toLowerCase()))) {
+      return { category: rule.label, categorySlug: slug };
+    }
+  }
+  return { category: "الكرة العالمية", categorySlug: "all" };
+}
+
+function isMoroccanLocalArticle(article: LiveNewsArticle): boolean {
+  const txt = `${article.title} ${article.excerpt}`.toLowerCase();
+  const moroccoOnlyKws = [
+    "المغرب",
+    "المغربي",
+    "مغاربة",
+    "الوداد",
+    "الرجاء",
+    "بركان",
+    "الجيش الملكي",
+    "البطولة الاحترافية",
+    "الركراكي",
+    "لقجع",
+    "الجامعة الملكية",
+    "الزيات",
+    "حسنية",
+    "اتحاد طنجة",
+    "أولمبيك آسفي",
+    "الفتح الرباطي",
+  ];
+  const globalClubKws = [
+    "ريال مدريد",
+    "برشلونة",
+    "باريس سان",
+    "ليفربول",
+    "مانشستر",
+    "أرسنال",
+    "تشيلسي",
+    "بايرن",
+    "إنتر",
+    "ميلان",
+    "يوفنتوس",
+    "نابولي",
+    "دوري أبطال أوروبا",
+    "الدوري الإنجليزي",
+    "الدوري الإسباني",
+    "النصر",
+    "الهلال",
+    "رونالدو",
+    "ميسي",
+  ];
+  if (globalClubKws.some((kw) => txt.includes(kw.toLowerCase())) && !txt.includes("الوداد") && !txt.includes("الرجاء")) {
+    return false;
+  }
+  return moroccoOnlyKws.some((kw) => txt.includes(kw.toLowerCase()));
+}
+
+function extractImageFromItem(item: string, desc: string, contentMatch: string): string {
+  const direct =
+    item.match(/<media:content[^>]+url=["']([^"']+)["']/i)?.[1] ||
+    item.match(/<media:thumbnail[^>]+url=["']([^"']+)["']/i)?.[1] ||
+    item.match(/<enclosure[^>]+url=["']([^"']+)["']/i)?.[1] ||
+    contentMatch.match(/<img[^>]+src=["']([^"']+)["']/i)?.[1] ||
+    desc.match(/<img[^>]+src=["']([^"']+)["']/i)?.[1] ||
+    "";
+  return direct.trim();
+}
+
 /**
- * Fetch Hespress Sport items with real news photos
+ * Fetch genuine sports news items from a configured RSS feed
  */
-async function fetchHespressSport(): Promise<LiveNewsArticle[]> {
+async function fetchRssFeed(config: RssFeedConfig): Promise<LiveNewsArticle[]> {
   try {
-    const res = await fetch("https://www.hespress.com/sport/feed", {
+    const res = await fetch(config.url, {
       headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" },
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(6000),
     });
     if (!res.ok) return [];
 
@@ -78,59 +290,76 @@ async function fetchHespressSport(): Promise<LiveNewsArticle[]> {
     const articles: LiveNewsArticle[] = [];
 
     for (const item of items) {
-      const title =
+      const rawTitle =
         item.match(/<title><!\[CDATA\[([\s\S]*?)\]\]><\/title>/)?.[1] ||
         item.match(/<title>([\s\S]*?)<\/title>/)?.[1] ||
         "";
-      const link = item.match(/<link>([\s\S]*?)<\/link>/)?.[1] || "";
-      const pubDate = item.match(/<pubDate>([\s\S]*?)<\/pubDate>/)?.[1] || "";
-      const img =
-        item.match(/<media:content[^>]+url="([^">]+)"/i)?.[1] ||
-        item.match(/<enclosure[^>]+url="([^">]+)"/i)?.[1] ||
-        item.match(/<media:thumbnail[^>]+url="([^">]+)"/i)?.[1] ||
+      const link =
+        item.match(/<link><!\[CDATA\[([\s\S]*?)\]\]><\/link>/)?.[1] ||
+        item.match(/<link>([\s\S]*?)<\/link>/)?.[1] ||
         "";
+      const pubDate = item.match(/<pubDate>([\s\S]*?)<\/pubDate>/)?.[1] || "";
 
-      if (!title || !link) continue;
+      if (!rawTitle || !link) continue;
 
-      const desc =
+      const rawDesc =
         item.match(/<description><!\[CDATA\[([\s\S]*?)\]\]><\/description>/)?.[1] ||
         item.match(/<description>([\s\S]*?)<\/description>/)?.[1] ||
         "";
-      const cleanDesc = cleanHtmlTags(desc);
+      const contentMatch =
+        item.match(/<content:encoded><!\[CDATA\[([\s\S]*?)\]\]><\/content:encoded>/)?.[1] ||
+        item.match(/<content:encoded>([\s\S]*?)<\/content:encoded>/)?.[1] ||
+        "";
 
-      const contentMatch = item.match(/<content:encoded><!\[CDATA\[([\s\S]*?)\]\]><\/content:encoded>/)?.[1] || "";
+      const title = cleanHtmlTags(rawTitle);
+      const cleanDesc = cleanHtmlTags(rawDesc);
+      const tagMatches = [
+        ...item.matchAll(/<category[^>]*>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/category>/g),
+      ]
+        .map((m) => cleanHtmlTags(m[1]))
+        .filter(Boolean);
+
+      if (config.footballOnly && !isFootballArticle(title, cleanDesc, tagMatches)) {
+        continue;
+      }
+
+      const img = extractImageFromItem(item, rawDesc, contentMatch);
+      if (!img) continue;
+
       const paragraphs = contentMatch
         ? contentMatch
-            .split("</p>")
+            .split(/<\/p>|\n/)
             .map((p) => cleanHtmlTags(p))
             .filter((p) => p.length > 25)
         : cleanDesc
         ? [cleanDesc]
         : [];
 
-      const tagMatches = [...item.matchAll(/<category><!\[CDATA\[([\s\S]*?)\]\]><\/category>/g)].map((m) => m[1]);
       const hash = crypto.createHash("md5").update(link || title).digest("hex").slice(0, 16);
-      const id = `hespress-${hash}`;
+      const inferred = inferArticleCategory(title, cleanDesc, tagMatches);
+      const safePubDate = pubDate && !Number.isNaN(new Date(pubDate).getTime())
+        ? new Date(pubDate).toISOString()
+        : new Date().toISOString();
 
       articles.push({
-        id,
-        title: cleanHtmlTags(title),
-        category: "رياضة ومستجدات",
-        categorySlug: "all",
-        excerpt: cleanDesc ? cleanDesc.slice(0, 180) + "..." : cleanHtmlTags(title),
-        content: paragraphs.length > 0 ? paragraphs : [cleanDesc || cleanHtmlTags(title)],
-        imageUrl: img.trim() || "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&w=1200&q=80",
-        source: "هسبريس الرياضية",
+        id: `${config.idPrefix}-${hash}`,
+        title,
+        category: inferred.category,
+        categorySlug: inferred.categorySlug,
+        excerpt: cleanDesc ? (cleanDesc.length > 180 ? cleanDesc.slice(0, 180) + "..." : cleanDesc) : title,
+        content: paragraphs.length > 0 ? paragraphs : [cleanDesc || title],
+        imageUrl: img,
+        source: config.source,
         sourceUrl: link.trim(),
-        pubDate: pubDate ? new Date(pubDate).toISOString() : new Date().toISOString(),
-        timeAgo: formatArabicTimeAgo(pubDate),
-        readTime: "3 دقائق قراءة",
-        tags: tagMatches.length > 0 ? tagMatches.slice(0, 5) : ["كرة القدم", "رياضة المغرب والعالم"],
+        pubDate: safePubDate,
+        timeAgo: formatArabicTimeAgo(safePubDate),
+        readTime: paragraphs.length > 3 ? "4 دقائق قراءة" : "3 دقائق قراءة",
+        tags: tagMatches.length > 0 ? tagMatches.slice(0, 5) : config.defaultTags,
       });
     }
     return articles;
   } catch (err: any) {
-    logger.debug({ error: err.message }, "Hespress feed fetch timed out or failed");
+    logger.debug({ error: err.message, source: config.source }, "RSS feed fetch timed out or failed");
     return [];
   }
 }
@@ -235,7 +464,7 @@ const CATEGORY_KEYWORDS: Record<string, { label: string; keywords: string[] }> =
  * Fetch genuine raw items from live feeds only (no demo/mock articles)
  */
 async function fetchAllRawArticles(): Promise<LiveNewsArticle[]> {
-  const feedResults = await Promise.allSettled([fetchHespressSport()]);
+  const feedResults = await Promise.allSettled(RSS_FEEDS.map((feed) => fetchRssFeed(feed)));
   const liveItems: LiveNewsArticle[] = [];
 
   for (const r of feedResults) {
@@ -249,7 +478,7 @@ async function fetchAllRawArticles(): Promise<LiveNewsArticle[]> {
   const unique: LiveNewsArticle[] = [];
 
   for (const art of liveItems) {
-    const key = art.title.replace(/[\s\-_،.]+/g, "").slice(0, 24);
+    const key = art.title.replace(/[\s\-_،.:«»"']+/g, "").slice(0, 24);
     if (!seen.has(key)) {
       seen.add(key);
       unique.push(art);
@@ -257,7 +486,28 @@ async function fetchAllRawArticles(): Promise<LiveNewsArticle[]> {
   }
 
   unique.sort((a, b) => new Date(b.pubDate).getTime() - new Date(a.pubDate).getTime());
-  return unique;
+
+  // Balance international & Moroccan football coverage (~3 global items per 1 Moroccan item)
+  const globalPool: LiveNewsArticle[] = [];
+  const moroccoPool: LiveNewsArticle[] = [];
+  for (const art of unique) {
+    if (isMoroccanLocalArticle(art)) moroccoPool.push(art);
+    else globalPool.push(art);
+  }
+
+  const balanced: LiveNewsArticle[] = [];
+  let gi = 0;
+  let mi = 0;
+  while (gi < globalPool.length || mi < moroccoPool.length) {
+    for (let k = 0; k < 3 && gi < globalPool.length; k++) {
+      balanced.push(globalPool[gi++]);
+    }
+    if (mi < moroccoPool.length) {
+      balanced.push(moroccoPool[mi++]);
+    }
+  }
+
+  return balanced;
 }
 
 /**

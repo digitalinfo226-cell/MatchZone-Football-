@@ -5,6 +5,7 @@ import { formatCompetitionInfo, normalizeCompetitionName } from './competitions-
 import { resolveMatchStadium, isBrazilianMatch, type TeamFormResult, type H2HResult } from './match-details-helpers';
 import {
   fetchCompetitionMatchesDirectFromEspn,
+  fetchMatchEventsDirectFromEspn,
   fetchMatchFormAndH2HDirectFromEspn,
   fetchStandingsDirectFromEspn,
 } from './espn-client';
@@ -1042,9 +1043,33 @@ export async function loadRealMatchDetails(matchId: string | number): Promise<Ap
   }
 }
 
-export async function loadRealMatchEvents(matchId: string | number): Promise<ApiMatchEvent[]> {
+export async function loadRealMatchEvents(
+  matchId: string | number,
+  opts?: { homeName?: string; awayName?: string; rawDate?: string }
+): Promise<ApiMatchEvent[]> {
+  // 1. Try direct browser ESPN events first (live 20s cache, bypasses Railway IP blocks & Matchora ID mismatches)
   try {
-    const { events } = await request<{ events: ApiMatchEvent[] }>(`/football/matches/${matchId}/events`);
+    const directEvents = await fetchMatchEventsDirectFromEspn({
+      matchId,
+      homeName: opts?.homeName,
+      awayName: opts?.awayName,
+      rawDate: opts?.rawDate,
+    });
+    if (directEvents && directEvents.length > 0) {
+      return directEvents;
+    }
+  } catch {
+    // Fallback to backend
+  }
+
+  // 2. Fallback to backend API
+  try {
+    const params = new URLSearchParams();
+    if (opts?.homeName) params.set('home', opts.homeName);
+    if (opts?.awayName) params.set('away', opts.awayName);
+    if (opts?.rawDate) params.set('date', opts.rawDate);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    const { events } = await request<{ events: ApiMatchEvent[] }>(`/football/matches/${matchId}/events${qs}`);
     return events || [];
   } catch {
     return [];

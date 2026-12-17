@@ -5,6 +5,8 @@
  * - Brazilian match and league disambiguation
  */
 
+import { getArabicTeamName } from './arabic-helpers';
+
 // List of well-known Brazilian clubs
 const BRAZILIAN_CLUBS = [
   'mirassol',
@@ -1268,43 +1270,100 @@ function getFallbackScorers(
   return items;
 }
 
+function normalizeGoalTeamName(name?: string): string {
+  return (name || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\b(fc|cf|sc|ac|as|rc|cd|ud|sd|ca|fk|sk|afc|ssc|ogc|osc)\b/g, ' ')
+    .replace(/[^a-z0-9\u0600-\u06FF]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function teamCandidatesMatch(eventTeamNorms: string[], sideNorms: string[]): boolean {
+  for (const evN of eventTeamNorms) {
+    if (!evN) continue;
+    for (const sideN of sideNorms) {
+      if (!sideN) continue;
+      if (evN === sideN) return true;
+      if (evN.length >= 4 && sideN.length >= 4 && (evN.includes(sideN) || sideN.includes(evN))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 export function parseMatchGoalScorers(events: any[], match: any): MatchGoalScorersResult {
   const homeGoals: GoalScorerItem[] = [];
   const awayGoals: GoalScorerItem[] = [];
 
-  const homeIdStr = String(match.home || '');
-  const awayIdStr = String(match.away || '');
-  const homeNameClean = (match.homeName || '').toLowerCase().trim();
-  const awayNameClean = (match.awayName || '').toLowerCase().trim();
+  const homeIdStr = String(match.home || '').trim();
+  const awayIdStr = String(match.away || '').trim();
+
+  const homeCandidates = [
+    normalizeGoalTeamName(match.rawHomeName),
+    normalizeGoalTeamName(match.homeName),
+    normalizeGoalTeamName(getArabicTeamName(match.rawHomeName || match.homeName || '')),
+  ].filter(Boolean);
+
+  const awayCandidates = [
+    normalizeGoalTeamName(match.rawAwayName),
+    normalizeGoalTeamName(match.awayName),
+    normalizeGoalTeamName(getArabicTeamName(match.rawAwayName || match.awayName || '')),
+  ].filter(Boolean);
+
+  const seenHome = new Set<string>();
+  const seenAway = new Set<string>();
 
   if (Array.isArray(events) && events.length > 0) {
     for (const ev of events) {
       const type = (ev.type || '').toLowerCase();
       const detail = (ev.detail || '').toLowerCase();
       if (!type.includes('goal') && !detail.includes('goal')) continue;
+      // Ignore missed penalties
+      if (detail.includes('missed') || detail.includes('saved')) continue;
 
       const isOwnGoal = detail.includes('own');
       const isPenalty = detail.includes('penalty') || detail.includes('pen');
-      const playerName = ev.player?.name || 'هدف';
+      const playerName = (ev.player?.name || '').trim() || 'هدف';
       const elapsed = ev.time?.elapsed || 0;
       const extra = ev.time?.extra;
       const minute = `${elapsed}${extra ? `+${extra}` : ''}'`;
 
-      const tIdStr = String(ev.team?.id || '');
-      const tNameClean = (ev.team?.name || '').toLowerCase().trim();
+      const tIdStr = String(ev.team?.id || '').trim();
+      const rawEvTeam = ev.team?.name || '';
+      const evTeamCandidates = [
+        normalizeGoalTeamName(rawEvTeam),
+        normalizeGoalTeamName(getArabicTeamName(rawEvTeam)),
+      ].filter(Boolean);
 
-      const isHome =
-        (tIdStr && tIdStr === homeIdStr) ||
-        (tNameClean && (homeNameClean.includes(tNameClean) || tNameClean.includes(homeNameClean)));
+      const matchesHomeById = Boolean(homeIdStr && tIdStr && tIdStr === homeIdStr);
+      const matchesAwayById = Boolean(awayIdStr && tIdStr && tIdStr === awayIdStr);
+      const matchesHomeByName = teamCandidatesMatch(evTeamCandidates, homeCandidates);
+      const matchesAwayByName = teamCandidatesMatch(evTeamCandidates, awayCandidates);
 
-      const targetList = isOwnGoal ? (isHome ? awayGoals : homeGoals) : (isHome ? homeGoals : awayGoals);
+      let isHome: boolean | null = null;
+      if (matchesHomeById && !matchesAwayById) isHome = true;
+      else if (matchesAwayById && !matchesHomeById) isHome = false;
+      else if (matchesHomeByName && !matchesAwayByName) isHome = true;
+      else if (matchesAwayByName && !matchesHomeByName) isHome = false;
 
-      targetList.push({
-        playerName,
-        minute,
-        isPenalty,
-        isOwnGoal,
-      });
+      if (isHome === null) continue;
+
+      const assignToHome = isOwnGoal ? !isHome : isHome;
+      const dedupeKey = `${playerName.toLowerCase()}::${minute}`;
+
+      if (assignToHome) {
+        if (seenHome.has(dedupeKey)) continue;
+        seenHome.add(dedupeKey);
+        homeGoals.push({ playerName, minute, isPenalty, isOwnGoal });
+      } else {
+        if (seenAway.has(dedupeKey)) continue;
+        seenAway.add(dedupeKey);
+        awayGoals.push({ playerName, minute, isPenalty, isOwnGoal });
+      }
     }
   }
 

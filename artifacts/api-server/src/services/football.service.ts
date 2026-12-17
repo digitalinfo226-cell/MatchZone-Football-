@@ -1749,14 +1749,17 @@ export async function getEspnMatchById(matchId: number): Promise<ApiFootballFixt
 
 const espnSummaryCache = new Map<string, { data: any; expiresAt: number }>();
 
-export async function getEspnMatchSummary(matchId: number | string): Promise<any | null> {
+export async function getEspnMatchSummary(
+  matchId: number | string,
+  opts?: { home?: string; away?: string; date?: string }
+): Promise<any | null> {
   const strId = String(matchId);
   const cached = espnSummaryCache.get(strId);
   if (cached && Date.now() < cached.expiresAt) {
     return cached.data;
   }
 
-  // 1. Direct fetch with matchId
+  // 1. Direct fetch with matchId (only valid for large ESPN IDs or if ESPN returns matching teams)
   try {
     const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/all/summary?event=${encodeURIComponent(strId)}`;
     const res = await fetch(url, { headers: { "User-Agent": "MatchZone/1.0" } });
@@ -1765,43 +1768,51 @@ export async function getEspnMatchSummary(matchId: number | string): Promise<any
       if (data && (data.header || data.boxscore || data.rosters || data.keyEvents)) {
         espnSummaryCache.set(strId, {
           data,
-          expiresAt: Date.now() + 60 * 1000,
+          expiresAt: Date.now() + 20 * 1000,
         });
         return data;
       }
     }
   } catch {}
 
-  // 2. If not found by direct ID, check if this is a Matchora fixture
+  // 2. Fallback: lookup by Matchora fixture or provided home/away team names
   try {
+    let homeName = (opts?.home || "").toLowerCase().trim();
+    let awayName = (opts?.away || "").toLowerCase().trim();
+    let dateStr = opts?.date ? opts.date.slice(0, 10) : new Date().toISOString().slice(0, 10);
+
     const numId = parseInt(strId, 10);
-    if (!isNaN(numId)) {
+    if ((!homeName || !awayName) && !isNaN(numId)) {
       const fixture = await getMatchoraFixtureById(numId);
       if (fixture) {
-        const homeName = (fixture.teams?.home?.name || "").toLowerCase().trim();
-        const awayName = (fixture.teams?.away?.name || "").toLowerCase().trim();
-        const dateStr = fixture.fixture?.date ? fixture.fixture.date.slice(0, 10) : new Date().toISOString().slice(0, 10);
+        homeName = (fixture.teams?.home?.name || "").toLowerCase().trim();
+        awayName = (fixture.teams?.away?.name || "").toLowerCase().trim();
+        dateStr = fixture.fixture?.date ? fixture.fixture.date.slice(0, 10) : dateStr;
+      }
+    }
 
-        const espnFixtures = await getEspnFixturesByDate(dateStr);
-        for (const ef of espnFixtures) {
-          const efHome = (ef.teams?.home?.name || "").toLowerCase().trim();
-          const efAway = (ef.teams?.away?.name || "").toLowerCase().trim();
-          if (
-            (homeName && efHome && (homeName.includes(efHome) || efHome.includes(homeName))) ||
-            (awayName && efAway && (awayName.includes(efAway) || efAway.includes(awayName)))
-          ) {
-            const espnId = ef.fixture.id;
-            const url2 = `https://site.api.espn.com/apis/site/v2/sports/soccer/all/summary?event=${espnId}`;
-            const res2 = await fetch(url2, { headers: { "User-Agent": "MatchZone/1.0" } });
-            if (res2.ok) {
-              const data2 = (await res2.json()) as any;
-              if (data2 && (data2.header || data2.boxscore || data2.rosters || data2.keyEvents)) {
-                espnSummaryCache.set(strId, {
-                  data: data2,
-                  expiresAt: Date.now() + 60 * 1000,
-                });
-                return data2;
-              }
+    if (homeName && awayName) {
+      const espnFixtures = await getEspnFixturesByDate(dateStr);
+      for (const ef of espnFixtures) {
+        const efHome = (ef.teams?.home?.name || "").toLowerCase().trim();
+        const efAway = (ef.teams?.away?.name || "").toLowerCase().trim();
+        const matched =
+          ((homeName.includes(efHome) || efHome.includes(homeName)) &&
+            (awayName.includes(efAway) || efAway.includes(awayName))) ||
+          ((homeName.includes(efAway) || efAway.includes(homeName)) &&
+            (awayName.includes(efHome) || efHome.includes(awayName)));
+        if (matched) {
+          const espnId = ef.fixture.id;
+          const url2 = `https://site.api.espn.com/apis/site/v2/sports/soccer/all/summary?event=${espnId}`;
+          const res2 = await fetch(url2, { headers: { "User-Agent": "MatchZone/1.0" } });
+          if (res2.ok) {
+            const data2 = (await res2.json()) as any;
+            if (data2 && (data2.header || data2.boxscore || data2.rosters || data2.keyEvents)) {
+              espnSummaryCache.set(strId, {
+                data: data2,
+                expiresAt: Date.now() + 20 * 1000,
+              });
+              return data2;
             }
           }
         }
@@ -1812,8 +1823,11 @@ export async function getEspnMatchSummary(matchId: number | string): Promise<any
   return null;
 }
 
-export async function getEspnMatchEvents(matchId: number | string): Promise<ApiFootballEvent[]> {
-  const summary = await getEspnMatchSummary(matchId);
+export async function getEspnMatchEvents(
+  matchId: number | string,
+  opts?: { home?: string; away?: string; date?: string }
+): Promise<ApiFootballEvent[]> {
+  const summary = await getEspnMatchSummary(matchId, opts);
   if (!summary) return [];
 
   const rawDetails = summary.header?.competitions?.[0]?.details || [];
