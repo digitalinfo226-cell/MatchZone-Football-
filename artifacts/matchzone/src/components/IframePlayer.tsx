@@ -140,7 +140,7 @@ export function IframePlayer({ src, title, onError,
         >
           <Loader2 size={32} style={{ color: 'hsl(var(--primary))', animation: 'spin 1s linear infinite' }} />
           <p style={{ color: 'hsl(var(--muted-foreground))', fontSize: 13, margin: 0 }}>
-            Connecting to stream server...
+            جاري الاتصال بسيرفر البث المباشر...
           </p>
         </div>
       )}
@@ -220,61 +220,38 @@ export function IframePlayer({ src, title, onError,
 
       {/* Responsive Video Player Iframe */}
       {(() => {
-        let cleanSrc = src;
-        const chDirectMatch = cleanSrc.match(/matchora\.(?:to|pro|com|me|live)\/embed\/channel\/([0-9a-zA-Z_-]+)/i);
-        if (chDirectMatch && chDirectMatch[1]) {
-          const pageMatch = typeof window !== 'undefined' ? window.location.pathname.match(/\/match\/(\d+)/) : null;
-          if (pageMatch && pageMatch[1]) {
-            cleanSrc = `https://matchora.pro/embed/match/${pageMatch[1]}?ch=${chDirectMatch[1]}`;
-          }
-        }
-
-        const finalPlayerSrc = cleanSrc;
+        const isMatchoraUrl = /matchora\.(?:to|pro|com|me|live|cyou|st)/i.test(src);
+        const finalPlayerSrc = isMatchoraUrl
+          ? `${API_BASE}/streams/clean-embed?url=${encodeURIComponent(src)}`
+          : src;
 
         return (
-          <>
-            <iframe
-              key={`${key}-${cleanSrc}`}
-              ref={iframeRef}
-              src={finalPlayerSrc}
-              title={title || 'Live Stream'}
-              width="100%"
-              height="100%"
-              frameBorder="0"
-              scrolling="no"
-              allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-              allowFullScreen
-              onLoad={() => setLoading(false)}
-              onError={() => {
-                setLoading(false);
-                if (onError) onError();
-              }}
-              style={{
-                position: 'absolute',
-                inset: 0,
-                width: '100%',
-                height: '100%',
-                border: 'none',
-                background: '#000',
-              }}
-            />
-
-            {/* Seamless blocker to ensure in-video Channels button is never shown */}
-            <div
-              className="inplayer-channels-blocker"
-              style={{
-                position: 'absolute',
-                bottom: 50,
-                right: 8,
-                width: 96,
-                height: 40,
-                background: '#03060c',
-                zIndex: 15,
-                pointerEvents: 'none',
-                opacity: cleanSrc.includes('/embed/match/') ? 1 : 0,
-              }}
-            />
-          </>
+          <iframe
+            key={`${key}-${finalPlayerSrc}`}
+            ref={iframeRef}
+            src={finalPlayerSrc}
+            title={title || 'Live Stream'}
+            width="100%"
+            height="100%"
+            frameBorder="0"
+            scrolling="no"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
+            allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+            allowFullScreen
+            onLoad={() => setLoading(false)}
+            onError={() => {
+              setLoading(false);
+              if (onError) onError();
+            }}
+            style={{
+              position: 'absolute',
+              inset: 0,
+              width: '100%',
+              height: '100%',
+              border: 'none',
+              background: '#000',
+            }}
+          />
         );
       })()}
     </div>

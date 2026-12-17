@@ -228,12 +228,13 @@ export async function getLiveSourcesForMatch(
     if (directEvent && Array.isArray(directEvent.channels) && directEvent.channels.length > 0) {
       matchChannels = directEvent.channels
         .filter((c) => !c.dead)
+        .sort((a, b) => Number(Boolean(b.playing)) - Number(Boolean(a.playing)) || (b.watching || 0) - (a.watching || 0))
         .map((c) => ({
           id: String(c.id),
           name: c.name,
           lang: c.lang,
           quality: c.quality || "HD",
-          embedUrl: c.embed_url || `https://matchora.to/embed/channel/${c.id}`,
+          embedUrl: c.embed_url || `https://matchora.pro/embed/channel/${c.id}`,
         }));
     }
   } catch {
