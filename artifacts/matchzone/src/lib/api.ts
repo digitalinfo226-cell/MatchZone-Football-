@@ -5,6 +5,7 @@ import { formatCompetitionInfo, normalizeCompetitionName } from './competitions-
 import { resolveMatchStadium, isBrazilianMatch, type TeamFormResult, type H2HResult } from './match-details-helpers';
 import {
   fetchCompetitionMatchesDirectFromEspn,
+  fetchFixturesByDateDirectFromEspn,
   fetchMatchEventsDirectFromEspn,
   fetchMatchFormAndH2HDirectFromEspn,
   fetchStandingsDirectFromEspn,
@@ -959,31 +960,41 @@ export async function loadRemoteData(): Promise<{
 
 export async function loadFixturesByDate(date: string): Promise<Match[]> {
   try {
-    const { fixtures } = await request<{ fixtures: ApiFootballFixtureRaw[] }>(`/football/fixtures?date=${date}`);
-    if (fixtures && Array.isArray(fixtures)) {
-      let filtered = fixtures.filter(isMajorCompetitionRaw);
-      if (filtered.length === 0 && fixtures.length > 0) {
-        filtered = fixtures;
+    const [backendMatches, directEspnMatches] = await Promise.all([
+      request<{ fixtures: ApiFootballFixtureRaw[] }>(`/football/fixtures?date=${date}`)
+        .then((res) => {
+          const fixtures = res?.fixtures;
+          if (!fixtures || !Array.isArray(fixtures)) return [] as Match[];
+          let filtered = fixtures.filter(isMajorCompetitionRaw);
+          if (filtered.length === 0 && fixtures.length > 0) {
+            filtered = fixtures;
+          }
+          return filtered.map(normalizeApiFootballFixture);
+        })
+        .catch(() => [] as Match[]),
+      fetchFixturesByDateDirectFromEspn(date).catch(() => [] as Match[]),
+    ]);
+
+    const merged: Match[] = [];
+    for (const m of [...backendMatches, ...directEspnMatches]) {
+      // Ensure strict date match for the requested calendar date
+      const mDate = m.rawDate ? new Date(m.rawDate).toISOString().slice(0, 10) : date;
+      if (mDate !== date) continue;
+
+      const h = normTeam(m.homeName || m.home);
+      const a = normTeam(m.awayName || m.away);
+      const exists = merged.some((ex) => {
+        if (String(ex.id) === String(m.id)) return true;
+        const exH = normTeam(ex.homeName || ex.home);
+        const exA = normTeam(ex.awayName || ex.away);
+        return Boolean(h && a && exH && exA && ((h === exH && a === exA) || (h === exA && a === exH)));
+      });
+      if (!exists) {
+        merged.push(m);
       }
-      const uniqueFixtures: ApiFootballFixtureRaw[] = [];
-      for (const f of filtered) {
-        const h = normTeam(f.teams?.home?.name || '');
-        const a = normTeam(f.teams?.away?.name || '');
-        const fId = f.fixture?.id;
-        const exists = uniqueFixtures.some((ex) => {
-          if (ex.fixture?.id === fId) return true;
-          const exH = normTeam(ex.teams?.home?.name || '');
-          const exA = normTeam(ex.teams?.away?.name || '');
-          if (!h || !a || !exH || !exA) return false;
-          return (h === exH && a === exA) || (h === exA && a === exH);
-        });
-        if (!exists) {
-          uniqueFixtures.push(f);
-        }
-      }
-      return uniqueFixtures.map(normalizeApiFootballFixture);
     }
-    return [];
+
+    return merged;
   } catch {
     return [];
   }

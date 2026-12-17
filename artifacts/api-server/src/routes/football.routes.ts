@@ -1430,15 +1430,15 @@ router.get(
         return;
       }
 
-      // 4. Football-Data.org if token is set
+      // 4. Football-Data.org if token is set (strictly matching requested targetDate)
       if (env.footballDataToken && env.footballDataToken.trim()) {
         try {
-          let fixtures = await getFootballDataFixturesByDate(date);
-          let filtered = fixtures.filter(isMajorCompetition);
-          if (filtered.length === 0) {
-            fixtures = await getFootballDataRecentMatches();
-            filtered = fixtures.filter(isMajorCompetition);
-          }
+          const fixtures = await getFootballDataFixturesByDate(date);
+          const filtered = fixtures.filter((f) => {
+            if (!isMajorCompetition(f)) return false;
+            if (!f.fixture?.date) return false;
+            return new Date(f.fixture.date).toISOString().slice(0, 10) === targetDate;
+          });
           if (filtered.length > 0) {
             res.json({ fixtures: filtered, date });
             return;

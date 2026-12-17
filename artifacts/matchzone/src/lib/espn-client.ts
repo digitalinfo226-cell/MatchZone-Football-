@@ -533,6 +533,181 @@ export async function fetchMatchFormAndH2HDirectFromEspn(
 /**
  * Direct browser fetch for Cup / Competition fixtures when backend ESPN call is blocked.
  */
+const ESPN_DATE_MATCHES_CACHE = new Map<string, { data: Match[]; expiresAt: number }>();
+
+function isWomensOrYouthEvent(ev: any, homeName: string, awayName: string): boolean {
+  const comp = ev.competitions?.[0];
+  const altNote = (comp?.altGameNote || comp?.notes?.[0]?.headline || '').trim();
+  const linkSlug = Array.isArray(ev.links)
+    ? ev.links.map((l: any) => String(l?.href || '').match(/\/league\/([a-z0-9._-]+)/i)?.[1]).find(Boolean) || ''
+    : '';
+  const lowerLeague = `${altNote} ${ev.season?.name || ''} ${linkSlug}`.toLowerCase();
+  const lowerTeams = `${homeName} ${awayName}`.toLowerCase();
+  return (
+    lowerLeague.includes('women') ||
+    lowerLeague.includes('woman') ||
+    lowerLeague.includes('wchampions') ||
+    lowerLeague.includes('uwcl') ||
+    lowerLeague.includes('.w.') ||
+    /\bwsl\b/i.test(lowerLeague) ||
+    /\bnwsl\b/i.test(lowerLeague) ||
+    /\bliga f\b/i.test(lowerLeague) ||
+    lowerLeague.includes('féminin') ||
+    lowerLeague.includes('feminin') ||
+    lowerLeague.includes('femenil') ||
+    lowerLeague.includes('femenina') ||
+    lowerLeague.includes('frauen') ||
+    lowerLeague.includes('ladies') ||
+    lowerLeague.includes('youth') ||
+    /\bu-?1[5-9]\b/i.test(lowerLeague) ||
+    /\bu-?2[0-3]\b/i.test(lowerLeague) ||
+    lowerTeams.includes('women') ||
+    lowerTeams.includes('ladies') ||
+    lowerTeams.includes('femenino') ||
+    lowerTeams.includes('frauen') ||
+    lowerTeams.includes('féminin')
+  );
+}
+
+function resolveEventCompetitionMeta(ev: any): { id: string; name: string; country?: string } {
+  const comp = ev.competitions?.[0];
+  const altNote = (comp?.altGameNote || comp?.notes?.[0]?.headline || '').trim();
+  const linkSlug = Array.isArray(ev.links)
+    ? ev.links.map((l: any) => String(l?.href || '').match(/\/league\/([a-z0-9._-]+)/i)?.[1]).find(Boolean) || ''
+    : '';
+  const rawName = altNote.includes(',') ? altNote.split(',')[0].trim() : altNote || ev.season?.name || '';
+  const q = `${rawName} ${linkSlug}`.toLowerCase();
+
+  if (q.includes('intercontinental')) return { id: '1168', name: 'FIFA Intercontinental Cup', country: 'World' };
+  if (q.includes('club world cup') || q.includes('fifa.cwc')) return { id: '15', name: 'FIFA Club World Cup', country: 'World' };
+  if (q.includes('copa del rey') || q.includes('esp.copa_del_rey')) return { id: '143', name: 'Copa del Rey', country: 'Spain' };
+  if (q.includes('supercopa de espa') || q.includes('esp.super_cup')) return { id: '556', name: 'Supercopa de España', country: 'Spain' };
+  if (q.includes('fa cup') || q.includes('eng.fa')) return { id: '45', name: 'FA Cup', country: 'England' };
+  if (q.includes('carabao') || q.includes('efl cup') || q.includes('league cup') || q.includes('eng.league_cup')) return { id: '48', name: 'Carabao Cup', country: 'England' };
+  if (q.includes('coppa italia') || q.includes('ita.coppa_italia')) return { id: '137', name: 'Coppa Italia', country: 'Italy' };
+  if (q.includes('dfb-pokal') || q.includes('dfb pokal') || q.includes('ger.dfb_pokal')) return { id: '81', name: 'DFB-Pokal', country: 'Germany' };
+  if (q.includes('coupe de france') || q.includes('fra.coupe_de_france')) return { id: '66', name: 'Coupe de France', country: 'France' };
+  if (q.includes('champions league') || q.includes('uefa.champions')) return { id: '2', name: 'UEFA Champions League', country: 'Europe' };
+  if (q.includes('europa league') || q.includes('uefa.europa')) return { id: '3', name: 'UEFA Europa League', country: 'Europe' };
+  if (q.includes('conference league') || q.includes('uefa.europa.conf')) return { id: '848', name: 'UEFA Europa Conference League', country: 'Europe' };
+  if (q.includes('premier league') || q.includes('eng.1')) return { id: '39', name: 'Premier League', country: 'England' };
+  if (q.includes('laliga') || q.includes('la liga') || q.includes('esp.1')) return { id: '140', name: 'La Liga', country: 'Spain' };
+  if (q.includes('serie a') || q.includes('ita.1')) return { id: '135', name: 'Serie A', country: 'Italy' };
+  if (q.includes('bundesliga') || q.includes('ger.1')) return { id: '78', name: 'Bundesliga', country: 'Germany' };
+  if (q.includes('ligue 1') || q.includes('fra.1')) return { id: '61', name: 'Ligue 1', country: 'France' };
+  if (q.includes('saudi') || q.includes('ksa.1')) return { id: '307', name: 'Saudi Pro League', country: 'Saudi Arabia' };
+  if (q.includes('botola') || q.includes('mar.1')) return { id: '200', name: 'Botola Pro', country: 'Morocco' };
+
+  return { id: linkSlug || '1', name: rawName || 'كرة القدم العالمية' };
+}
+
+function mapEspnEventToMatch(
+  ev: any,
+  overrideComp?: { id: string; name: string; country?: string; logo?: string }
+): Match | null {
+  const comp = ev.competitions?.[0];
+  if (!comp) return null;
+  const homeC = comp.competitors?.find((c: any) => c.homeAway === 'home') || comp.competitors?.[0];
+  const awayC = comp.competitors?.find((c: any) => c.homeAway === 'away') || comp.competitors?.[1];
+  if (!homeC || !awayC) return null;
+
+  const homeRaw = homeC.team?.displayName || homeC.team?.name || 'Home';
+  const awayRaw = awayC.team?.displayName || awayC.team?.name || 'Away';
+  if (!overrideComp && isWomensOrYouthEvent(ev, homeRaw, awayRaw)) return null;
+
+  const meta = overrideComp || resolveEventCompetitionMeta(ev);
+  const compInfo = formatCompetitionInfo({
+    id: meta.id,
+    name: meta.name,
+    country: meta.country,
+    logo: overrideComp?.logo,
+  });
+
+  const state = comp.status?.type?.state || 'pre';
+  const completed = Boolean(comp.status?.type?.completed);
+  const startIso = ev.date || comp.date || new Date().toISOString();
+  const startMs = new Date(startIso).getTime();
+  const status: 'live' | 'upcoming' | 'finished' =
+    startMs > Date.now() ? 'upcoming' : state === 'in' ? 'live' : completed || state === 'post' ? 'finished' : 'upcoming';
+
+  const kickoffDate = new Date(startIso);
+  const kickoffTime = kickoffDate.toLocaleTimeString('en-GB', {
+    timeZone: 'Africa/Casablanca',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+
+  return {
+    id: String(ev.id),
+    competitionId: String(meta.id),
+    competitionName: compInfo.competitionName,
+    competitionCountry: compInfo.competitionCountry,
+    competitionLogo: compInfo.competitionLogo || '',
+    home: homeRaw,
+    away: awayRaw,
+    homeName: homeRaw,
+    awayName: awayRaw,
+    homeLogo: homeC.team?.logo || homeC.team?.logos?.[0]?.href || '',
+    awayLogo: awayC.team?.logo || awayC.team?.logos?.[0]?.href || '',
+    homeScore: status === 'upcoming' ? 0 : parseInt(homeC.score || '0', 10) || 0,
+    awayScore: status === 'upcoming' ? 0 : parseInt(awayC.score || '0', 10) || 0,
+    status,
+    minute: status === 'live' ? comp.status?.displayClock || 'LIVE' : status === 'finished' ? 'FT' : '',
+    time: kickoffTime,
+    kickoffTime,
+    rawDate: startIso,
+    date: startIso.slice(0, 10),
+    venue: comp.venue?.fullName || '',
+    round: comp.type?.text || ev.season?.slug || '',
+  };
+}
+
+/**
+ * Direct browser fetch to ESPN all/scoreboard by date (CORS-enabled).
+ * Guarantees yesterday/today/tomorrow fixtures even when Railway cloud IP is rate-limited by ESPN.
+ */
+export async function fetchFixturesByDateDirectFromEspn(dateStr: string): Promise<Match[]> {
+  const cleanDate = (dateStr || '').replace(/-/g, '').trim();
+  if (cleanDate.length !== 8) return [];
+
+  const cached = ESPN_DATE_MATCHES_CACHE.get(dateStr);
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const ttl = dateStr === todayStr ? 2 * 60 * 1000 : CACHE_10M;
+  if (cached && Date.now() < cached.expiresAt) return cached.data;
+
+  try {
+    const res = await fetch(
+      `https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=${cleanDate}`,
+      { signal: AbortSignal.timeout(6000) }
+    );
+    if (!res.ok) return [];
+    const json = (await res.json()) as any;
+    const events = Array.isArray(json?.events) ? json.events : [];
+
+    const byId = new Map<string, Match>();
+    for (const ev of events) {
+      const m = mapEspnEventToMatch(ev);
+      if (!m) continue;
+      // Strict calendar date match in UTC/GMT+0 (Moroccan time)
+      const mDate = m.rawDate ? new Date(m.rawDate).toISOString().slice(0, 10) : '';
+      if (mDate === dateStr && !byId.has(m.id)) {
+        byId.set(m.id, m);
+      }
+    }
+
+    const list = Array.from(byId.values()).sort(
+      (a, b) => new Date(a.rawDate || 0).getTime() - new Date(b.rawDate || 0).getTime()
+    );
+    if (list.length > 0) {
+      ESPN_DATE_MATCHES_CACHE.set(dateStr, { data: list, expiresAt: Date.now() + ttl });
+    }
+    return list;
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchCompetitionMatchesDirectFromEspn(
   competitionId: string | number,
   competitionName?: string
@@ -564,53 +739,15 @@ export async function fetchCompetitionMatchesDirectFromEspn(
     for (const r of resList) {
       if (r.status !== 'fulfilled' || !r.value) continue;
       for (const ev of (r.value as any).events || []) {
-        const comp = ev.competitions?.[0];
-        if (!comp) continue;
-        const homeC = comp.competitors?.find((c: any) => c.homeAway === 'home') || comp.competitors?.[0];
-        const awayC = comp.competitors?.find((c: any) => c.homeAway === 'away') || comp.competitors?.[1];
-        if (!homeC || !awayC) continue;
-
-        const id = String(ev.id);
-        if (byId.has(id)) continue;
-
-        const state = comp.status?.type?.state || 'pre';
-        const completed = Boolean(comp.status?.type?.completed);
-        const startIso = ev.date || comp.date || new Date().toISOString();
-        const startMs = new Date(startIso).getTime();
-        const status: 'live' | 'upcoming' | 'finished' =
-          startMs > Date.now() ? 'upcoming' : state === 'in' ? 'live' : completed || state === 'post' ? 'finished' : 'upcoming';
-
-        const kickoffDate = new Date(startIso);
-        const kickoffTime = kickoffDate.toLocaleTimeString('en-GB', {
-          timeZone: 'Africa/Casablanca',
-          hour: '2-digit',
-          minute: '2-digit',
-          hour12: false,
+        const m = mapEspnEventToMatch(ev, {
+          id: String(competitionId),
+          name: compInfo.competitionName,
+          country: compInfo.competitionCountry,
+          logo: compInfo.competitionLogo || '',
         });
-
-        byId.set(id, {
-          id,
-          competitionId: String(competitionId),
-          competitionName: compInfo.competitionName,
-          competitionCountry: compInfo.competitionCountry,
-          competitionLogo: compInfo.competitionLogo || '',
-          home: homeC.team?.displayName || homeC.team?.name || 'Home',
-          away: awayC.team?.displayName || awayC.team?.name || 'Away',
-          homeName: homeC.team?.displayName || homeC.team?.name || 'Home',
-          awayName: awayC.team?.displayName || awayC.team?.name || 'Away',
-          homeLogo: homeC.team?.logo || homeC.team?.logos?.[0]?.href || '',
-          awayLogo: awayC.team?.logo || awayC.team?.logos?.[0]?.href || '',
-          homeScore: status === 'upcoming' ? 0 : parseInt(homeC.score || '0', 10) || 0,
-          awayScore: status === 'upcoming' ? 0 : parseInt(awayC.score || '0', 10) || 0,
-          status,
-          minute: status === 'live' ? comp.status?.displayClock || 'LIVE' : status === 'finished' ? 'FT' : '',
-          time: kickoffTime,
-          kickoffTime,
-          rawDate: startIso,
-          date: startIso.slice(0, 10),
-          venue: comp.venue?.fullName || '',
-          round: comp.type?.text || ev.season?.slug || '',
-        });
+        if (m && !byId.has(m.id)) {
+          byId.set(m.id, m);
+        }
       }
     }
 

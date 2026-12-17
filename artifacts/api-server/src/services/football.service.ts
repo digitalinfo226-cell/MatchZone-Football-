@@ -1628,10 +1628,12 @@ export async function getEspnFixturesByDate(dateStr: string): Promise<ApiFootbal
       if (f) fixtures.push(f);
     }
 
-    espnDateCache.set(cleanDate, {
-      data: fixtures,
-      expiresAt: Date.now() + 10 * 60 * 1000, // 10 minutes cache
-    });
+    if (fixtures.length > 0) {
+      espnDateCache.set(cleanDate, {
+        data: fixtures,
+        expiresAt: Date.now() + 10 * 60 * 1000, // 10 minutes cache
+      });
+    }
 
     return fixtures;
   } catch (err) {
