@@ -85,6 +85,7 @@ import {
   loadAuthorizedStream,
   loadLiveSources,
   loadRealMatchDetails,
+  loadMatchDetailsWithFallback,
   loadFixturesByDate,
   normalizeApiFootballFixture,
   formatMatchMinute,
@@ -3359,13 +3360,13 @@ function MatchDetailsPage() {
 
   const matchedFromContext = matches.find((item) => String(item.id) === String(id));
 
-  // Fetch real-time fresh match data from API
+  // Fetch real-time fresh match data from API (falls back to direct ESPN in the browser)
   const fetchFreshMatch = useCallback(() => {
     if (!id) return;
-    loadRealMatchDetails(id)
-      .then((raw) => {
-        if (raw) {
-          setDirectMatch(normalizeApiFootballFixture(raw));
+    loadMatchDetailsWithFallback(id)
+      .then((m) => {
+        if (m) {
+          setDirectMatch(m);
         }
       })
       .catch((err) => {
@@ -3377,10 +3378,10 @@ function MatchDetailsPage() {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     if (!id) return;
     setFetchingDirect(!matchedFromContext);
-    loadRealMatchDetails(id)
-      .then((raw) => {
-        if (raw) {
-          setDirectMatch(normalizeApiFootballFixture(raw));
+    loadMatchDetailsWithFallback(id)
+      .then((m) => {
+        if (m) {
+          setDirectMatch(m);
         }
       })
       .finally(() => setFetchingDirect(false));

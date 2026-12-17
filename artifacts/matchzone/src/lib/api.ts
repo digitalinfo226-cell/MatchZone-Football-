@@ -6,8 +6,11 @@ import { resolveMatchStadium, isBrazilianMatch, type TeamFormResult, type H2HRes
 import {
   fetchCompetitionMatchesDirectFromEspn,
   fetchFixturesByDateDirectFromEspn,
+  fetchMatchDetailsDirectFromEspn,
   fetchMatchEventsDirectFromEspn,
   fetchMatchFormAndH2HDirectFromEspn,
+  fetchMatchLineupsDirectFromEspn,
+  fetchMatchStatisticsDirectFromEspn,
   fetchStandingsDirectFromEspn,
 } from './espn-client';
 
@@ -1090,19 +1093,31 @@ export async function loadRealMatchEvents(
 export async function loadRealMatchLineups(matchId: string | number): Promise<ApiMatchLineup[]> {
   try {
     const { lineups } = await request<{ lineups: ApiMatchLineup[] }>(`/football/matches/${matchId}/lineups`);
-    return lineups || [];
+    if (lineups && lineups.length > 0) return lineups;
   } catch {
-    return [];
+    // fall through to direct ESPN
   }
+  return fetchMatchLineupsDirectFromEspn(matchId).catch(() => []);
 }
 
 export async function loadRealMatchStatistics(matchId: string | number): Promise<ApiMatchStatistic[]> {
   try {
     const { statistics } = await request<{ statistics: ApiMatchStatistic[] }>(`/football/matches/${matchId}/statistics`);
-    return statistics || [];
+    if (statistics && statistics.length > 0) return statistics;
   } catch {
-    return [];
+    // fall through to direct ESPN
   }
+  return fetchMatchStatisticsDirectFromEspn(matchId).catch(() => []);
+}
+
+/**
+ * Loads a match from the backend, falling back to a direct browser ESPN lookup
+ * (Railway IPs are blocked by ESPN, so ESPN-only matches would otherwise 404).
+ */
+export async function loadMatchDetailsWithFallback(matchId: string | number): Promise<Match | null> {
+  const raw = await loadRealMatchDetails(matchId);
+  if (raw) return normalizeApiFootballFixture(raw);
+  return fetchMatchDetailsDirectFromEspn(matchId).catch(() => null);
 }
 
 export async function loadMatchFormAndH2H(

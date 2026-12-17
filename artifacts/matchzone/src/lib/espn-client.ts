@@ -1,5 +1,5 @@
 import type { Match } from './mock-data';
-import type { ApiMatchEvent, StandingEntry } from './api';
+import type { ApiMatchEvent, ApiMatchLineup, ApiMatchStatistic, StandingEntry } from './api';
 import type { TeamFormResult, H2HResult, FormMatchItem } from './match-details-helpers';
 import { getArabicCompetitionName, getArabicTeamName } from './arabic-helpers';
 import { formatCompetitionInfo } from './competitions-map';
@@ -1047,6 +1047,146 @@ function parseEventsFromEspnSummary(summary: any): ApiMatchEvent[] {
 
   events.sort((a, b) => a.time.elapsed * 100 + (a.time.extra || 0) - (b.time.elapsed * 100 + (b.time.extra || 0)));
   return events;
+}
+
+// ============================================================
+// DIRECT BROWSER ESPN MATCH SUMMARY (DETAILS / LINEUPS / STATS)
+// Railway cloud IPs are blocked by ESPN, so the browser fetches these directly.
+// ============================================================
+
+const ESPN_SUMMARY_CACHE = new Map<string, { data: any; expiresAt: number }>();
+
+async function fetchEspnSummaryDirect(espnId: string | number): Promise<any | null> {
+  const numId = Number(espnId);
+  if (Number.isNaN(numId) || numId < 400_000_000) return null;
+  const key = String(numId);
+  const cached = ESPN_SUMMARY_CACHE.get(key);
+  if (cached && Date.now() < cached.expiresAt) return cached.data;
+  try {
+    const res = await fetch(
+      `https://site.api.espn.com/apis/site/v2/sports/soccer/all/summary?event=${encodeURIComponent(key)}`,
+      { signal: AbortSignal.timeout(6000) }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as any;
+    if (!data?.header?.competitions?.[0]) return null;
+    const state = data.header.competitions[0].status?.type?.state;
+    ESPN_SUMMARY_CACHE.set(key, { data, expiresAt: Date.now() + (state === 'in' ? 20 * 1000 : 5 * 60 * 1000) });
+    return data;
+  } catch {
+    return null;
+  }
+}
+
+function buildTeamMapFromSummary(summary: any): Map<string, { id: number; name: string; logo: string }> {
+  const map = new Map<string, { id: number; name: string; logo: string }>();
+  for (const c of summary?.header?.competitions?.[0]?.competitors || []) {
+    const tId = String(c.id || c.team?.id || '');
+    if (!tId) continue;
+    map.set(tId, {
+      id: parseInt(tId, 10) || 0,
+      name: c.team?.displayName || c.team?.name || '',
+      logo: c.team?.logos?.[0]?.href || c.team?.logo || '',
+    });
+  }
+  return map;
+}
+
+/**
+ * Builds a full Match object for an ESPN event ID directly from the browser.
+ */
+export async function fetchMatchDetailsDirectFromEspn(matchId: string | number): Promise<Match | null> {
+  const summary = await fetchEspnSummaryDirect(matchId);
+  if (!summary) return null;
+  const header = summary.header;
+  const comp = { ...header.competitions[0] };
+  if (!comp.venue && summary.gameInfo?.venue) comp.venue = summary.gameInfo.venue;
+  const leagueSlug = header.league?.slug || '';
+  const ev = {
+    id: String(header.id || matchId),
+    date: comp.date,
+    season: { name: header.league?.name || '', slug: header.season?.slug || '' },
+    // Same link pattern that resolveEventCompetitionMeta parses for the league slug
+    links: leagueSlug ? [{ href: `/league/${leagueSlug}` }] : [],
+    competitions: [comp],
+  };
+  return mapEspnEventToMatch(ev);
+}
+
+export async function fetchMatchLineupsDirectFromEspn(matchId: string | number): Promise<ApiMatchLineup[]> {
+  const summary = await fetchEspnSummaryDirect(matchId);
+  if (!summary?.rosters?.length) return [];
+  const teamMap = buildTeamMapFromSummary(summary);
+  return summary.rosters.map((r: any) => {
+    const tId = String(r.team?.id || '');
+    const info = teamMap.get(tId);
+    const roster = r.roster || [];
+    const toPlayer = (p: any, withGrid: boolean) => ({
+      player: {
+        id: parseInt(p.athlete?.id || '0', 10) || 0,
+        name: p.athlete?.displayName || p.athlete?.fullName || 'لاعب',
+        number: parseInt(p.jersey || '0', 10) || 0,
+        pos: p.position?.abbreviation || p.position?.name || 'M',
+        grid: withGrid && p.formationPlace ? String(p.formationPlace) : null,
+      },
+    });
+    const startXI = roster.filter((p: any) => p.starter).map((p: any) => toPlayer(p, true));
+    return {
+      team: {
+        id: info?.id || parseInt(tId, 10) || 0,
+        name: info?.name || r.team?.displayName || r.team?.name || 'الفريق',
+        logo: info?.logo || r.team?.logos?.[0]?.href || '',
+      },
+      coach: { id: null, name: r.coach?.[0]?.displayName || r.coach?.[0]?.fullName || null, photo: null },
+      formation: r.formation || null,
+      startXI,
+      substitutes: roster.filter((p: any) => !p.starter).map((p: any) => toPlayer(p, false)),
+    };
+  });
+}
+
+export async function fetchMatchStatisticsDirectFromEspn(matchId: string | number): Promise<ApiMatchStatistic[]> {
+  const summary = await fetchEspnSummaryDirect(matchId);
+  const teams = summary?.boxscore?.teams;
+  if (!Array.isArray(teams) || teams.length === 0) return [];
+  const teamMap = buildTeamMapFromSummary(summary);
+  const statNameMap: Record<string, string> = {
+    possessionPct: 'Ball Possession',
+    totalShots: 'Total Shots',
+    shotsOnTarget: 'Shots on Goal',
+    wonCorners: 'Corner Kicks',
+    foulsCommitted: 'Fouls',
+    offsides: 'Offsides',
+    yellowCards: 'Yellow Cards',
+    redCards: 'Red Cards',
+    saves: 'Goalkeeper Saves',
+    totalPasses: 'Total passes',
+    passPct: 'Passes %',
+  };
+  const result = teams.map((t: any) => {
+    const tId = String(t.team?.id || '');
+    const info = teamMap.get(tId);
+    const statistics = (t.statistics || []).map((st: any) => {
+      let value: string | number | null = st.displayValue ?? null;
+      if (st.name === 'possessionPct') {
+        value = Math.round(parseFloat(String(value || '0'))) + '%';
+      } else if (st.name === 'passPct') {
+        const v = parseFloat(String(value || '0'));
+        value = Math.round(v <= 1 ? v * 100 : v) + '%';
+      }
+      return { type: statNameMap[st.name] || st.label || st.name, value };
+    });
+    return {
+      team: {
+        id: info?.id || parseInt(tId, 10) || 0,
+        name: info?.name || t.team?.displayName || t.team?.name || 'الفريق',
+        logo: info?.logo || t.team?.logos?.[0]?.href || '',
+      },
+      statistics,
+    };
+  });
+  // Ignore empty boxscores (upcoming matches)
+  return result.some((r: ApiMatchStatistic) => r.statistics.length > 0) ? result : [];
 }
 
 export async function fetchMatchEventsDirectFromEspn(params: {
