@@ -363,7 +363,19 @@ export function Header() {
                           className="mobile-comp-pill"
                         >
                           {comp.logoUrl ? (
-                            <img src={comp.logoUrl} alt={comp.name} style={{ width: 16, height: 16, objectFit: 'contain' }} />
+                            <img
+                              src={comp.logoUrl}
+                              alt={comp.name}
+                              style={{
+                                width: 20,
+                                height: 20,
+                                objectFit: 'contain',
+                                borderRadius: 5,
+                                background: '#FFFFFF',
+                                padding: 2,
+                                flexShrink: 0,
+                              }}
+                            />
                           ) : (
                             <span className="comp-dot" style={{ background: comp.accent || 'hsl(var(--primary))' }} />
                           )}

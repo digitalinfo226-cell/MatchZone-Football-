@@ -3990,14 +3990,16 @@ function WatchPage() {
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-around', width: '100%', maxWidth: 650 }}>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, width: 140, textAlign: 'center' }}>
-            <img
-              src={homeLogo}
-              alt={homeName}
-              style={{ width: 44, height: 44, objectFit: 'contain' }}
-              onError={(e) => {
-                (e.currentTarget as HTMLImageElement).src = resolveTeamLogo(homeName);
-              }}
-            />
+            <div style={{ width: 52, height: 52, borderRadius: 14, background: '#FFFFFF', padding: 5, display: 'grid', placeItems: 'center', boxShadow: '0 2px 10px rgba(0,0,0,0.3)' }}>
+              <img
+                src={homeLogo}
+                alt={homeName}
+                style={{ width: 40, height: 40, objectFit: 'contain' }}
+                onError={(e) => {
+                  (e.currentTarget as HTMLImageElement).src = resolveTeamLogo(homeName);
+                }}
+              />
+            </div>
             <span style={{ fontSize: 14, fontWeight: 700, color: '#F8FAFC' }}>{homeName}</span>
           </div>
 
@@ -4038,9 +4040,11 @@ function WatchPage() {
 
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, width: 140, textAlign: 'center' }}>
             {awayLogo ? (
-              <img src={awayLogo} alt={awayName} style={{ width: 44, height: 44, objectFit: 'contain' }} />
+              <div style={{ width: 52, height: 52, borderRadius: 14, background: '#FFFFFF', padding: 5, display: 'grid', placeItems: 'center', boxShadow: '0 2px 10px rgba(0,0,0,0.3)' }}>
+                <img src={awayLogo} alt={awayName} style={{ width: 40, height: 40, objectFit: 'contain' }} />
+              </div>
             ) : (
-              <div style={{ width: 44, height: 44, borderRadius: 22, background: 'rgba(255,255,255,0.1)', display: 'grid', placeItems: 'center' }}>
+              <div style={{ width: 52, height: 52, borderRadius: 14, background: 'rgba(255,255,255,0.1)', display: 'grid', placeItems: 'center' }}>
                 {awayName.slice(0, 3)}
               </div>
             )}

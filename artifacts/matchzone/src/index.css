@@ -1040,6 +1040,13 @@ html.dark .team-crest {
   color: #F8FAFC;
 }
 
+html.dark .team-crest:has(img) {
+  background: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  color: #111827;
+}
+
 .team-mini-name {
   font-size: 14px;
   font-weight: 700;
@@ -2149,15 +2156,16 @@ html.dark .dimalive-comp-header {
   height: 36px;
   border-radius: 8px;
   object-fit: contain;
-  background: #F8FAFC;
+  background: #FFFFFF;
   border: 1px solid #E5E7EB;
-  padding: 2px;
+  padding: 4px;
   flex-shrink: 0;
 }
 
 html.dark .dimalive-comp-logo {
-  background: #1E293B;
-  border-color: rgba(255, 255, 255, 0.1);
+  background: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.24);
 }
 
 .dimalive-comp-logo-placeholder {
@@ -2412,14 +2420,16 @@ html.dark .dimalive-team-name {
 }
 
 html.dark .dimalive-team-logo-wrap {
-  background: #1E293B;
-  border-color: rgba(255, 255, 255, 0.12);
+  background: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
 }
 
 .dimalive-team-logo {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  padding: 3px;
   border-radius: 50%;
 }
 
@@ -3000,6 +3010,14 @@ html.dark .standings-row:hover td.col-sticky-team {
   flex-shrink: 0;
 }
 
+html.dark .standings-team-logo {
+  width: 22px;
+  height: 22px;
+  background: #FFFFFF;
+  border-radius: 5px;
+  padding: 2px;
+}
+
 .standings-team-name {
   font-weight: 600;
   white-space: nowrap;
@@ -3114,6 +3132,12 @@ html:not(.dark) .standings-legend {
   .standings-team-logo {
     width: 17px;
     height: 17px;
+  }
+
+  html.dark .standings-team-logo {
+    width: 19px;
+    height: 19px;
+    padding: 1.5px;
   }
 
   .standings-rank-badge {
@@ -5457,9 +5481,20 @@ html.dark .match-details-topbar {
 }
 
 .match-comp-logo {
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   object-fit: contain;
+  border-radius: 7px;
+  background: #FFFFFF;
+  border: 1px solid #E5E7EB;
+  padding: 3px;
+  flex-shrink: 0;
+}
+
+html.dark .match-comp-logo {
+  background: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
 }
 
 .match-comp-name {
@@ -5569,9 +5604,9 @@ html.dark .match-status-finished {
 }
 
 html.dark .match-team-crest {
-  background: #111827;
-  border-color: #253044;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+  background: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
 }
 
 .match-team-logo-img {
@@ -6766,6 +6801,11 @@ html.dark .h2h-score-badge {
   padding: 3px;
 }
 
+html.dark .form-team-crest-sm {
+  background: #FFFFFF;
+  padding: 4px;
+}
+
 .form-team-title {
   margin: 0 0 4px;
   font-size: 14.5px;
@@ -6896,6 +6936,14 @@ html.dark .form-match-row {
   height: 18px;
   object-fit: contain;
   flex-shrink: 0;
+}
+
+html.dark .opp-crest {
+  width: 20px;
+  height: 20px;
+  background: #FFFFFF;
+  border-radius: 4px;
+  padding: 1.5px;
 }
 
 .opp-name {
@@ -7342,8 +7390,9 @@ html.dark .mz-spotlight-status.is-finished {
 }
 
 html.dark .mz-spotlight-crest {
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.1);
+  background: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
 }
 
 .mz-spotlight-crest img {
