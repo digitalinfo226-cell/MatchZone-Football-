@@ -42,6 +42,7 @@ import { resolveTeamBadge } from "../services/team-logos";
 import { env } from "../config/env";
 import { asyncHandler } from "../utils/async-handler";
 import { logger } from "../lib/logger";
+import { getMatchCommentator } from "../services/commentators.service";
 
 const router = Router();
 
@@ -1804,6 +1805,36 @@ router.get(
     } catch (err: any) {
       logger.warn({ err: err?.message, name: req.query.name }, "Team form retrieval issue");
       res.json({ form: null });
+    }
+  })
+);
+
+/**
+ * GET /api/football/matches/:id/commentator
+ * Live exact Arabic commentator & channel lookup for a match
+ */
+router.get(
+  "/matches/:id/commentator",
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const home = (req.query.home as string) || "";
+      const away = (req.query.away as string) || "";
+      const date = (req.query.date as string) || "";
+
+      if (!home || !away) {
+        res.json({ commentator: null, channel: null, source: null });
+        return;
+      }
+
+      const data = await getMatchCommentator({
+        homeName: home,
+        awayName: away,
+        date: date || undefined,
+      });
+      res.json(data);
+    } catch (err: any) {
+      logger.warn({ err: err?.message, id: req.params.id }, "Match commentator lookup issue");
+      res.json({ commentator: null, channel: null, source: null });
     }
   })
 );

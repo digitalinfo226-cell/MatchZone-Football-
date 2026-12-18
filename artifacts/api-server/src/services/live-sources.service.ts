@@ -10,6 +10,7 @@ import {
 import { getFixtureById } from "./api-football.service";
 import { matchoraService } from "./matchora.service";
 import { resolveMatchBroadcaster } from "./broadcaster";
+import { getMatchCommentator } from "./commentators.service";
 
 export type { LiveSource, LiveSourceType, MatchContext };
 
@@ -239,6 +240,24 @@ export async function getLiveSourcesForMatch(
     }
   } catch {
     // Ignore error
+  }
+
+  // Enrich top stream with authentic match commentator if missing
+  if (finalSources.length > 0 && !finalSources[0].commentator && homeTeam && awayTeam) {
+    try {
+      const commInfo = await Promise.race([
+        getMatchCommentator({ homeName: homeTeam, awayName: awayTeam, date }),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 2500)),
+      ]);
+      if (commInfo?.commentator) {
+        finalSources[0].commentator = commInfo.commentator;
+      }
+      if (commInfo?.channel && !finalSources[0].channel) {
+        finalSources[0].channel = commInfo.channel;
+      }
+    } catch {
+      // non-fatal
+    }
   }
 
   return {

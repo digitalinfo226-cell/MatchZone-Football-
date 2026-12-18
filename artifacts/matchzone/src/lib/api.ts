@@ -1120,6 +1120,36 @@ export async function loadMatchDetailsWithFallback(matchId: string | number): Pr
   return fetchMatchDetailsDirectFromEspn(matchId).catch(() => null);
 }
 
+export async function loadMatchCommentator(params: {
+  matchId: string | number;
+  homeName?: string;
+  awayName?: string;
+  rawDate?: string;
+}): Promise<{ commentator: string | null; channel: string | null; source: string | null }> {
+  try {
+    if (!params.homeName || !params.awayName) {
+      return { commentator: null, channel: null, source: null };
+    }
+    const qs = new URLSearchParams({
+      home: params.homeName,
+      away: params.awayName,
+      ...(params.rawDate ? { date: params.rawDate } : {}),
+    }).toString();
+    const res = await request<{
+      commentator: string | null;
+      channel: string | null;
+      source: string | null;
+    }>(`/football/matches/${params.matchId}/commentator?${qs}`);
+    return {
+      commentator: res?.commentator || null,
+      channel: res?.channel || null,
+      source: res?.source || null,
+    };
+  } catch {
+    return { commentator: null, channel: null, source: null };
+  }
+}
+
 export async function loadMatchFormAndH2H(
   matchId: string | number,
   homeName?: string,

@@ -86,6 +86,7 @@ import {
   loadLiveSources,
   loadRealMatchDetails,
   loadMatchDetailsWithFallback,
+  loadMatchCommentator,
   loadFixturesByDate,
   normalizeApiFootballFixture,
   formatMatchMinute,
@@ -3363,6 +3364,10 @@ function MatchDetailsPage() {
     venue: null,
     broadcaster: null,
   });
+  const [realCommentatorMeta, setRealCommentatorMeta] = useState<{
+    commentator: string | null;
+    channel: string | null;
+  }>({ commentator: null, channel: null });
 
   const matchedFromContext = matches.find((item) => String(item.id) === String(id));
 
@@ -3449,21 +3454,41 @@ function MatchDetailsPage() {
     return () => clearInterval(eventsPollTimer);
   }, [refreshMatchEvents]);
 
-  // Fetch exact authentic venue & official broadcaster directly from ESPN (never guesses or fabricates)
+  // Fetch exact authentic venue, official broadcaster, and real Arabic commentator
   useEffect(() => {
     let active = true;
     setRealMatchMeta({ venue: null, broadcaster: null });
+    setRealCommentatorMeta({ commentator: null, channel: null });
     if (!match) return undefined;
+
+    const homeParam = match.homeName || homeTeam?.name || '';
+    const awayParam = match.awayName || awayTeam?.name || '';
 
     fetchMatchRealMetaDirectFromEspn({
       matchId: match.id,
-      homeName: match.homeName || homeTeam?.name || '',
-      awayName: match.awayName || awayTeam?.name || '',
+      homeName: homeParam,
+      awayName: awayParam,
       rawDate: match.rawDate,
     })
       .then((meta) => {
         if (active && meta) {
           setRealMatchMeta(meta);
+        }
+      })
+      .catch(() => {});
+
+    loadMatchCommentator({
+      matchId: match.id,
+      homeName: homeParam,
+      awayName: awayParam,
+      rawDate: match.rawDate,
+    })
+      .then((commMeta) => {
+        if (active && commMeta) {
+          setRealCommentatorMeta({
+            commentator: commMeta.commentator,
+            channel: commMeta.channel,
+          });
         }
       })
       .catch(() => {});
@@ -3787,6 +3812,7 @@ function MatchDetailsPage() {
 
                 const authenticChannel =
                   (!isGenericChannel ? rawActiveChannel : '') ||
+                  (realCommentatorMeta.channel || '').trim() ||
                   (realMatchMeta.broadcaster || '').trim() ||
                   (match.channel || '').trim();
 
@@ -3798,7 +3824,10 @@ function MatchDetailsPage() {
                   : 'غير معروف';
 
                 const cleanCommentator = resolveMatchCommentator({
-                  rawCommentator: activeChannelInfo.commentator || match.commentator,
+                  rawCommentator:
+                    activeChannelInfo.commentator ||
+                    realCommentatorMeta.commentator ||
+                    match.commentator,
                 });
 
                 return (
