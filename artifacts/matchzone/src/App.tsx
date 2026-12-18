@@ -782,7 +782,7 @@ function Home() {
                         </span>
                       </>
                     ) : (
-                      <div className="mz-spotlight-score" dir="ltr">
+                      <div className="mz-spotlight-score">
                         <span>{featuredMatch.homeScore ?? 0}</span>
                         <span className="mz-spotlight-score-sep">:</span>
                         <span>{featuredMatch.awayScore ?? 0}</span>
@@ -3201,16 +3201,20 @@ function PreMatchStatistics({
                 <span className="form-item-date">{item.date}</span>
               </div>
               <div className="form-match-opp">
-                {item.opponentLogo && (
-                  <img
-                    src={item.opponentLogo}
-                    alt={item.opponent}
-                    className="opp-crest"
-                    onError={(e) => {
-                      (e.currentTarget as HTMLElement).style.display = 'none';
-                    }}
-                  />
-                )}
+                <span className="opp-crest-wrap">
+                  {item.opponentLogo ? (
+                    <img
+                      src={item.opponentLogo}
+                      alt={item.opponent}
+                      className="opp-crest"
+                      onError={(e) => {
+                        (e.currentTarget as HTMLElement).style.display = 'none';
+                      }}
+                    />
+                  ) : (
+                    <span style={{ fontSize: 12 }}>⚽</span>
+                  )}
+                </span>
                 <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                   <span className="opp-name">{item.opponent}</span>
                   {item.competition && (
@@ -3305,13 +3309,15 @@ function PreMatchStatistics({
                     <span className="h2h-match-comp">{m.competition}</span>
                   </div>
                   <div className="h2h-match-scoreline">
-                    <span className={`h2h-score-team ${m.winner === 'home' ? 'winner' : ''}`}>
+                    <span className={`h2h-score-team home ${m.winner === 'home' ? 'winner' : ''}`}>
                       {m.homeTeam}
                     </span>
-                    <span className="h2h-score-badge" dir="ltr">
-                      {m.homeScore} - {m.awayScore}
+                    <span className="h2h-score-badge">
+                      <span className="h2h-score-num">{m.homeScore}</span>
+                      <span className="h2h-score-sep">-</span>
+                      <span className="h2h-score-num">{m.awayScore}</span>
                     </span>
-                    <span className={`h2h-score-team ${m.winner === 'away' ? 'winner' : ''}`}>
+                    <span className={`h2h-score-team away ${m.winner === 'away' ? 'winner' : ''}`}>
                       {m.awayTeam}
                     </span>
                   </div>

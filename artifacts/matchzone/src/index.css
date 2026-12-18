@@ -2442,9 +2442,9 @@ html.dark .dimalive-team-logo-wrap {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-width: 74px;
+  min-width: 78px;
   height: 34px;
-  padding: 0 12px;
+  padding: 0 10px;
   background: #F3F4F6;
   border: 1px solid #E5E7EB;
   border-radius: 7px;
@@ -6727,7 +6727,8 @@ html.dark .h2h-match-item:hover {
 }
 
 .h2h-match-scoreline {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(76px, auto) auto minmax(76px, auto);
   align-items: center;
   gap: 10px;
 }
@@ -6736,6 +6737,15 @@ html.dark .h2h-match-item:hover {
   font-size: 13px;
   color: hsl(var(--foreground));
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.h2h-score-team.home {
+  text-align: end;
+}
+
+.h2h-score-team.away {
+  text-align: start;
 }
 
 .h2h-score-team.winner {
@@ -6744,13 +6754,22 @@ html.dark .h2h-match-item:hover {
 }
 
 .h2h-score-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 60px;
   font-size: 13px;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
   padding: 3px 10px;
   border-radius: 6px;
   background: rgba(15, 23, 42, 0.06);
   color: hsl(var(--foreground));
-  letter-spacing: 1px;
+}
+
+.h2h-score-sep {
+  opacity: 0.65;
 }
 
 html.dark .h2h-score-badge {
@@ -6879,7 +6898,7 @@ html.dark .form-team-crest-sm {
 
 .form-match-row {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: 126px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   padding: 8px 10px;
@@ -6896,15 +6915,23 @@ html.dark .form-match-row {
 .form-match-date-badge {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  width: 126px;
+  flex-shrink: 0;
 }
 
 .result-mini-badge {
   font-size: 10.5px;
   font-weight: 800;
-  padding: 1px 6px;
-  border-radius: 4px;
+  min-width: 46px;
+  height: 22px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 5px;
   color: #fff;
+  flex-shrink: 0;
 }
 
 .result-mini-badge.win {
@@ -6921,29 +6948,42 @@ html.dark .form-match-row {
 
 .form-item-date {
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   color: hsl(var(--muted-foreground));
 }
 
 .form-match-opp {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
+  min-width: 0;
   overflow: hidden;
 }
 
-.opp-crest {
-  width: 18px;
-  height: 18px;
-  object-fit: contain;
+.opp-crest-wrap {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
   flex-shrink: 0;
+  background: #F8FAFC;
+  border: 1px solid #E2E8F0;
+  padding: 3px;
 }
 
-html.dark .opp-crest {
-  width: 20px;
-  height: 20px;
+html.dark .opp-crest-wrap {
   background: #FFFFFF;
-  border-radius: 4px;
-  padding: 1.5px;
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
+}
+
+.opp-crest {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
 }
 
 .opp-name {
@@ -6960,12 +7000,50 @@ html.dark .opp-crest {
 }
 
 .score-val {
+  min-width: 52px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   font-size: 12.5px;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
   color: hsl(var(--foreground));
   background: rgba(15, 23, 42, 0.05);
-  padding: 2px 7px;
-  border-radius: 4px;
+  padding: 3px 8px;
+  border-radius: 5px;
+}
+
+@media (max-width: 520px) {
+  .form-match-row {
+    grid-template-columns: 110px minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .form-match-date-badge {
+    width: 110px;
+    gap: 6px;
+  }
+
+  .result-mini-badge {
+    min-width: 40px;
+    font-size: 10px;
+  }
+
+  .form-item-date {
+    font-size: 10px;
+  }
+
+  .h2h-match-item {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .h2h-match-scoreline {
+    grid-template-columns: 1fr auto 1fr;
+    gap: 8px;
+  }
 }
 
 html.dark .score-val {
