@@ -176,18 +176,51 @@ router.get("/clean-embed", asyncHandler(async (req, res) => {
           // Route /api/play requests through backend play-proxy with matching IP & origin,
           // and silently ignore telemetry beacons (/api/cap, /api/leave, /api/report)
           var origFetch = window.fetch;
+          var streamErrCount = 0;
+          var notifiedParentErr = false;
+          function notifyStreamError(reason) {
+            if (notifiedParentErr) return;
+            notifiedParentErr = true;
+            try {
+              window.parent.postMessage({ type: 'mz-stream-error', reason: reason || 'unavailable' }, '*');
+            } catch (e) {}
+          }
           window.fetch = function(input, init) {
+            var isPlay = false;
+            var isHls = false;
             if (typeof input === 'string') {
               var playIdx = input.indexOf('/api/play/');
               if (playIdx !== -1) {
+                isPlay = true;
                 var tail = input.slice(playIdx + '/api/play/'.length);
                 var sep = tail.indexOf('?') !== -1 ? '&' : '?';
                 input = PROXY_BASE + '/play-proxy/' + tail + sep + 'origin=' + encodeURIComponent(STREAM_ORIGIN);
+              } else if (input.indexOf('/hls-proxy') !== -1) {
+                isHls = true;
               } else if (input.indexOf('/api/cap') !== -1 || input.indexOf('/api/leave/') !== -1 || input.indexOf('/api/report/') !== -1) {
                 return Promise.resolve(new Response('{}', { status: 200, headers: { 'Content-Type': 'application/json' } }));
               }
             }
-            return origFetch.call(this, input, init);
+            return origFetch.call(this, input, init).then(function(res) {
+              if (isPlay) {
+                try {
+                  res.clone().json().then(function(d) {
+                    if (!res.ok || (d && d.ready === false && d.reason === 'capacity')) {
+                      notifyStreamError((d && d.reason) || 'capacity');
+                    } else if (d && d.ready === false) {
+                      streamErrCount++;
+                      if (streamErrCount >= 3) notifyStreamError(d.reason || 'not_ready');
+                    }
+                  }).catch(function() {
+                    if (!res.ok) notifyStreamError('bad_play');
+                  });
+                } catch (e) {}
+              } else if (isHls && !res.ok) {
+                streamErrCount++;
+                if (streamErrCount >= 2) notifyStreamError('hls_' + res.status);
+              }
+              return res;
+            });
           };
 
           if (navigator.sendBeacon) {

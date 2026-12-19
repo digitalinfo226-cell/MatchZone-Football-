@@ -408,6 +408,13 @@ class MatchoraService {
       const isHD = (ch.quality || "").toUpperCase() === "HD" ? 1 : 0;
       let score = 0;
 
+      // 0. ACTIVITY TIER: A channel confirmed playing (ready=true) MUST beat idle/capacity channels (playing=false)
+      if (isPlaying) {
+        score += 500000;
+      } else if ((ch.watching || 0) > 0) {
+        score += 100000;
+      }
+
       // 1. TOP PRIORITY: beIN Sports with Arabic commentary
       const isExplicitArabic =
         (ch.lang || "").toLowerCase() === "arabic" ||
@@ -418,7 +425,7 @@ class MatchoraService {
         score += 50000;
         if (isExplicitArabic) score += 20000;
       }
-      // 2. SECOND PRIORITY: Other Arabic commentary (Thmanyah, SSC, Alkass, AD Sports, etc.)
+      // 2. SECOND PRIORITY: Other Arabic commentary (Arabic Sports, Thmanyah, SSC, Alkass, AD Sports, etc.)
       else if (isArabic) {
         score += 30000;
         if (isExplicitArabic) score += 10000;
@@ -432,11 +439,9 @@ class MatchoraService {
         score += 5000;
       }
 
-      // Rank within the same tier by actual viewer count first (prevents picking a 24/7 highlights loop over the real match feed)
+      // Rank within the same tier by actual viewer count
       if (ch.watching && ch.watching > 0) score += Math.min(2000, ch.watching * 30);
-      // Primary Matchora channel (index 0, which /embed/match/{id} selects) gets priority over secondary channels
       if (idx === 0) score += 40;
-      if (isPlaying) score += 15;
       if (isHD) score += 10;
 
       return score;
@@ -477,8 +482,15 @@ class MatchoraService {
 
     if (valid.length === 0) return undefined;
 
-    // Check if any valid Arabic channel exists
-    const arabicChannels = valid.filter((ch) => isArabicChannel(ch));
+    // Check if any valid Arabic channel exists; if active channels exist, never pick an inactive Arabic channel over an active one
+    const activeChannels = valid.filter((ch) => ch.playing || (ch.watching || 0) > 0);
+    const activeArabicChannels = activeChannels.filter((ch) => isArabicChannel(ch));
+    const arabicChannels =
+      activeArabicChannels.length > 0
+        ? activeArabicChannels
+        : activeChannels.length > 0
+        ? []
+        : valid.filter((ch) => isArabicChannel(ch));
 
     // If an Arabic channel is verified playing, keep ONLY that one
     if (arabicChannels.length > 0) {

@@ -39,11 +39,20 @@ export function IframePlayer({ src, title, onError,
 
     window.addEventListener('click', handleGlobalClick, true);
 
+    const handleStreamMessage = (e: MessageEvent) => {
+      if (e.data && e.data.type === 'mz-stream-error') {
+        setLoading(false);
+        if (onError) onError();
+      }
+    };
+    window.addEventListener('message', handleStreamMessage);
+
     return () => {
       window.open = originalOpen;
       window.removeEventListener('click', handleGlobalClick, true);
+      window.removeEventListener('message', handleStreamMessage);
     };
-  }, []);
+  }, [onError]);
 
   // Prevent self-nesting and known dead/ad parked domains
   const isInvalidOrSelf =

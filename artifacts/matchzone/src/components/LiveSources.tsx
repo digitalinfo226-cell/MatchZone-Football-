@@ -160,6 +160,9 @@ export function LiveSources({
   const handleSelectChannel = (ch: MatchChannelItem) => {
     setSelectedChannelId(ch.id);
     setShowChannelsMenu(false);
+    setFailedSourceIds(new Set());
+    setAllFailed(false);
+    setErrorNotice(null);
     if (onActiveChannelChange) {
       onActiveChannelChange({
         channelName: cleanDisplayChannel(ch.name),
@@ -191,32 +194,67 @@ export function LiveSources({
   // Handle switching to next available permitted source when one fails
   const handleSourceError = useCallback(
     (sourceId: string) => {
-      setFailedSourceIds((prev) => {
-        const next = new Set(prev);
-        next.add(sourceId);
+      const currentEmbed = sources[activeSourceIndex]?.embedUrl;
+      const nextFailed = new Set(failedSourceIds);
+      nextFailed.add(sourceId);
+      if (currentEmbed) nextFailed.add(currentEmbed);
+      setFailedSourceIds(nextFailed);
 
-        // Find next source that hasn't failed
-        const remainingIndices = sources
-          .map((s, idx) => ({ source: s, idx }))
-          .filter((item) => !next.has(item.source.id));
+      // 1. Check remaining sources list
+      const remainingIndices = sources
+        .map((s, idx) => ({ source: s, idx }))
+        .filter((item) => !nextFailed.has(item.source.id) && !nextFailed.has(item.source.embedUrl));
 
-        if (remainingIndices.length > 0) {
-          const nextIndex = remainingIndices[0].idx;
-          setActiveSourceIndex(nextIndex);
-          setErrorNotice(
-            `تعذر الاتصال بالمصدر الحالي، جاري الانتقال تلقائياً إلى: ${sources[nextIndex]?.name || `المصدر ${nextIndex + 1}`}`
-          );
-          // Dismiss notice after 4 seconds
-          setTimeout(() => setErrorNotice(null), 4000);
-        } else {
-          setAllFailed(true);
-          setErrorNotice(null);
+      if (remainingIndices.length > 0) {
+        const nextIndex = remainingIndices[0].idx;
+        setActiveSourceIndex(nextIndex);
+        setErrorNotice(
+          `تعذر الاتصال بالمصدر الحالي، جاري الانتقال تلقائياً إلى: ${sources[nextIndex]?.name || `المصدر ${nextIndex + 1}`}`
+        );
+        setTimeout(() => setErrorNotice(null), 4000);
+        return;
+      }
+
+      // 2. Fallback to untried channels from matchChannels
+      const nextChannel = matchChannels.find(
+        (ch) =>
+          ch.embedUrl &&
+          ch.embedUrl !== currentEmbed &&
+          !nextFailed.has(ch.embedUrl) &&
+          !nextFailed.has(`channel-${ch.id}`) &&
+          !nextFailed.has(ch.id)
+      );
+
+      if (nextChannel) {
+        setSelectedChannelId(nextChannel.id);
+        if (onActiveChannelChange) {
+          onActiveChannelChange({
+            channelName: cleanDisplayChannel(nextChannel.name),
+            lang: nextChannel.lang,
+          });
         }
+        const fallbackSource: LiveSource = {
+          id: `channel-${nextChannel.id}`,
+          name: nextChannel.name,
+          type: 'embed',
+          embedUrl: nextChannel.embedUrl,
+          status: 'active',
+          quality: nextChannel.quality || 'HD',
+          channel: nextChannel.name,
+        };
+        setSources([fallbackSource]);
+        setActiveSourceIndex(0);
+        setErrorNotice(
+          `القناة غير متاحة حالياً، تم التبديل تلقائياً إلى: ${cleanDisplayChannel(nextChannel.name)}`
+        );
+        setTimeout(() => setErrorNotice(null), 4000);
+        return;
+      }
 
-        return next;
-      });
+      setAllFailed(true);
+      setErrorNotice(null);
     },
-    [sources]
+    [sources, failedSourceIds, activeSourceIndex, matchChannels, onActiveChannelChange]
   );
 
   const activeSource = sources[activeSourceIndex];
