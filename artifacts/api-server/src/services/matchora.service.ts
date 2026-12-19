@@ -192,9 +192,9 @@ class MatchoraService {
   private negativeCache = new Map<number, CacheEntry<MatchoraSourceResponse>>();
   private inFlightRequests = new Map<number, Promise<MatchoraSourceResponse>>();
 
-  private static readonly TTL_LIVE_MS = 15 * 1000;       // 15s for live list
-  private static readonly TTL_SCHEDULE_MS = 180 * 1000;  // 3m for schedule
-  private static readonly TTL_DETAIL_LIVE_MS = 10 * 1000; // 10s for live event detail
+  private static readonly TTL_LIVE_MS = 10 * 1000;       // 10s for live list
+  private static readonly TTL_SCHEDULE_MS = 120 * 1000;  // 2m for schedule
+  private static readonly TTL_DETAIL_LIVE_MS = 5 * 1000; // 5s for live event detail
   private static readonly TTL_NEGATIVE_MS = 10 * 1000;   // 10s for no match found (short to retry quickly)
 
   /**
@@ -401,7 +401,7 @@ class MatchoraService {
       return false;
     };
 
-    const getChannelScore = (ch: MatchoraChannel): number => {
+    const getChannelScore = (ch: MatchoraChannel, idx: number): number => {
       const isBein = isBeinChannel(ch.name);
       const isArabic = isArabicChannel(ch);
       const isPlaying = ch.playing ? 1 : 0;
@@ -415,27 +415,29 @@ class MatchoraService {
         (ch.name || "").includes("عرب");
 
       if (isBein && isArabic) {
-        score += 5000;
-        if (isExplicitArabic) score += 2000;
+        score += 50000;
+        if (isExplicitArabic) score += 20000;
       }
-      // 2. SECOND PRIORITY: Other Arabic commentary (SSC, Alkass, AD Sports, etc.)
+      // 2. SECOND PRIORITY: Other Arabic commentary (Thmanyah, SSC, Alkass, AD Sports, etc.)
       else if (isArabic) {
-        score += 3000;
-        if (isExplicitArabic) score += 1000;
+        score += 30000;
+        if (isExplicitArabic) score += 10000;
       }
       // 3. THIRD PRIORITY: beIN Sports foreign channels (English, French, etc.)
       else if (isBein) {
-        score += 1500;
+        score += 15000;
       }
       // 4. Other channels
       else {
-        score += 500;
+        score += 5000;
       }
 
-      // Bonus points for playing status, HD quality, and viewers
-      if (isPlaying) score += 200;
-      if (isHD) score += 50;
-      if (ch.watching && ch.watching > 0) score += Math.min(50, Math.floor(ch.watching / 5));
+      // Rank within the same tier by actual viewer count first (prevents picking a 24/7 highlights loop over the real match feed)
+      if (ch.watching && ch.watching > 0) score += Math.min(2000, ch.watching * 30);
+      // Primary Matchora channel (index 0, which /embed/match/{id} selects) gets priority over secondary channels
+      if (idx === 0) score += 40;
+      if (isPlaying) score += 15;
+      if (isHD) score += 10;
 
       return score;
     };
@@ -464,28 +466,19 @@ class MatchoraService {
       return clean;
     };
 
-    const anyChannelsPlaying = event.channels.some((ch) => ch.playing);
-
-    // Filter valid channels - exclude dead ones, and exclude inactive channels if other channels are playing
-    // This prevents picking inactive 24/7 channels showing a different match!
-    let valid = event.channels
-      .filter((ch) => {
-        if (!isValidMatchoraEmbedUrl(ch.embed_url) || ch.dead) return false;
-        if (anyChannelsPlaying && ch.playing === false) return false;
-        return true;
-      })
-      .sort((a, b) => getChannelScore(b) - getChannelScore(a));
-
-    if (valid.length === 0) {
-      valid = event.channels
-        .filter((ch) => isValidMatchoraEmbedUrl(ch.embed_url) && !ch.dead)
-        .sort((a, b) => getChannelScore(b) - getChannelScore(a));
-    }
+    // Keep ALL non-dead channels with valid URLs (never drop channels with playing=false,
+    // because Matchora's primary live match channel often has more viewers while playing=false
+    // and a secondary channel has playing=true showing highlights/studio).
+    const valid = event.channels
+      .map((ch, idx) => ({ ch, idx }))
+      .filter(({ ch }) => isValidMatchoraEmbedUrl(ch.embed_url) && !ch.dead)
+      .sort((a, b) => getChannelScore(b.ch, b.idx) - getChannelScore(a.ch, a.idx))
+      .map(({ ch }) => ch);
 
     if (valid.length === 0) return undefined;
 
-    // Check if any verified active Arabic channel exists
-    const arabicChannels = valid.filter((ch) => isArabicChannel(ch) && (ch.playing || !anyChannelsPlaying));
+    // Check if any valid Arabic channel exists
+    const arabicChannels = valid.filter((ch) => isArabicChannel(ch));
 
     // If an Arabic channel is verified playing, keep ONLY that one
     if (arabicChannels.length > 0) {
@@ -910,6 +903,18 @@ export function matchoraToFixture(event: MatchoraEvent): ApiFootballFixture {
           }
         }
       }
+    }
+
+    // If minute is not provided by provider, or lags >3 mins behind real kickoff elapsed time in 1H, sync it
+    if (
+      shortStatus === "1H" &&
+      elapsed !== null &&
+      extra === null &&
+      kickoffMs > 0 &&
+      elapsedMinutesSinceKickoff > elapsed + 3 &&
+      elapsedMinutesSinceKickoff <= 46
+    ) {
+      elapsed = Math.min(45, Math.floor(elapsedMinutesSinceKickoff));
     }
 
     // If minute is not provided by provider, estimate exact minute from kickoff time

@@ -6,6 +6,7 @@ import { resolveMatchStadium, isBrazilianMatch, type TeamFormResult, type H2HRes
 import {
   fetchCompetitionMatchesDirectFromEspn,
   fetchFixturesByDateDirectFromEspn,
+  fetchLiveClockDirectFromEspn,
   fetchMatchDetailsDirectFromEspn,
   fetchMatchEventsDirectFromEspn,
   fetchMatchFormAndH2HDirectFromEspn,
@@ -704,7 +705,9 @@ export async function loadRemoteData(): Promise<{
   teams: Team[];
   competitions: Competition[];
 }> {
-  // 1. Fetch live matches and today's fixtures from API-Football
+  // 1. Fetch live matches, today's fixtures, and direct browser ESPN live clock in parallel
+  const todayStr = getMoroccoDateOnly(new Date());
+  const espnTodayPromise = fetchFixturesByDateDirectFromEspn(todayStr).catch(() => [] as Match[]);
   let liveFixtures: ApiFootballFixtureRaw[] = [];
   let todayFixtures: ApiFootballFixtureRaw[] = [];
   let lastError: Error | null = null;
@@ -855,6 +858,31 @@ export async function loadRemoteData(): Promise<{
 
   const normalizedMatches: Match[] = streamFixtures.map(normalizeApiFootballFixture);
 
+  // Sync live minutes & scores directly with ESPN in the browser (bypasses Matchora clock lag)
+  try {
+    const espnToday = await espnTodayPromise;
+    if (espnToday.length > 0) {
+      for (const m of normalizedMatches) {
+        const mh = normTeam(m.homeName || m.home);
+        const ma = normTeam(m.awayName || m.away);
+        const espnMatch = espnToday.find((em) => {
+          const eh = normTeam(em.homeName || em.home);
+          const ea = normTeam(em.awayName || em.away);
+          return Boolean(mh && ma && eh && ea && ((mh === eh && ma === ea) || (mh === ea && ma === eh)));
+        });
+        if (espnMatch && (espnMatch.status === 'live' || espnMatch.status === 'finished')) {
+          const direct = normTeam(espnMatch.homeName || espnMatch.home) === mh;
+          m.status = espnMatch.status;
+          if (espnMatch.minute) m.minute = espnMatch.minute;
+          m.homeScore = direct ? espnMatch.homeScore : espnMatch.awayScore;
+          m.awayScore = direct ? espnMatch.awayScore : espnMatch.homeScore;
+        }
+      }
+    }
+  } catch {
+    // non-fatal
+  }
+
   // Extract unique teams
   const teamsMap = new Map<string, Team>();
   streamFixtures.forEach((f, idx) => {
@@ -986,14 +1014,20 @@ export async function loadFixturesByDate(date: string): Promise<Match[]> {
 
       const h = normTeam(m.homeName || m.home);
       const a = normTeam(m.awayName || m.away);
-      const exists = merged.some((ex) => {
+      const existing = merged.find((ex) => {
         if (String(ex.id) === String(m.id)) return true;
         const exH = normTeam(ex.homeName || ex.home);
         const exA = normTeam(ex.awayName || ex.away);
         return Boolean(h && a && exH && exA && ((h === exH && a === exA) || (h === exA && a === exH)));
       });
-      if (!exists) {
+      if (!existing) {
         merged.push(m);
+      } else if (m.status === 'live' || m.status === 'finished') {
+        const direct = normTeam(existing.homeName || existing.home) === h;
+        existing.status = m.status;
+        if (m.minute) existing.minute = m.minute;
+        existing.homeScore = direct ? m.homeScore : m.awayScore;
+        existing.awayScore = direct ? m.awayScore : m.homeScore;
       }
     }
 
@@ -1114,10 +1148,41 @@ export async function loadRealMatchStatistics(matchId: string | number): Promise
  * Loads a match from the backend, falling back to a direct browser ESPN lookup
  * (Railway IPs are blocked by ESPN, so ESPN-only matches would otherwise 404).
  */
-export async function loadMatchDetailsWithFallback(matchId: string | number): Promise<Match | null> {
+export async function loadMatchDetailsWithFallback(
+  matchId: string | number,
+  hint?: { homeName?: string; awayName?: string; rawDate?: string }
+): Promise<Match | null> {
   const raw = await loadRealMatchDetails(matchId);
-  if (raw) return normalizeApiFootballFixture(raw);
-  return fetchMatchDetailsDirectFromEspn(matchId).catch(() => null);
+  const baseMatch = raw
+    ? normalizeApiFootballFixture(raw)
+    : await fetchMatchDetailsDirectFromEspn(matchId).catch(() => null);
+
+  if (!baseMatch) return null;
+
+  const homeParam = hint?.homeName || baseMatch.homeName || baseMatch.home;
+  const awayParam = hint?.awayName || baseMatch.awayName || baseMatch.away;
+  const dateParam = hint?.rawDate || baseMatch.rawDate;
+
+  if (homeParam && awayParam) {
+    const liveClock = await fetchLiveClockDirectFromEspn({
+      matchId,
+      homeName: homeParam,
+      awayName: awayParam,
+      rawDate: dateParam,
+    }).catch(() => null);
+
+    if (liveClock && (liveClock.status === 'live' || liveClock.status === 'finished')) {
+      return {
+        ...baseMatch,
+        status: liveClock.status,
+        minute: liveClock.minute || baseMatch.minute,
+        homeScore: liveClock.homeScore,
+        awayScore: liveClock.awayScore,
+      };
+    }
+  }
+
+  return baseMatch;
 }
 
 export async function loadMatchCommentator(params: {

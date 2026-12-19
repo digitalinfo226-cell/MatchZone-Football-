@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from 'react';
-import { Maximize2, RefreshCw, Radio, Loader2, AlertTriangle } from 'lucide-react';
+import { Loader2, AlertTriangle } from 'lucide-react';
 import { API_BASE } from '@/lib/api';
 
 export interface IframePlayerProps {
@@ -11,10 +11,8 @@ export interface IframePlayerProps {
 
 export function IframePlayer({ src, title, onError, 
   onSwitchNext }: IframePlayerProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [loading, setLoading] = useState(true);
-  const [key, setKey] = useState(0);
 
   useEffect(() => {
     setLoading(true);
@@ -95,24 +93,8 @@ export function IframePlayer({ src, title, onError,
     );
   }
 
-  const handleFullscreen = () => {
-    if (containerRef.current) {
-      if (document.fullscreenElement) {
-        document.exitFullscreen();
-      } else {
-        containerRef.current.requestFullscreen().catch(() => {});
-      }
-    }
-  };
-
-  const handleReload = () => {
-    setLoading(true);
-    setKey((k) => k + 1);
-  };
-
   return (
     <div
-      ref={containerRef}
       style={{
         position: 'relative',
         width: '100%',
@@ -145,79 +127,6 @@ export function IframePlayer({ src, title, onError,
         </div>
       )}
 
-      {/* Live indicator */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 12,
-          left: 12,
-          zIndex: 20,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
-          background: 'rgba(0,0,0,0.7)',
-          backdropFilter: 'blur(6px)',
-          padding: '5px 10px',
-          borderRadius: 20,
-          border: '1px solid rgba(255,255,255,0.1)',
-        }}
-      >
-        <Radio size={11} style={{ color: '#ef4444' }} />
-        <span style={{ fontSize: 11, fontWeight: 700, color: '#fff', letterSpacing: '0.08em' }}>LIVE</span>
-      </div>
-
-      {/* Controls overlay */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 12,
-          right: 12,
-          zIndex: 20,
-          display: 'flex',
-          gap: 6,
-          alignItems: 'center',
-        }}
-      >
-        <button
-          onClick={handleReload}
-          title="Reload stream"
-          style={{
-            background: 'rgba(0,0,0,0.7)',
-            backdropFilter: 'blur(6px)',
-            border: '1px solid rgba(255,255,255,0.1)',
-            borderRadius: 8,
-            width: 34,
-            height: 34,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            color: '#fff',
-          }}
-        >
-          <RefreshCw size={15} />
-        </button>
-        <button
-          onClick={handleFullscreen}
-          title="Fullscreen"
-          style={{
-            background: 'rgba(0,0,0,0.7)',
-            backdropFilter: 'blur(6px)',
-            border: '1px solid rgba(255,255,255,0.1)',
-            borderRadius: 8,
-            width: 34,
-            height: 34,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            cursor: 'pointer',
-            color: '#fff',
-          }}
-        >
-          <Maximize2 size={15} />
-        </button>
-      </div>
-
       {/* Responsive Video Player Iframe */}
       {(() => {
         const isMatchoraUrl = /matchora\.(?:to|pro|com|me|live|cyou|st)/i.test(src);
@@ -227,7 +136,7 @@ export function IframePlayer({ src, title, onError,
 
         return (
           <iframe
-            key={`${key}-${finalPlayerSrc}`}
+            key={finalPlayerSrc}
             ref={iframeRef}
             src={finalPlayerSrc}
             title={title || 'Live Stream'}

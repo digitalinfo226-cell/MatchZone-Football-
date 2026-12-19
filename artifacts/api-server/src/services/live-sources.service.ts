@@ -229,7 +229,7 @@ export async function getLiveSourcesForMatch(
     if (directEvent && Array.isArray(directEvent.channels) && directEvent.channels.length > 0) {
       matchChannels = directEvent.channels
         .filter((c) => !c.dead)
-        .sort((a, b) => Number(Boolean(b.playing)) - Number(Boolean(a.playing)) || (b.watching || 0) - (a.watching || 0))
+        .sort((a, b) => (b.watching || 0) - (a.watching || 0) || Number(Boolean(b.playing)) - Number(Boolean(a.playing)))
         .map((c) => ({
           id: String(c.id),
           name: c.name,

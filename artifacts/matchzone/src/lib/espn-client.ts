@@ -625,6 +625,12 @@ function mapEspnEventToMatch(
 
   const state = comp.status?.type?.state || 'pre';
   const completed = Boolean(comp.status?.type?.completed);
+  const typeName = comp.status?.type?.name || '';
+  const shortDetail = comp.status?.type?.shortDetail || '';
+  const isHalftime =
+    typeName === 'STATUS_HALFTIME' ||
+    shortDetail.toUpperCase() === 'HT' ||
+    comp.status?.displayClock === 'HT';
   const startIso = ev.date || comp.date || new Date().toISOString();
   const startMs = new Date(startIso).getTime();
   const status: 'live' | 'upcoming' | 'finished' =
@@ -653,7 +659,7 @@ function mapEspnEventToMatch(
     homeScore: status === 'upcoming' ? 0 : parseInt(homeC.score || '0', 10) || 0,
     awayScore: status === 'upcoming' ? 0 : parseInt(awayC.score || '0', 10) || 0,
     status,
-    minute: status === 'live' ? comp.status?.displayClock || 'LIVE' : status === 'finished' ? 'FT' : '',
+    minute: status === 'live' ? (isHalftime ? 'إستراحة' : comp.status?.displayClock || 'LIVE') : status === 'finished' ? 'FT' : '',
     time: kickoffTime,
     kickoffTime,
     rawDate: startIso,
@@ -673,7 +679,7 @@ export async function fetchFixturesByDateDirectFromEspn(dateStr: string): Promis
 
   const cached = ESPN_DATE_MATCHES_CACHE.get(dateStr);
   const todayStr = new Date().toISOString().slice(0, 10);
-  const ttl = dateStr === todayStr ? 2 * 60 * 1000 : CACHE_10M;
+  const ttl = dateStr === todayStr ? 12 * 1000 : CACHE_10M;
   if (cached && Date.now() < cached.expiresAt) return cached.data;
 
   try {
@@ -917,6 +923,99 @@ export async function fetchMatchRealMetaDirectFromEspn(params: {
 
   ESPN_MATCH_META_CACHE.set(cacheKey, { data: result, expiresAt: Date.now() + 5 * 60 * 1000 });
   return result;
+}
+
+export interface LiveClockSnapshot {
+  status: 'live' | 'upcoming' | 'finished';
+  minute: string;
+  homeScore: number;
+  awayScore: number;
+}
+
+const ESPN_LIVE_CLOCK_CACHE = new Map<string, { data: LiveClockSnapshot; expiresAt: number }>();
+
+/**
+ * Fetches exact real-time match minute, status, and score directly from ESPN (10s TTL).
+ * Ensures the minute badge matches the live broadcast even when Matchora lags behind.
+ */
+export async function fetchLiveClockDirectFromEspn(params: {
+  matchId?: string | number;
+  homeName?: string;
+  awayName?: string;
+  rawDate?: string;
+}): Promise<LiveClockSnapshot | null> {
+  if (!params.homeName || !params.awayName) return null;
+  const cacheKey = `${params.matchId || ''}::${normClub(params.homeName)}::${normClub(params.awayName)}`;
+  const cached = ESPN_LIVE_CLOCK_CACHE.get(cacheKey);
+  if (cached && Date.now() < cached.expiresAt) return cached.data;
+
+  try {
+    const baseMs = params.rawDate ? new Date(params.rawDate).getTime() : Date.now();
+    const safeBase = Number.isNaN(baseMs) ? Date.now() : baseMs;
+    const dates = Array.from(
+      new Set([0, -1].map((offset) => new Date(safeBase + offset * 86400000).toISOString().slice(0, 10).replace(/-/g, '')))
+    );
+
+    const responses = await Promise.allSettled(
+      dates.map((ymd) =>
+        fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/scoreboard?dates=${ymd}`, {
+          signal: AbortSignal.timeout(4500),
+        }).then((r) => (r.ok ? r.json() : null))
+      )
+    );
+
+    for (const r of responses) {
+      if (r.status !== 'fulfilled' || !r.value) continue;
+      for (const ev of (r.value as any).events || []) {
+        const comp = ev.competitions?.[0];
+        const competitors = comp?.competitors || [];
+        if (competitors.length < 2) continue;
+
+        const c0 = competitors[0]?.team?.displayName || competitors[0]?.team?.name || '';
+        const c1 = competitors[1]?.team?.displayName || competitors[1]?.team?.name || '';
+
+        const direct = teamsRoughlyMatch(c0, params.homeName) && teamsRoughlyMatch(c1, params.awayName);
+        const swapped = teamsRoughlyMatch(c0, params.awayName) && teamsRoughlyMatch(c1, params.homeName);
+        if (!direct && !swapped) continue;
+
+        const homeComp = direct ? competitors[0] : competitors[1];
+        const awayComp = direct ? competitors[1] : competitors[0];
+        const state = comp.status?.type?.state || 'pre';
+        const completed = Boolean(comp.status?.type?.completed);
+        const startMs = new Date(ev.date || comp.date || Date.now()).getTime();
+        const typeName = comp.status?.type?.name || '';
+        const shortDetail = comp.status?.type?.shortDetail || '';
+        const isHalftime =
+          typeName === 'STATUS_HALFTIME' ||
+          shortDetail.toUpperCase() === 'HT' ||
+          comp.status?.displayClock === 'HT';
+
+        const status: 'live' | 'upcoming' | 'finished' =
+          startMs > Date.now() ? 'upcoming' : state === 'in' ? 'live' : completed || state === 'post' ? 'finished' : 'upcoming';
+
+        const snapshot: LiveClockSnapshot = {
+          status,
+          minute:
+            status === 'live'
+              ? isHalftime
+                ? 'إستراحة'
+                : comp.status?.displayClock || 'LIVE'
+              : status === 'finished'
+              ? 'FT'
+              : '',
+          homeScore: status === 'upcoming' ? 0 : parseInt(homeComp?.score || '0', 10) || 0,
+          awayScore: status === 'upcoming' ? 0 : parseInt(awayComp?.score || '0', 10) || 0,
+        };
+
+        ESPN_LIVE_CLOCK_CACHE.set(cacheKey, { data: snapshot, expiresAt: Date.now() + 10 * 1000 });
+        return snapshot;
+      }
+    }
+  } catch {
+    // non-fatal
+  }
+
+  return null;
 }
 
 // ============================================================

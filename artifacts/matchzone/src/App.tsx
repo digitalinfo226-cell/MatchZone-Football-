@@ -3371,10 +3371,14 @@ function MatchDetailsPage() {
 
   const matchedFromContext = matches.find((item) => String(item.id) === String(id));
 
-  // Fetch real-time fresh match data from API (falls back to direct ESPN in the browser)
+  // Fetch real-time fresh match data from API + live ESPN clock (10s polling)
   const fetchFreshMatch = useCallback(() => {
     if (!id) return;
-    loadMatchDetailsWithFallback(id)
+    loadMatchDetailsWithFallback(id, {
+      homeName: matchedFromContext?.homeName,
+      awayName: matchedFromContext?.awayName,
+      rawDate: matchedFromContext?.rawDate,
+    })
       .then((m) => {
         if (m) {
           setDirectMatch(m);
@@ -3383,13 +3387,17 @@ function MatchDetailsPage() {
       .catch((err) => {
         console.warn('[MatchDetailsPage] Live match poll error:', err);
       });
-  }, [id]);
+  }, [id, matchedFromContext?.homeName, matchedFromContext?.awayName, matchedFromContext?.rawDate]);
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
     if (!id) return;
     setFetchingDirect(!matchedFromContext);
-    loadMatchDetailsWithFallback(id)
+    loadMatchDetailsWithFallback(id, {
+      homeName: matchedFromContext?.homeName,
+      awayName: matchedFromContext?.awayName,
+      rawDate: matchedFromContext?.rawDate,
+    })
       .then((m) => {
         if (m) {
           setDirectMatch(m);
@@ -3397,8 +3405,8 @@ function MatchDetailsPage() {
       })
       .finally(() => setFetchingDirect(false));
 
-    // Poll every 15s so scores and elapsed minutes update in real time with the live stream
-    const pollTimer = setInterval(fetchFreshMatch, 15000);
+    // Poll every 10s so scores and elapsed minutes stay synced in real time with the live broadcast
+    const pollTimer = setInterval(fetchFreshMatch, 10000);
     return () => clearInterval(pollTimer);
   }, [id, fetchFreshMatch]);
 
@@ -3966,14 +3974,24 @@ function WatchPage() {
 
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    if (!matchedFromContext && id) {
-      loadRealMatchDetails(id).then((raw) => {
-        if (raw) setDirectMatch(normalizeApiFootballFixture(raw));
-      });
-    }
-  }, [id, matchedFromContext]);
+    if (!id) return;
+    const syncWatchMatch = () => {
+      loadMatchDetailsWithFallback(id, {
+        homeName: matchedFromContext?.homeName,
+        awayName: matchedFromContext?.awayName,
+        rawDate: matchedFromContext?.rawDate,
+      })
+        .then((m) => {
+          if (m) setDirectMatch(m);
+        })
+        .catch(() => {});
+    };
+    syncWatchMatch();
+    const timer = setInterval(syncWatchMatch, 10000);
+    return () => clearInterval(timer);
+  }, [id, matchedFromContext?.homeName, matchedFromContext?.awayName, matchedFromContext?.rawDate]);
 
-  const match = matchedFromContext || directMatch;
+  const match = directMatch || matchedFromContext;
 
   const homeTeam = teams.find((t) => t.id === match?.home);
   const awayTeam = teams.find((t) => t.id === match?.away);
