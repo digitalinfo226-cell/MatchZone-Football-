@@ -15,7 +15,7 @@ import {
   fetchStandingsDirectFromEspn,
 } from './espn-client';
 
-const DEFAULT_HOSTING_BACKEND = 'https://matchzone.up.railway.app/api';
+const DEFAULT_HOSTING_BACKEND = 'https://matchzone-mu.vercel.app/api';
 
 function resolveApiBase(): string {
   const configured = typeof import.meta !== 'undefined' ? import.meta.env?.VITE_API_BASE_URL : undefined;

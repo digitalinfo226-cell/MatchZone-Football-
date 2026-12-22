@@ -5,10 +5,20 @@
   "buildCommand": "pnpm run build:vercel",
   "outputDirectory": "public-vercel",
   "functions": {
-    "api/[...route].mjs": {
+    "api/index.mjs": {
       "maxDuration": 30,
       "memory": 512,
       "includeFiles": "api/_server/**"
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "/api/index?__path=/$1"
+    },
+    {
+      "source": "/api",
+      "destination": "/api/index?__path=/"
+    }
+  ]
 }

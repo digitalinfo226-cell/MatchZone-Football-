@@ -27,7 +27,7 @@ jobs:
 
       - name: Build frontend for Firebase Hosting
         env:
-          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || 'https://matchzone.up.railway.app/api' }}
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || 'https://matchzone-mu.vercel.app/api' }}
         run: pnpm run build:firebase
 
       - name: Deploy to Firebase Hosting
