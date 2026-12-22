@@ -143,6 +143,11 @@ const schemaStatements = [
 export let isDatabaseConnected = false;
 
 export async function initializeDatabase() {
+  const isServerless = Boolean(process.env.FUNCTION_TARGET || process.env.K_SERVICE);
+  if (isServerless && (databaseUrl.hostname === "localhost" || databaseUrl.hostname === "127.0.0.1")) {
+    isDatabaseConnected = false;
+    return;
+  }
   try {
     for (const statement of schemaStatements) {
       await pool.query(statement);

@@ -15,23 +15,7 @@ import {
   fetchStandingsDirectFromEspn,
 } from './espn-client';
 
-const DEFAULT_FIREBASE_BACKEND = 'https://matchzone.up.railway.app/api';
-
-function resolveApiBase(): string {
-  const configured = typeof import.meta !== 'undefined' ? import.meta.env?.VITE_API_BASE_URL : undefined;
-  if (configured && String(configured).trim()) {
-    return String(configured).trim().replace(/\/+$/, '');
-  }
-  if (typeof window !== 'undefined') {
-    const host = window.location.hostname.toLowerCase();
-    if (host.endsWith('.web.app') || host.endsWith('.firebaseapp.com')) {
-      return DEFAULT_FIREBASE_BACKEND;
-    }
-  }
-  return '/api';
-}
-
-export const API_BASE = resolveApiBase();
+export const API_BASE = ((typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) || '/api').replace(/\/+$/, '');
 const TOKEN_KEY = 'matchzone-token';
 const USER_KEY = 'matchzone-user';
 

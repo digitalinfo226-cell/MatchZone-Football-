@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import type { Request } from "express";
 import { listAllUsers } from "../models/user.model";
@@ -65,7 +66,10 @@ interface AnalyticsStoreData {
   accounts: Record<string, TrackedUserAccount>;
 }
 
-const DATA_DIR = path.resolve(process.cwd(), "data");
+const isServerlessRuntime = Boolean(process.env.FUNCTION_TARGET || process.env.K_SERVICE);
+const DATA_DIR = isServerlessRuntime
+  ? path.join(os.tmpdir(), "matchzone-data")
+  : path.resolve(process.cwd(), "data");
 const STORE_PATH = path.join(DATA_DIR, "analytics-store.json");
 const MAX_RECENT_VISITS = 80;
 const ONLINE_WINDOW_MS = 5 * 60 * 1000; // 5 minutes

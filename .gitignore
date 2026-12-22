@@ -62,3 +62,5 @@ data/analytics-store.json
 # Firebase CLI local cache & logs
 .firebase/
 firebase-debug*.log
+functions/lib/
+functions/node_modules/
