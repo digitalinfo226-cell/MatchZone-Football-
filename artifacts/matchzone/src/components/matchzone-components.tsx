@@ -4,7 +4,6 @@ import { Link, useLocation } from 'wouter';
 import {
   CalendarDays,
   ChevronRight,
-  CircleUserRound,
   Clock,
   Clock3,
   Heart,
@@ -437,75 +436,6 @@ export function Header() {
   );
 }
 
-export function MobileNavigation() {
-  const [location] = useLocation();
-  const { user } = useAuth();
-
-  return (
-    <nav className="mobile-nav" aria-label="التنقل بالهاتف">
-      <Link
-        href="/"
-        className={`mobile-link ${location === '/' ? 'active' : ''}`}
-        data-testid="link-mobile-home"
-      >
-        <Home size={18} />
-        <span>الرئيسية</span>
-      </Link>
-
-      <Link
-        href="/live"
-        className={`mobile-link ${location === '/live' ? 'active' : ''}`}
-        data-testid="link-mobile-live"
-      >
-        <Radio size={18} />
-        <span>مباشر</span>
-      </Link>
-
-      <Link
-        href="/matches"
-        className={`mobile-link ${location === '/matches' ? 'active' : ''}`}
-        data-testid="link-mobile-matches"
-      >
-        <CalendarDays size={18} />
-        <span>المباريات</span>
-      </Link>
-
-      <Link
-        href="/favorites"
-        className={`mobile-link ${location === '/favorites' ? 'active' : ''}`}
-        data-testid="link-mobile-favorites"
-      >
-        <Heart size={18} />
-        <span>المفضلة</span>
-      </Link>
-
-      <Link
-        href={user ? '/profile' : '/login'}
-        className={`mobile-link ${location === '/profile' || location === '/login' || location === '/register' ? 'active' : ''}`}
-        data-testid="link-mobile-profile"
-      >
-        {user ? (
-          user.avatarUrl ? (
-            <img
-              src={user.avatarUrl}
-              alt={user.displayName || user.email}
-              className="mobile-nav-avatar"
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <div className="mobile-nav-avatar-fallback">
-              {(user.displayName || user.email || 'H')[0].toUpperCase()}
-            </div>
-          )
-        ) : (
-          <CircleUserRound size={18} />
-        )}
-        <span>حسابي</span>
-      </Link>
-    </nav>
-  );
-}
-
 export function Footer() {
   return (
     <footer className="app-footer" data-testid="app-footer">
@@ -662,7 +592,6 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Header />
       <main>{children}</main>
       <Footer />
-      <MobileNavigation />
     </div>
   );
 }

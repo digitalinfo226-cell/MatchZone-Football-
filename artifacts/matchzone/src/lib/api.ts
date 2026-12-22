@@ -1,7 +1,7 @@
 import type { Competition, Match, Team } from './mock-data';
 import { SUPPORTED_COMPETITIONS } from './competitions.config';
 import { getArabicTeamName } from './arabic-helpers';
-import { formatCompetitionInfo, normalizeCompetitionName } from './competitions-map';
+import { formatCompetitionInfo, isSupportedScheduleCompetition, normalizeCompetitionName } from './competitions-map';
 import { resolveMatchStadium, isBrazilianMatch, type TeamFormResult, type H2HResult } from './match-details-helpers';
 import {
   fetchCompetitionMatchesDirectFromEspn,
@@ -925,21 +925,22 @@ export async function loadRemoteData(): Promise<{
   });
 
   allFixtures.forEach((f) => {
+    if (
+      !isSupportedScheduleCompetition({
+        id: f.league.id,
+        name: f.league.name,
+        country: f.league.country,
+        homeName: f.teams?.home?.name,
+        awayName: f.teams?.away?.name,
+      })
+    ) {
+      return;
+    }
     const compId = String(f.league.id);
     const existing = compsMap.get(compId);
     if (existing) {
       if (f.league.logo) existing.logoUrl = f.league.logo;
       existing.matches = allFixtures.filter((item) => String(item.league.id) === compId).length;
-    } else {
-      compsMap.set(compId, {
-        id: compId,
-        name: f.league.name,
-        short: f.league.name.slice(0, 3).toUpperCase(),
-        country: f.league.country || 'International',
-        matches: allFixtures.filter((item) => String(item.league.id) === compId).length,
-        accent: '#10b981',
-        logoUrl: f.league.logo,
-      });
     }
   });
 
@@ -996,14 +997,32 @@ export async function loadFixturesByDate(date: string): Promise<Match[]> {
         .then((res) => {
           const fixtures = res?.fixtures;
           if (!fixtures || !Array.isArray(fixtures)) return [] as Match[];
-          let filtered = fixtures.filter(isMajorCompetitionRaw);
-          if (filtered.length === 0 && fixtures.length > 0) {
-            filtered = fixtures;
-          }
-          return filtered.map(normalizeApiFootballFixture);
+          return fixtures
+            .map(normalizeApiFootballFixture)
+            .filter((m) =>
+              isSupportedScheduleCompetition({
+                id: m.competitionId,
+                name: m.competitionName,
+                country: m.competitionCountry,
+                homeName: m.homeName || m.home,
+                awayName: m.awayName || m.away,
+              })
+            );
         })
         .catch(() => [] as Match[]),
-      fetchFixturesByDateDirectFromEspn(date).catch(() => [] as Match[]),
+      fetchFixturesByDateDirectFromEspn(date)
+        .then((list) =>
+          list.filter((m) =>
+            isSupportedScheduleCompetition({
+              id: m.competitionId,
+              name: m.competitionName,
+              country: m.competitionCountry,
+              homeName: m.homeName || m.home,
+              awayName: m.awayName || m.away,
+            })
+          )
+        )
+        .catch(() => [] as Match[]),
     ]);
 
     const merged: Match[] = [];

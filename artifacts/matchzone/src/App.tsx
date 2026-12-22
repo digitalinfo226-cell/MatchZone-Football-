@@ -60,7 +60,7 @@ import { IframePlayer } from '@/components/IframePlayer';
 import { LiveSources } from '@/components/LiveSources';
 import { AuthRequiredModal } from '@/components/AuthRequiredModal';
 import { ArticleReader, cacheArticleForNavigation, getCachedArticle } from '@/components/ArticleReader';
-import { formatCompetitionInfo, normalizeCompetitionName, resolveTeamLogo } from '@/lib/competitions-map';
+import { formatCompetitionInfo, isSupportedScheduleCompetition, normalizeCompetitionName, resolveTeamLogo } from '@/lib/competitions-map';
 import { fetchMatchRealMetaDirectFromEspn, type RealMatchMeta } from '@/lib/espn-client';
 import {
   resolveMatchStadium,
@@ -1214,6 +1214,18 @@ function MatchesPage() {
   const filtered = useMemo(() => {
     return candidateMatches
       .filter((match) => {
+        if (
+          !isSupportedScheduleCompetition({
+            id: match.competitionId,
+            name: match.competitionName,
+            country: match.competitionCountry,
+            homeName: match.homeName || match.home,
+            awayName: match.awayName || match.away,
+          })
+        ) {
+          return false;
+        }
+
         const homeTeam = teams.find((t) => t.id === match.home);
         const awayTeam = teams.find((t) => t.id === match.away);
         const home = (match.homeName || homeTeam?.name || '').toLowerCase();
@@ -1558,7 +1570,7 @@ function MatchesPage() {
             <Button
               variant="secondary"
               onClick={() => {
-                setSelectedDate('all');
+                setSelectedDate(getMoroccoDateOnly(new Date()));
                 setActiveStatus('All');
                 setSearchQuery('');
                 setLocation('/matches');
@@ -2091,10 +2103,14 @@ function CompetitionsPage() {
       compsMap.set(String(sc.id), sc);
     }
     for (const comp of competitions) {
-      compsMap.set(String(comp.id), {
-        ...comp,
-        logoUrl: comp.logoUrl || compsMap.get(String(comp.id))?.logoUrl,
-      });
+      const existing = compsMap.get(String(comp.id));
+      if (existing) {
+        compsMap.set(String(comp.id), {
+          ...existing,
+          logoUrl: comp.logoUrl || existing.logoUrl,
+          matches: comp.matches ?? existing.matches,
+        });
+      }
     }
 
     const priorityMap = new Map<number, number>();

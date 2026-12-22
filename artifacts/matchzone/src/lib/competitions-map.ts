@@ -8,6 +8,8 @@
  * 4. Never invent fake names or random translations.
  */
 
+import { SUPPORTED_COMPETITIONS } from './competitions.config';
+
 export interface FormattedCompetition {
   competitionName: string;
   competitionCountry: string;
@@ -1466,4 +1468,132 @@ export function resolveMatchBroadcaster(params: {
 
   // Default international / high profile
   return 'beIN Sports 1 HD';
+}
+
+const SUPPORTED_COMPETITION_NAMES_NORM = new Set<string>(
+  SUPPORTED_COMPETITIONS.filter((c) => c.active).flatMap((c) => [
+    normalizeCompetitionName(c.arabicName),
+    normalizeCompetitionName(
+      formatCompetitionInfo({
+        id: c.id,
+        name: c.name,
+        country: c.country,
+      }).competitionName
+    ),
+  ])
+);
+
+const BRAZILIAN_CLUB_TOKENS = [
+  'flamengo', 'palmeiras', 'corinthians', 'sao paulo', 'são paulo', 'santos',
+  'fluminense', 'botafogo', 'gremio', 'grêmio', 'internacional', 'cruzeiro',
+  'atletico mineiro', 'atlético mineiro', 'vasco da gama', 'bahia', 'fortaleza',
+  'athletico paranaense', 'athletico-pr', 'bragantino', 'cuiaba', 'cuiabá',
+  'juventude', 'criciuma', 'criciúma', 'vitoria', 'vitória', 'goianiense',
+  'mirassol', 'ceara', 'ceará', 'sport recife', 'chapecoense', 'coritiba', 'remo',
+  'فلامنغو', 'بالميراس', 'كورينثيانز', 'ساو باولو', 'سانتوس', 'فلومينينسي',
+  'بوتافوغو', 'غريميو', 'إنترناسيونال', 'كروزيرو', 'أتلتيكو مينيرو', 'فاسكو دا غاما',
+  'ميراسول', 'براغانتينو', 'ريمو',
+];
+
+const ASIAN_ACL_CLUB_TOKENS = [
+  'hilal', 'الهلال', 'sadd', 'السد', 'ittihad', 'الاتحاد', 'nassr', 'النصر',
+  'gamba', 'shanghai', 'buriram', 'kashima', 'ratchaburi', 'kyoto', 'daejeon',
+  'beijing', 'shorta', 'bengal', 'seeb', 'hussein', 'shabab al-ahli',
+];
+
+function looksLikeBrazilianFixture(homeName?: string, awayName?: string): boolean {
+  const combined = `${homeName || ''} ${awayName || ''}`.toLowerCase();
+  return BRAZILIAN_CLUB_TOKENS.some((t) => combined.includes(t));
+}
+
+function looksLikeAsianAclFixture(homeName?: string, awayName?: string): boolean {
+  const combined = `${homeName || ''} ${awayName || ''}`.toLowerCase();
+  return ASIAN_ACL_CLUB_TOKENS.some((t) => combined.includes(t));
+}
+
+/**
+ * Checks if a match/competition belongs strictly to the supported competitions
+ * shown in the Competitions schedule (SUPPORTED_COMPETITIONS).
+ */
+export function isSupportedScheduleCompetition(params: {
+  id?: string | number;
+  name?: string;
+  country?: string;
+  homeName?: string;
+  awayName?: string;
+}): boolean {
+  const rawName = (params.name || '').toLowerCase().trim();
+  const rawCountry = (params.country || '').toLowerCase().trim();
+  const idStr = params.id != null ? String(params.id).trim() : '';
+
+  // Reject women's, youth, friendlies, and lower-division competitions
+  if (
+    rawName.includes('women') || rawName.includes('woman') || rawName.includes('femenil') ||
+    rawName.includes('féminin') || rawName.includes('feminin') || rawName.includes('frauen') ||
+    rawName.includes('ladies') || rawName.includes('uwcl') || rawName.includes('youth') ||
+    /\bu-?1[5-9]\b|\bu-?2[0-3]\b/i.test(rawName) ||
+    rawName.includes('friendly') || rawName.includes('friendlies') ||
+    rawName.includes('efl trophy') || rawName.includes('league one') || rawName.includes('league two') ||
+    rawName.includes('championship') || rawName.includes('segunda') || rawName.includes('serie b') ||
+    rawName.includes('ligue 2') || rawName.includes('2. bundesliga')
+  ) {
+    return false;
+  }
+
+  // Reject Brazilian Serie A mistakenly tagged under Italian Serie A / Euro
+  if (
+    looksLikeBrazilianFixture(params.homeName, params.awayName) &&
+    (rawName.includes('serie a') || idStr === '135' || idStr === '4' || rawCountry.includes('italy') || rawCountry.includes('إيطاليا'))
+  ) {
+    return false;
+  }
+
+  // Disambiguate Asian Champions League clubs mistakenly tagged under UEFA Champions League
+  if (
+    looksLikeAsianAclFixture(params.homeName, params.awayName) &&
+    (idStr === '2' || rawName.includes('uefa champions') || rawName.includes('دوري أبطال أوروبا'))
+  ) {
+    return true; // Maps to AFC Champions League Elite / Two (IDs 17 / 18), both in SUPPORTED_COMPETITIONS
+  }
+
+  const info = formatCompetitionInfo({
+    id: params.id,
+    name: params.name,
+    country: params.country,
+  });
+
+  const normArabic = normalizeCompetitionName(info.competitionName);
+  if (!SUPPORTED_COMPETITION_NAMES_NORM.has(normArabic)) {
+    return false;
+  }
+
+  // Country guards for generic league names that exist in multiple countries
+  const isUnknownCountry = !rawCountry || rawCountry === 'international' || rawCountry === 'world' || rawCountry === 'دولي';
+
+  if (normArabic === normalizeCompetitionName('الدوري الإنجليزي الممتاز')) {
+    return isUnknownCountry || rawCountry.includes('england') || rawCountry.includes('إنجلترا') || rawCountry.includes('uk');
+  }
+  if (normArabic === normalizeCompetitionName('الدوري الإسباني')) {
+    return isUnknownCountry || rawCountry.includes('spain') || rawCountry.includes('إسبانيا');
+  }
+  if (normArabic === normalizeCompetitionName('الدوري الإيطالي')) {
+    return isUnknownCountry || rawCountry.includes('italy') || rawCountry.includes('إيطاليا');
+  }
+  if (normArabic === normalizeCompetitionName('الدوري الألماني')) {
+    return isUnknownCountry || rawCountry.includes('germany') || rawCountry.includes('ألمانيا');
+  }
+  if (normArabic === normalizeCompetitionName('الدوري الفرنسي')) {
+    return isUnknownCountry || rawCountry.includes('france') || rawCountry.includes('فرنسا');
+  }
+  if (normArabic === normalizeCompetitionName('كأس الرابطة الإنجليزية')) {
+    return (
+      isUnknownCountry ||
+      rawCountry.includes('england') ||
+      rawCountry.includes('إنجلترا') ||
+      rawName.includes('carabao') ||
+      rawName.includes('efl cup')
+    );
+  }
+
+  return true;
 }

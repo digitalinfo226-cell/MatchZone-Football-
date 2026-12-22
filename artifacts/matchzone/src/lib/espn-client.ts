@@ -580,6 +580,10 @@ function resolveEventCompetitionMeta(ev: any): { id: string; name: string; count
 
   if (q.includes('intercontinental')) return { id: '1168', name: 'FIFA Intercontinental Cup', country: 'World' };
   if (q.includes('club world cup') || q.includes('fifa.cwc')) return { id: '15', name: 'FIFA Club World Cup', country: 'World' };
+  if (q.includes('world cup') || q.includes('fifa.world')) return { id: '1', name: 'FIFA World Cup', country: 'World' };
+  if (q.includes('uefa euro') || q.includes('uefa.euro') || q.includes('european championship')) return { id: '4', name: 'UEFA Euro', country: 'Europe' };
+  if (q.includes('africa cup') || q.includes('afcon') || q.includes('caf.nations')) return { id: '6', name: 'Africa Cup of Nations', country: 'Africa' };
+  if (q.includes('nations league') || q.includes('uefa.nations')) return { id: '7', name: 'UEFA Nations League', country: 'Europe' };
   if (q.includes('copa del rey') || q.includes('esp.copa_del_rey')) return { id: '143', name: 'Copa del Rey', country: 'Spain' };
   if (q.includes('supercopa de espa') || q.includes('esp.super_cup')) return { id: '556', name: 'Supercopa de España', country: 'Spain' };
   if (q.includes('fa cup') || q.includes('eng.fa')) return { id: '45', name: 'FA Cup', country: 'England' };
@@ -587,9 +591,20 @@ function resolveEventCompetitionMeta(ev: any): { id: string; name: string; count
   if (q.includes('coppa italia') || q.includes('ita.coppa_italia')) return { id: '137', name: 'Coppa Italia', country: 'Italy' };
   if (q.includes('dfb-pokal') || q.includes('dfb pokal') || q.includes('ger.dfb_pokal')) return { id: '81', name: 'DFB-Pokal', country: 'Germany' };
   if (q.includes('coupe de france') || q.includes('fra.coupe_de_france')) return { id: '66', name: 'Coupe de France', country: 'France' };
+  if (q.includes('caf champions') || q.includes('caf.champions')) return { id: '12', name: 'CAF Champions League', country: 'Africa' };
+  if (q.includes('caf confederation') || q.includes('caf.confederation')) return { id: '20', name: 'CAF Confederation Cup', country: 'Africa' };
+  if (q.includes('afc champions league two') || q.includes('afc champions league 2')) return { id: '18', name: 'AFC Champions League Two', country: 'Asia' };
+  if (q.includes('afc champions') || q.includes('afc.champions')) return { id: '17', name: 'AFC Champions League Elite', country: 'Asia' };
   if (q.includes('champions league') || q.includes('uefa.champions')) return { id: '2', name: 'UEFA Champions League', country: 'Europe' };
   if (q.includes('europa league') || q.includes('uefa.europa')) return { id: '3', name: 'UEFA Europa League', country: 'Europe' };
   if (q.includes('conference league') || q.includes('uefa.europa.conf')) return { id: '848', name: 'UEFA Europa Conference League', country: 'Europe' };
+  if (q.includes('egypt') || q.includes('egy.1')) return { id: '233', name: 'Egyptian Premier League', country: 'Egypt' };
+  if (q.includes('qatar') || q.includes('qat.1')) return { id: '305', name: 'Qatar Stars League', country: 'Qatar' };
+  if (q.includes('uae') || q.includes('adnoc') || q.includes('uae.1')) return { id: '301', name: 'UAE Pro League', country: 'United Arab Emirates' };
+  if (q.includes('tunis') || q.includes('tun.1')) return { id: '202', name: 'Tunisian Ligue 1', country: 'Tunisia' };
+  if (q.includes('algeria') || q.includes('alg.1')) return { id: '186', name: 'Algerian Ligue 1', country: 'Algeria' };
+  if (q.includes('king cup') || q.includes('kings cup')) return { id: '308', name: 'King Cup', country: 'Saudi Arabia' };
+  if (q.includes('throne cup')) return { id: '201', name: 'Moroccan Throne Cup', country: 'Morocco' };
   if (q.includes('premier league') || q.includes('eng.1')) return { id: '39', name: 'Premier League', country: 'England' };
   if (q.includes('laliga') || q.includes('la liga') || q.includes('esp.1')) return { id: '140', name: 'La Liga', country: 'Spain' };
   if (q.includes('serie a') || q.includes('ita.1')) return { id: '135', name: 'Serie A', country: 'Italy' };
@@ -598,7 +613,8 @@ function resolveEventCompetitionMeta(ev: any): { id: string; name: string; count
   if (q.includes('saudi') || q.includes('ksa.1')) return { id: '307', name: 'Saudi Pro League', country: 'Saudi Arabia' };
   if (q.includes('botola') || q.includes('mar.1')) return { id: '200', name: 'Botola Pro', country: 'Morocco' };
 
-  return { id: linkSlug || '1', name: rawName || 'كرة القدم العالمية' };
+  const fallbackId = linkSlug || (rawName ? rawName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') : '') || 'other';
+  return { id: fallbackId, name: rawName || 'كرة القدم العالمية' };
 }
 
 function mapEspnEventToMatch(
