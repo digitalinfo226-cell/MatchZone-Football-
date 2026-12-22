@@ -3654,12 +3654,6 @@ function MatchDetailsPage() {
               <Trophy size={20} className="text-amber-500" />
             )}
             <span className="match-comp-name">{compInfo.competitionName}</span>
-            <span className="match-comp-country">{compInfo.competitionCountry}</span>
-            {match.round && (
-              <span style={{ fontSize: 12, opacity: 0.75, marginInlineStart: 4 }}>
-                · {getArabicRound(match.round)}
-              </span>
-            )}
           </div>
 
           <div className="match-status-wrap">
