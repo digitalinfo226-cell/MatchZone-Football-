@@ -1,4 +1,4 @@
-import bcrypt from "bcrypt";
+import crypto from "node:crypto";
 import type { Request, Response } from "express";
 import { createAccessToken } from "../middlewares/auth.middleware";
 import {
@@ -17,6 +17,39 @@ import {
 import { recordUserAuthEvent } from "../services/analytics.service";
 
 const SALT_ROUNDS = 12;
+
+let cachedBcrypt: typeof import("bcrypt") | null | undefined;
+async function getBcrypt(): Promise<typeof import("bcrypt") | null> {
+  if (cachedBcrypt !== undefined) return cachedBcrypt;
+  try {
+    const mod = await import("bcrypt");
+    cachedBcrypt = (mod.default || mod) as typeof import("bcrypt");
+  } catch {
+    cachedBcrypt = null;
+  }
+  return cachedBcrypt;
+}
+
+async function hashPassword(password: string): Promise<string> {
+  const bcrypt = await getBcrypt();
+  if (bcrypt) return bcrypt.hash(password, SALT_ROUNDS);
+  const salt = crypto.randomBytes(16).toString("hex");
+  const derived = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `scrypt:${salt}:${derived}`;
+}
+
+async function verifyPassword(password: string, storedHash: string): Promise<boolean> {
+  if (storedHash.startsWith("scrypt:")) {
+    const [, salt, key] = storedHash.split(":");
+    if (!salt || !key) return false;
+    const derived = crypto.scryptSync(password, salt, 64);
+    const storedBuf = Buffer.from(key, "hex");
+    return storedBuf.length === derived.length && crypto.timingSafeEqual(storedBuf, derived);
+  }
+  const bcrypt = await getBcrypt();
+  if (!bcrypt) return false;
+  return bcrypt.compare(password, storedHash);
+}
 
 function getClientTimezone(req: Request): string | undefined {
   const tz = req.headers["x-client-timezone"];
@@ -63,7 +96,7 @@ export async function verifyAndRegister(req: Request, res: Response) {
     throw new AppError(409, "هذا البريد الإلكتروني مسجل بالفعل.");
   }
 
-  const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
+  const passwordHash = await hashPassword(password);
   const user = await createUser({ email, passwordHash, displayName });
   if (!user) {
     throw new AppError(500, "تعذر إنشاء الحساب");
@@ -89,7 +122,7 @@ export async function register(req: Request, res: Response) {
     throw new AppError(409, "An account with that email already exists");
   }
 
-  const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
+  const passwordHash = await hashPassword(password);
   const user = await createUser({ email, passwordHash, displayName });
   if (!user) {
     throw new AppError(500, "Unable to create account");
@@ -108,7 +141,7 @@ export async function register(req: Request, res: Response) {
 export async function login(req: Request, res: Response) {
   const { email, password } = req.body;
   const user = await findUserByEmail(email);
-  if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+  if (!user || !(await verifyPassword(password, user.password_hash))) {
     throw new AppError(401, "Invalid email or password");
   }
 
@@ -182,7 +215,7 @@ export async function googleAuth(req: Request, res: Response) {
   let user = await findUserByEmail(email.toLowerCase());
 
   if (!user) {
-    const passwordHash = await bcrypt.hash(Math.random().toString(36) + Date.now(), SALT_ROUNDS);
+    const passwordHash = await hashPassword(Math.random().toString(36) + Date.now());
     const name = displayName || email.split('@')[0] || 'مشجع MatchZone';
     user = await createUser({
       email: email.toLowerCase(),
@@ -243,7 +276,7 @@ export async function resetPassword(req: Request, res: Response) {
     throw new AppError(404, "المستخدم غير موجود.");
   }
 
-  const passwordHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+  const passwordHash = await hashPassword(newPassword);
   await updateUserPassword(user.id, passwordHash);
 
   const safeUser = serializeUser(user);

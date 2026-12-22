@@ -1,4 +1,4 @@
-name: Deploy MatchZone to Firebase (Frontend + Backend)
+name: Deploy MatchZone Frontend to Firebase Hosting
 
 on:
   push:
@@ -25,15 +25,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build frontend and Cloud Functions bundle
-        run: |
-          pnpm run build:firebase
-          pnpm run build:firebase:functions
+      - name: Build frontend for Firebase Hosting
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL || 'https://matchzone.up.railway.app/api' }}
+        run: pnpm run build:firebase
 
-      - name: Authenticate with Firebase Service Account
-        uses: google-github-actions/auth@v2
+      - name: Deploy to Firebase Hosting
+        uses: FirebaseExtended/action-hosting-deploy@v0
         with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MATCHZONE_56FE7 }}
-
-      - name: Deploy Hosting and Cloud Functions
-        run: npx --yes firebase-tools deploy --only hosting,functions --project matchzone-56fe7 --force
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_MATCHZONE_56FE7 }}
+          channelId: live
+          projectId: matchzone-56fe7

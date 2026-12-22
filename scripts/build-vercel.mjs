@@ -1,42 +1,29 @@
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { rm } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 
 const require = createRequire(import.meta.url);
-const functionsDir = path.dirname(fileURLToPath(import.meta.url));
-const repoRoot = path.resolve(functionsDir, "..");
+const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(scriptsDir, "..");
 const apiServerNodeModules = path.resolve(repoRoot, "artifacts/api-server/node_modules");
 
 const { build: esbuild } = require(path.join(apiServerNodeModules, "esbuild"));
 
-async function buildFunctions() {
-  const libDir = path.resolve(functionsDir, "lib");
-  await rm(libDir, { recursive: true, force: true });
+async function buildVercelServer() {
+  const outDir = path.resolve(repoRoot, "api/_server");
+  await rm(outDir, { recursive: true, force: true });
+  await mkdir(outDir, { recursive: true });
 
   await esbuild({
-    entryPoints: [path.resolve(functionsDir, "src/index.ts")],
+    entryPoints: [path.resolve(scriptsDir, "vercel-entry.ts")],
     platform: "node",
     bundle: true,
     format: "esm",
-    outdir: libDir,
-    outExtension: { ".js": ".mjs" },
+    outfile: path.resolve(outDir, "app.mjs"),
     logLevel: "info",
-    external: [
-      "*.node",
-      "firebase-functions",
-      "firebase-functions/*",
-      "firebase-admin",
-      "firebase-admin/*",
-      "bcrypt",
-      "mysql2",
-      "mysql2/*",
-      "nodemailer",
-      "pino",
-      "pino/*",
-      "pino-pretty",
-      "thread-stream",
-    ],
+    // Self-contained bundle: only externalize optional native addons & node builtins
+    external: ["*.node", "bcrypt"],
     banner: {
       js: `import { createRequire as __bannerCrReq } from 'node:module';
 import __bannerPath from 'node:path';
@@ -50,7 +37,7 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
   });
 }
 
-buildFunctions().catch((err) => {
+buildVercelServer().catch((err) => {
   console.error(err);
   process.exit(1);
 });

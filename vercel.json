@@ -1,12 +1,14 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "vite",
-  "buildCommand": "pnpm --filter @workspace/matchzone run build",
-  "outputDirectory": "artifacts/matchzone/dist/public",
-  "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/index.html"
+  "version": 2,
+  "installCommand": "pnpm install --frozen-lockfile",
+  "buildCommand": "pnpm run build:vercel",
+  "outputDirectory": "public-vercel",
+  "functions": {
+    "api/[...route].mjs": {
+      "maxDuration": 30,
+      "memory": 512,
+      "includeFiles": "api/_server/**"
     }
-  ]
+  }
 }

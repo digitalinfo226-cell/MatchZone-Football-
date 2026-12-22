@@ -66,7 +66,7 @@ interface AnalyticsStoreData {
   accounts: Record<string, TrackedUserAccount>;
 }
 
-const isServerlessRuntime = Boolean(process.env.FUNCTION_TARGET || process.env.K_SERVICE);
+const isServerlessRuntime = Boolean(process.env.VERCEL || process.env.FUNCTION_TARGET || process.env.K_SERVICE);
 const DATA_DIR = isServerlessRuntime
   ? path.join(os.tmpdir(), "matchzone-data")
   : path.resolve(process.cwd(), "data");
