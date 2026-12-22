@@ -439,9 +439,9 @@ export function Header() {
 export function Footer() {
   return (
     <footer className="app-footer" data-testid="app-footer">
-      <div className="footer-top-container">
-        {/* Brand column */}
-        <div className="footer-brand-col">
+      <div className="footer-centered-container">
+        {/* Centered Brand */}
+        <div className="footer-brand-center">
           <Link href="/" className="footer-logo">
             <span className="logo-badge">
               <span className="logo-icon-dot" />
@@ -449,136 +449,132 @@ export function Footer() {
             <span className="footer-logo-text">MatchZone</span>
           </Link>
           <p className="footer-bio">
-            منصتك الرياضية الأولى لمتابعة البث المباشر، جداول المباريات، والنتائج الحية اللحظية لأقوى الدوريات العالمية والمسابقات القارية.
+            منصتك الرياضية الأولى لمتابعة البث المباشر، جداول المباريات، والنتائج الحية لأقوى الدوريات العالمية والعربية.
           </p>
-          <div className="footer-status-indicator">
+        </div>
+
+        {/* Colorful Circular Social Media Logos */}
+        <div className="footer-social-circles" aria-label="حسابات MatchZone على شبكات التواصل">
+          <a
+            href="https://facebook.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="footer-circle-icon fb"
+            title="فيسبوك"
+            aria-label="فيسبوك"
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M15.12 5.32H17V2.14A26.11 26.11 0 0 0 14.26 2c-2.72 0-4.58 1.66-4.58 4.7v2.62H6.61v3.56h3.07V22h3.68v-9.12h3.06l.46-3.56h-3.52V7.05c0-1.05.28-1.73 1.76-1.73z" />
+            </svg>
+          </a>
+
+          <a
+            href="https://x.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="footer-circle-icon x"
+            title="منصة X"
+            aria-label="منصة X"
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+            </svg>
+          </a>
+
+          <a
+            href="https://instagram.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="footer-circle-icon ig"
+            title="إنستغرام"
+            aria-label="إنستغرام"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" />
+              <circle cx="12" cy="12" r="4.2" />
+              <circle cx="17.5" cy="6.5" r="1.1" fill="currentColor" stroke="none" />
+            </svg>
+          </a>
+
+          <a
+            href="https://t.me"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="footer-circle-icon tg"
+            title="تيليجرام"
+            aria-label="تيليجرام"
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M20.665 3.717l-17.73 6.837c-1.21.486-1.203 1.161-.222 1.462l4.552 1.42 10.532-6.645c.498-.303.953-.14.579.192l-8.533 7.701h-.002l.002.001-.314 4.692c.46 0 .663-.211.921-.46l2.211-2.15 4.599 3.397c.848.467 1.457.227 1.668-.785l3.019-14.228c.309-1.239-.473-1.8-1.282-1.434z" />
+            </svg>
+          </a>
+
+          <a
+            href="https://youtube.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="footer-circle-icon yt"
+            title="يوتيوب"
+            aria-label="يوتيوب"
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+            </svg>
+          </a>
+
+          <a
+            href="https://tiktok.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="footer-circle-icon tt"
+            title="تيك توك"
+            aria-label="تيك توك"
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.24 1.07-.14 1.61.24 1.64 1.82 2.89 3.5 2.77 1.81-.03 3.28-1.47 3.4-3.28.09-2.8.05-5.61.05-8.41V.02z" />
+            </svg>
+          </a>
+        </div>
+
+        {/* Clean 3-Column Centered Navigation Grid */}
+        <nav className="footer-links-3col" aria-label="روابط الموقع">
+          <Link href="/">الرئيسية</Link>
+          <Link href="/live">المباريات المباشرة</Link>
+          <Link href="/matches">جدول المباريات</Link>
+
+          <Link href="/competitions">أبرز البطولات</Link>
+          <Link href="/news">آخر الأخبار</Link>
+          <Link href="/favorites">المفضلة</Link>
+
+          <Link href="/competitions?focus=2">دوري أبطال أوروبا</Link>
+          <Link href="/competitions?focus=39">الدوري الإنجليزي</Link>
+          <Link href="/competitions?focus=140">الدوري الإسباني</Link>
+
+          <Link href="/competitions?focus=135">الدوري الإيطالي</Link>
+          <Link href="/competitions?focus=200">البطولة المغربية</Link>
+          <Link href="/competitions?focus=307">دوري روشن السعودي</Link>
+
+          <Link href="/competitions?focus=233">الدوري المصري</Link>
+          <Link href="/competitions?focus=202">الدوري التونسي</Link>
+          <Link href="/competitions?focus=94">الدوري البرتغالي</Link>
+        </nav>
+
+        {/* Sleek Pill Info Strip */}
+        <div className="footer-info-pill">
+          <span className="footer-pill-badge">
             <span className="footer-live-dot" />
-            <span>تحديثات مباشرة ومستمرة 24/7</span>
-          </div>
+            <span>24/7</span>
+          </span>
+          <span className="footer-pill-text">
+            تحديثات مباشرة ومستمرة • جميع حقوق البث والشعارات محفوظة لأصحابها
+          </span>
         </div>
 
-        {/* Quick Links */}
-        <div className="footer-nav-col">
-          <h4 className="footer-col-title">أقسام المنصة</h4>
-          <ul className="footer-links-list">
-            <li><Link href="/">الرئيسية</Link></li>
-            <li><Link href="/live">المباريات المباشرة</Link></li>
-            <li><Link href="/matches">جدول المباريات</Link></li>
-            <li><Link href="/competitions">أبرز البطولات</Link></li>
-            <li><Link href="/news">آخر الأخبار والتقارير</Link></li>
-            <li><Link href="/favorites">قائمتي المفضلة</Link></li>
-          </ul>
-        </div>
-
-        {/* Top Competitions */}
-        <div className="footer-nav-col">
-          <h4 className="footer-col-title">أبرز البطولات</h4>
-          <ul className="footer-links-list">
-            <li><Link href="/competitions?focus=39">الدوري الإنجليزي الممتاز</Link></li>
-            <li><Link href="/competitions?focus=140">الدوري الإسباني (LaLiga)</Link></li>
-            <li><Link href="/competitions?focus=2">دوري أبطال أوروبا</Link></li>
-            <li><Link href="/competitions?focus=135">الدوري الإيطالي (Serie A)</Link></li>
-            <li><Link href="/competitions?focus=78">الدوري الألماني (Bundesliga)</Link></li>
-            <li><Link href="/competitions?focus=6">كأس أمم إفريقيا (AFCON)</Link></li>
-          </ul>
-        </div>
-
-        {/* Social Media Column */}
-        <div className="footer-nav-col">
-          <h4 className="footer-col-title">متابعة على صفحاتنا</h4>
-          <p className="footer-social-desc">
-            انضم إلى مجتمع MatchZone على شبكات التواصل لمتابعة روابط البث الحي، الأهداف وتحديثات المباريات أولاً بأول.
-          </p>
-          <div className="footer-social-grid">
-            <a
-              href="https://facebook.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="footer-social-btn fb"
-              title="تابعنا على فيسبوك"
-            >
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/>
-              </svg>
-              <span>فيسبوك</span>
-            </a>
-
-            <a
-              href="https://instagram.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="footer-social-btn ig"
-              title="تابعنا على إنستغرام"
-            >
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/>
-              </svg>
-              <span>إنستغرام</span>
-            </a>
-
-            <a
-              href="https://x.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="footer-social-btn x"
-              title="تابعنا على منصة X"
-            >
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
-              </svg>
-              <span>منصة X</span>
-            </a>
-
-            <a
-              href="https://t.me"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="footer-social-btn tg"
-              title="تابعنا على تيليجرام"
-            >
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.894 8.221l-1.97 9.28c-.145.658-.537.818-1.084.508l-3-2.21-1.446 1.394c-.16.16-.295.295-.605.295l.213-3.053 5.56-5.023c.242-.213-.054-.333-.373-.121l-6.871 4.326-2.962-.924c-.643-.204-.657-.643.136-.953l11.57-4.461c.537-.196 1.006.128.832.942z"/>
-              </svg>
-              <span>تيليجرام</span>
-            </a>
-
-            <a
-              href="https://youtube.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="footer-social-btn yt"
-              title="تابعنا على يوتيوب"
-            >
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
-              </svg>
-              <span>يوتيوب</span>
-            </a>
-
-            <a
-              href="https://tiktok.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="footer-social-btn tt"
-              title="تابعنا على تيك توك"
-            >
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M12.525.02c1.31-.02 2.61-.01 3.91-.02.08 1.53.63 3.09 1.75 4.17 1.12 1.11 2.7 1.62 4.24 1.79v4.03c-1.44-.05-2.89-.35-4.2-.97-.57-.26-1.1-.59-1.62-.93-.01 2.92.01 5.84-.02 8.75-.08 1.4-.54 2.79-1.35 3.94-1.31 1.92-3.58 3.17-5.91 3.21-1.43.08-2.86-.31-4.08-1.03-2.02-1.19-3.44-3.37-3.65-5.71-.02-.5-.03-1-.01-1.49.18-1.9 1.12-3.72 2.58-4.96 1.66-1.44 3.98-2.13 6.15-1.72.02 1.48-.04 2.96-.04 4.44-.99-.32-2.15-.23-3.02.37-.63.41-1.11 1.04-1.36 1.75-.21.51-.24 1.07-.14 1.61.24 1.64 1.82 2.89 3.5 2.77 1.81-.03 3.28-1.47 3.4-3.28.09-2.8.05-5.61.05-8.41V.02z"/>
-              </svg>
-              <span>تيك توك</span>
-            </a>
-          </div>
-        </div>
-      </div>
-
-      <div className="footer-bottom-container">
-        <div className="footer-bottom-row">
+        {/* Centered Copyright */}
+        <div className="footer-bottom-centered">
           <p className="footer-copyright">
             © {new Date().getFullYear()} <strong>MatchZone</strong> — تطوير وتصميم{' '}
             <strong style={{ color: '#22C55E' }} dir="ltr">Hamza EL Meski</strong>. جميع الحقوق محفوظة.
-          </p>
-          <p className="footer-disclaimer">
-            جميع حقوق البث والعلامات التجارية وشعارات الفرق والمسابقات محفوظة لأصحابها الشرعيين. الموقع يقدم روابط وإحصائيات لأغراض المتابعة الرياضية فقط.
           </p>
         </div>
       </div>
