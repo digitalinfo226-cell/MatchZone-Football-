@@ -546,12 +546,28 @@ function decodeHtmlEntities(input: string): string {
 function normalizeImageUrl(url?: string | null): string {
   if (!url) return "";
   const fixed = url.trim().replace(/\\/g, "/");
-  if (!fixed || fixed.includes("YK-Generic-team-logo") || fixed.includes("generic-team")) {
+  if (
+    !fixed ||
+    fixed.includes("YK-Generic-team-logo") ||
+    fixed.includes("generic-team") ||
+    fixed.includes("rocket-loader") ||
+    fixed.includes("/cdn-cgi/") ||
+    /\.(js|css)(\?|$)/i.test(fixed)
+  ) {
     return "";
   }
   if (fixed.startsWith("//")) return `https:${fixed}`;
   if (fixed.startsWith("/")) return `https://www.yallakora.com${fixed}`;
   return fixed;
+}
+
+function extractImgUrl(htmlSnippet: string): string {
+  const imgTag = htmlSnippet.match(/<img\b[^>]*>/i)?.[0];
+  if (!imgTag) return "";
+  const srcMatch =
+    imgTag.match(/\bdata-src=["']([^"']+)["']/i) ||
+    imgTag.match(/\bsrc=["']([^"']+)["']/i);
+  return normalizeImageUrl(srcMatch?.[1]);
 }
 
 /**
@@ -663,12 +679,8 @@ export async function getYallakoraFixturesByDate(dateStr: string): Promise<ApiFo
         const awayName = decodeHtmlEntities(teamBMatch[1].match(/<p>([\s\S]*?)<\/p>/i)?.[1] || "");
         if (!homeName || !awayName) continue;
 
-        const homeLogo = normalizeImageUrl(
-          teamAMatch[1].match(/(?:data-src|src)="([^"]+)"/i)?.[1]
-        );
-        const awayLogo = normalizeImageUrl(
-          teamBMatch[1].match(/(?:data-src|src)="([^"]+)"/i)?.[1]
-        );
+        const homeLogo = extractImgUrl(teamAMatch[1]);
+        const awayLogo = extractImgUrl(teamBMatch[1]);
 
         const roundText = decodeHtmlEntities(block.match(/<div class="date">([\s\S]*?)<\/div>/i)?.[1] || "");
         const statusText = decodeHtmlEntities(
@@ -984,7 +996,8 @@ export async function getMenaAndScheduleFixtures(dateStr: string): Promise<ApiFo
     getYallakoraFixturesByDate(dateStr),
     dateStr === todayStr ? getKoooraTodayFixtures(dateStr) : Promise.resolve([]),
   ]);
-  return [...yallakora, ...kooora];
+  // Prioritize Kooora crisp transparent PNG crests for today's matches while Yallakora fills in any extra matches & all other dates
+  return [...kooora, ...yallakora];
 }
 
 export async function getMenaLiveFixtures(): Promise<ApiFootballFixture[]> {

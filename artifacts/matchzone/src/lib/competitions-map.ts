@@ -1182,7 +1182,10 @@ export function resolveTeamLogo(name?: string, currentLogo?: string | null, team
     typeof currentLogo === 'string' &&
     currentLogo.startsWith('http') &&
     !currentLogo.includes('ui-avatars.com') &&
-    !currentLogo.includes('placeholder')
+    !currentLogo.includes('placeholder') &&
+    !currentLogo.includes('rocket-loader') &&
+    !currentLogo.includes('/cdn-cgi/') &&
+    !/\.(js|css)(\?|$)/i.test(currentLogo)
   ) {
     return currentLogo;
   }

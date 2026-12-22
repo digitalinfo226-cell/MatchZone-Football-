@@ -776,8 +776,17 @@ function Home() {
                     <div className="mz-spotlight-crest">
                       {featuredMatch.homeLogo ? (
                         <img
-                          src={featuredMatch.homeLogo}
+                          src={resolveTeamLogo(featuredMatch.homeName, featuredMatch.homeLogo, featuredMatch.home)}
                           alt={getArabicTeamName(featuredMatch.homeName)}
+                          onError={(e) => {
+                            const img = e.currentTarget as HTMLImageElement;
+                            const fallback = resolveTeamLogo(featuredMatch.homeName);
+                            if (img.src !== fallback) {
+                              img.src = fallback;
+                            } else {
+                              img.style.display = 'none';
+                            }
+                          }}
                         />
                       ) : (
                         <span>⚽</span>
@@ -809,8 +818,17 @@ function Home() {
                     <div className="mz-spotlight-crest">
                       {featuredMatch.awayLogo ? (
                         <img
-                          src={featuredMatch.awayLogo}
+                          src={resolveTeamLogo(featuredMatch.awayName, featuredMatch.awayLogo, featuredMatch.away)}
                           alt={getArabicTeamName(featuredMatch.awayName)}
+                          onError={(e) => {
+                            const img = e.currentTarget as HTMLImageElement;
+                            const fallback = resolveTeamLogo(featuredMatch.awayName);
+                            if (img.src !== fallback) {
+                              img.src = fallback;
+                            } else {
+                              img.style.display = 'none';
+                            }
+                          }}
                         />
                       ) : (
                         <span>⚽</span>
@@ -1484,19 +1502,21 @@ function MatchesPage() {
                               {homeName}
                             </span>
                             <div className="dimalive-team-logo-wrap">
-                              {match.homeLogo ? (
-                                <img
-                                  src={match.homeLogo}
-                                  alt={homeName}
-                                  className="dimalive-team-logo"
-                                  loading="lazy"
-                                  onError={(e) => {
-                                    (e.currentTarget as HTMLElement).style.display = 'none';
-                                  }}
-                                />
-                              ) : (
-                                <span className="dimalive-team-logo-fallback">⚽</span>
-                              )}
+                              <img
+                                src={resolveTeamLogo(match.homeName, match.homeLogo, match.home)}
+                                alt={homeName}
+                                className="dimalive-team-logo"
+                                loading="lazy"
+                                onError={(e) => {
+                                  const img = e.currentTarget as HTMLImageElement;
+                                  const fallback = resolveTeamLogo(match.homeName);
+                                  if (img.src !== fallback) {
+                                    img.src = fallback;
+                                  } else {
+                                    img.style.display = 'none';
+                                  }
+                                }}
+                              />
                             </div>
                           </div>
 
@@ -1545,19 +1565,21 @@ function MatchesPage() {
                           {/* Away team (On the left in RTL) */}
                           <div className="dimalive-team-side away-side">
                             <div className="dimalive-team-logo-wrap">
-                              {match.awayLogo ? (
-                                <img
-                                  src={match.awayLogo}
-                                  alt={awayName}
-                                  className="dimalive-team-logo"
-                                  loading="lazy"
-                                  onError={(e) => {
-                                    (e.currentTarget as HTMLElement).style.display = 'none';
-                                  }}
-                                />
-                              ) : (
-                                <span className="dimalive-team-logo-fallback">⚽</span>
-                              )}
+                              <img
+                                src={resolveTeamLogo(match.awayName, match.awayLogo, match.away)}
+                                alt={awayName}
+                                className="dimalive-team-logo"
+                                loading="lazy"
+                                onError={(e) => {
+                                  const img = e.currentTarget as HTMLImageElement;
+                                  const fallback = resolveTeamLogo(match.awayName);
+                                  if (img.src !== fallback) {
+                                    img.src = fallback;
+                                  } else {
+                                    img.style.display = 'none';
+                                  }
+                                }}
+                              />
                             </div>
                             <span className="dimalive-team-name" title={awayName}>
                               {awayName}
@@ -2018,19 +2040,21 @@ function CupMatchesView({
                     {homeName}
                   </span>
                   <div className="dimalive-team-logo-wrap">
-                    {match.homeLogo ? (
-                      <img
-                        src={match.homeLogo}
-                        alt={homeName}
-                        className="dimalive-team-logo"
-                        loading="lazy"
-                        onError={(e) => {
-                          (e.currentTarget as HTMLElement).style.display = 'none';
-                        }}
-                      />
-                    ) : (
-                      <span className="dimalive-team-logo-fallback">⚽</span>
-                    )}
+                    <img
+                      src={resolveTeamLogo(match.homeName, match.homeLogo, match.home)}
+                      alt={homeName}
+                      className="dimalive-team-logo"
+                      loading="lazy"
+                      onError={(e) => {
+                        const img = e.currentTarget as HTMLImageElement;
+                        const fallback = resolveTeamLogo(match.homeName);
+                        if (img.src !== fallback) {
+                          img.src = fallback;
+                        } else {
+                          img.style.display = 'none';
+                        }
+                      }}
+                    />
                   </div>
                 </div>
 
@@ -2064,19 +2088,21 @@ function CupMatchesView({
 
                 <div className="dimalive-team-side away-side">
                   <div className="dimalive-team-logo-wrap">
-                    {match.awayLogo ? (
-                      <img
-                        src={match.awayLogo}
-                        alt={awayName}
-                        className="dimalive-team-logo"
-                        loading="lazy"
-                        onError={(e) => {
-                          (e.currentTarget as HTMLElement).style.display = 'none';
-                        }}
-                      />
-                    ) : (
-                      <span className="dimalive-team-logo-fallback">⚽</span>
-                    )}
+                    <img
+                      src={resolveTeamLogo(match.awayName, match.awayLogo, match.away)}
+                      alt={awayName}
+                      className="dimalive-team-logo"
+                      loading="lazy"
+                      onError={(e) => {
+                        const img = e.currentTarget as HTMLImageElement;
+                        const fallback = resolveTeamLogo(match.awayName);
+                        if (img.src !== fallback) {
+                          img.src = fallback;
+                        } else {
+                          img.style.display = 'none';
+                        }
+                      }}
+                    />
                   </div>
                   <span className="dimalive-team-name" title={awayName}>
                     {awayName}

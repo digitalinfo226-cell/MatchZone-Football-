@@ -1542,6 +1542,16 @@ export function deduplicateFixtures(fixtures: ApiFootballFixture[]): ApiFootball
         }
         normalizeFixtureLeague(existing);
       } else {
+        if (!existing.teams.home.logo || existing.teams.home.logo.includes("53.png")) {
+          if (fixture.teams.home.logo && !fixture.teams.home.logo.includes("53.png")) {
+            existing.teams.home.logo = fixture.teams.home.logo;
+          }
+        }
+        if (!existing.teams.away.logo || existing.teams.away.logo.includes("53.png")) {
+          if (fixture.teams.away.logo && !fixture.teams.away.logo.includes("53.png")) {
+            existing.teams.away.logo = fixture.teams.away.logo;
+          }
+        }
         if (isNewLive && (!isExistingLive || (fixture.fixture.status.elapsed && !existing.fixture.status.elapsed))) {
           normalizeFixtureLeague(fixture);
           result[existingIndex] = fixture;
