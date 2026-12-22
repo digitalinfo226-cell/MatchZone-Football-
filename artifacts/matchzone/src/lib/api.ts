@@ -433,7 +433,8 @@ export function normalizeApiFootballFixture(f: ApiFootballFixtureRaw): Match {
 const MAJOR_LEAGUE_IDS = new Set([
   39, 140, 135, 78, 61, 2, 3, 848, 531, 1, 15, 1168, 29, 30, 31, 32, 33, 34, 35, 4, 5, 7, 6, 36, 9, 10, 667, 16, 17, 18, 20, 12, 22, 400, 28,
   143, 45, 48, 137, 81, 66, 556, 547, 529, 526, 528,
-  200, 201, 307, 308, 309, 233, 234, 305, 306, 301, 302, 202, 186, 533,
+  94, 88, 203, 206, 144, 179, 197, 71, 128,
+  200, 201, 307, 308, 309, 826, 233, 234, 305, 306, 301, 302, 202, 186, 533,
   2021, 2014, 2019, 2002, 2015, 2001, 2146, 2000, 2018,
 ]);
 
@@ -503,12 +504,22 @@ export function isMajorCompetitionRaw(f: ApiFootballFixtureRaw): boolean {
     name.includes('botola') || name.includes('المغربي') || name.includes('throne cup') || name.includes('كأس العرش')
   ) return true;
 
-  // Saudi Pro League (Roshn) & King's Cup
+  // Saudi Pro League (Roshn), King's Cup & Saudi Super Cup
   if (
-    leagueId === 307 || leagueId === 308 || leagueId === 309 ||
+    leagueId === 307 || leagueId === 308 || leagueId === 309 || leagueId === 826 ||
     country === 'saudi arabia' || country === 'السعودية' ||
     name.includes('saudi') || name.includes('roshn') || name.includes('سعودي')
   ) return true;
+
+  // Additional Major European & Americas Leagues
+  if (leagueId === 94 || name.includes('primeira liga') || name.includes('liga portugal') || name.includes('البرتغالي')) return true;
+  if (leagueId === 88 || name.includes('eredivisie') || name.includes('الهولندي')) return true;
+  if (leagueId === 203 || leagueId === 206 || name.includes('super lig') || name.includes('süper lig') || name.includes('turkish cup') || name.includes('التركي') || name.includes('كأس تركيا')) return true;
+  if (leagueId === 144 || name.includes('jupiler') || name.includes('belgian') || name.includes('البلجيكي')) return true;
+  if (leagueId === 179 || name.includes('scottish premiership') || name.includes('الاسكتلندي الممتاز')) return true;
+  if (leagueId === 197 || (name.includes('super league') && (country === 'greece' || country === 'اليونان' || name.includes('greek') || name.includes('اليوناني')))) return true;
+  if (leagueId === 71 || ((country === 'brazil' || country === 'البرازيل') && name.includes('serie a')) || name.includes('البرازيلي')) return true;
+  if (leagueId === 128 || ((country === 'argentina' || country === 'الأرجنتين') && (name.includes('liga profesional') || name.includes('primera'))) || name.includes('الأرجنتيني')) return true;
 
   // Egyptian Premier League & Egypt Cup
   if (
@@ -598,14 +609,29 @@ export function isMajorCompetitionRaw(f: ApiFootballFixtureRaw): boolean {
 }
 
 export function normTeam(s: string): string {
-  let str = (s || '')
+  const arabic = getArabicTeamName(s || '');
+  let str = (arabic || s || '')
     .toLowerCase()
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/[\u064B-\u065F\u0670]/g, '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^\w\u0600-\u06FF]/g, '')
     .replace(/^(fc|cf|sc|ac|fk|sk|cd|ca|as)/g, '')
     .replace(/(fc|cf|sc|ac|fk|sk|cd|ca|as)$/g, '')
     .trim();
+
+  if (str === 'انتر' || str === 'انترميلان' || str === 'inter' || str === 'intermilan' || str === 'internazionale') return 'intermilan';
+  if (str === 'لاتسيو' || str === 'lazio') return 'lazio';
+  if (str === 'سبورتنجلشبونه' || str === 'سبورتينغلشبونه' || str === 'sporting' || str === 'sportingcp' || str === 'sportinglisbon') return 'sportingcp';
+  if (str === 'استوريل' || str === 'ايستوريل' || str === 'استوريلبرايا' || str === 'estoril' || str === 'estorilpraia') return 'estoril';
+  if (str === 'سبورتنجبراجا' || str === 'سبورتينغبراغا' || str === 'براجا' || str === 'براغا' || str === 'braga' || str === 'sportingbraga') return 'braga';
+  if (str === 'فيسيو' || str === 'اكاديميكوفيسيو' || str === 'viseu' || str === 'academicoviseu') return 'academicoviseu';
+  if (str === 'الترجي' || str === 'الترجيالرياضي' || str === 'esperance' || str === 'esperancetunis') return 'esperancetunis';
+  if (str === 'شباببلوزداد' || str === 'belouizdad' || str === 'crbelouizdad') return 'crbelouizdad';
+  if (str === 'شبيبهالقبائل' || str === 'kabylie' || str === 'jskabylie') return 'jskabylie';
 
   if (
     str === 'usa' ||

@@ -310,12 +310,26 @@ function normalizeMatchTeamName(name: string): string {
   const arabic = getArabicTeamName(name || '');
   let s = (arabic || name || '')
     .toLowerCase()
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/[\u064B-\u065F\u0670]/g, '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^\w\u0600-\u06FF]/g, '')
     .replace(/^(fc|cf|sc|ac|fk|sk|cd|ca|as)/g, '')
     .replace(/(fc|cf|sc|ac|fk|sk|cd|ca|as)$/g, '')
     .trim();
+
+  if (s === 'انتر' || s === 'انترميلان' || s === 'inter' || s === 'intermilan' || s === 'internazionale') return 'intermilan';
+  if (s === 'لاتسيو' || s === 'lazio') return 'lazio';
+  if (s === 'سبورتنجلشبونه' || s === 'سبورتينغلشبونه' || s === 'sporting' || s === 'sportingcp' || s === 'sportinglisbon') return 'sportingcp';
+  if (s === 'استوريل' || s === 'ايستوريل' || s === 'استوريلبرايا' || s === 'estoril' || s === 'estorilpraia') return 'estoril';
+  if (s === 'سبورتنجبراجا' || s === 'سبورتينغبراغا' || s === 'براجا' || s === 'براغا' || s === 'braga' || s === 'sportingbraga') return 'braga';
+  if (s === 'فيسيو' || s === 'اكاديميكوفيسيو' || s === 'viseu' || s === 'academicoviseu') return 'academicoviseu';
+  if (s === 'الترجي' || s === 'الترجيالرياضي' || s === 'esperance' || s === 'esperancetunis') return 'esperancetunis';
+  if (s === 'شباببلوزداد' || s === 'belouizdad' || s === 'crbelouizdad') return 'crbelouizdad';
+  if (s === 'شبيبهالقبائل' || s === 'kabylie' || s === 'jskabylie') return 'jskabylie';
 
   if (
     s === 'usa' ||
@@ -471,7 +485,7 @@ const HOME_MARQUEE_CLUBS = [
   'ريال مدريد', 'برشلونة', 'مانشستر سيتي', 'ليفربول', 'أرسنال', 'بايرن', 'باريس', 'الوداد', 'الرجاء', 'الهلال', 'النصر',
 ];
 
-const QUICK_RIBBON_IDS = [2, 1168, 15, 39, 140, 143, 135, 78, 61, 48, 45, 137, 81, 66, 200, 307];
+const QUICK_RIBBON_IDS = [2, 1168, 15, 39, 140, 143, 135, 78, 61, 94, 88, 203, 200, 307, 233, 202];
 
 type HomeNewsTopic = 'all' | 'morocco' | 'europe' | 'tournaments';
 
@@ -1920,7 +1934,7 @@ function StandingsTable({
   );
 }
 
-const KNOCKOUT_CUP_IDS = new Set([1168, 15, 143, 45, 48, 137, 81, 66, 201, 308, 556, 547, 529, 526, 528]);
+const KNOCKOUT_CUP_IDS = new Set([1168, 15, 143, 45, 48, 137, 81, 66, 201, 308, 826, 206, 556, 547, 529, 526, 528, 531]);
 
 function CupMatchesView({
   competitionId,
@@ -2154,7 +2168,7 @@ function CompetitionsPage() {
 
       const isArab =
         sc?.category === 'arab' ||
-        [200, 201, 307, 308, 233, 305, 301, 202, 186].includes(idNum) ||
+        [200, 201, 307, 308, 826, 233, 234, 305, 301, 202, 186].includes(idNum) ||
         cCountry.includes('المغرب') || cCountry.includes('morocco') ||
         cCountry.includes('السعودية') || cCountry.includes('saudi') ||
         cCountry.includes('مصر') || cCountry.includes('egypt') ||
@@ -2166,16 +2180,22 @@ function CompetitionsPage() {
 
       const isEurope =
         sc?.category === 'europe' ||
-        [39, 140, 135, 78, 61, 141, 143, 45, 48, 137, 81, 66, 556, 547, 529, 526, 528].includes(idNum) ||
+        [39, 140, 135, 78, 61, 141, 143, 45, 48, 137, 81, 66, 556, 547, 529, 526, 528, 94, 88, 203, 206, 144, 179, 197].includes(idNum) ||
         cCountry.includes('إنجلترا') || cCountry.includes('england') ||
         cCountry.includes('إسبانيا') || cCountry.includes('spain') ||
         cCountry.includes('إيطاليا') || cCountry.includes('italy') ||
         cCountry.includes('ألمانيا') || cCountry.includes('germany') ||
-        cCountry.includes('فرنسا') || cCountry.includes('france');
+        cCountry.includes('فرنسا') || cCountry.includes('france') ||
+        cCountry.includes('البرتغال') || cCountry.includes('portugal') ||
+        cCountry.includes('هولندا') || cCountry.includes('netherlands') ||
+        cCountry.includes('تركيا') || cCountry.includes('turkey') ||
+        cCountry.includes('بلجيكا') || cCountry.includes('belgium') ||
+        cCountry.includes('اسكتلندا') || cCountry.includes('scotland') ||
+        cCountry.includes('اليونان') || cCountry.includes('greece');
 
       const isContinental =
         sc?.category === 'continental' ||
-        [1168, 15, 2, 3, 12, 20, 17, 7, 1, 6, 4].includes(idNum) ||
+        [1168, 15, 2, 3, 848, 531, 12, 20, 17, 18, 7, 1, 6, 4, 9, 16, 71, 128].includes(idNum) ||
         cName.includes('champions') || cName.includes('أبطال') || cName.includes('كأس العالم') || cName.includes('كأس القارات') || cName.includes('intercontinental') || cName.includes('nations');
 
       if (categoryFilter === 'arab') return isArab;

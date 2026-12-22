@@ -303,6 +303,72 @@ export const VERIFIED_COMPETITION_LOGOS: Record<string, string> = {
   'دوري أبطال آسيا': 'https://media.api-sports.io/football/leagues/17.png',
   '17': 'https://media.api-sports.io/football/leagues/17.png',
   '18': 'https://media.api-sports.io/football/leagues/18.png',
+  'uefa super cup': 'https://media.api-sports.io/football/leagues/531.png',
+  'كأس السوبر الأوروبي': 'https://media.api-sports.io/football/leagues/531.png',
+  '531': 'https://media.api-sports.io/football/leagues/531.png',
+  'uefa.super': 'https://media.api-sports.io/football/leagues/531.png',
+
+  // Additional Major European Leagues & Cups
+  'primeira liga': 'https://media.api-sports.io/football/leagues/94.png',
+  'portuguese primeira liga': 'https://media.api-sports.io/football/leagues/94.png',
+  'liga portugal': 'https://media.api-sports.io/football/leagues/94.png',
+  'الدوري البرتغالي الممتاز': 'https://media.api-sports.io/football/leagues/94.png',
+  'الدوري البرتغالي': 'https://media.api-sports.io/football/leagues/94.png',
+  'por.1': 'https://media.api-sports.io/football/leagues/94.png',
+  '94': 'https://media.api-sports.io/football/leagues/94.png',
+
+  'eredivisie': 'https://media.api-sports.io/football/leagues/88.png',
+  'dutch eredivisie': 'https://media.api-sports.io/football/leagues/88.png',
+  'الدوري الهولندي الممتاز': 'https://media.api-sports.io/football/leagues/88.png',
+  'الدوري الهولندي': 'https://media.api-sports.io/football/leagues/88.png',
+  'ned.1': 'https://media.api-sports.io/football/leagues/88.png',
+  '88': 'https://media.api-sports.io/football/leagues/88.png',
+
+  'super lig': 'https://media.api-sports.io/football/leagues/203.png',
+  'süper lig': 'https://media.api-sports.io/football/leagues/203.png',
+  'turkish super lig': 'https://media.api-sports.io/football/leagues/203.png',
+  'الدوري التركي الممتاز': 'https://media.api-sports.io/football/leagues/203.png',
+  'الدوري التركي': 'https://media.api-sports.io/football/leagues/203.png',
+  'tur.1': 'https://media.api-sports.io/football/leagues/203.png',
+  '203': 'https://media.api-sports.io/football/leagues/203.png',
+
+  'turkish cup': 'https://media.api-sports.io/football/leagues/206.png',
+  'كأس تركيا': 'https://media.api-sports.io/football/leagues/206.png',
+  '206': 'https://media.api-sports.io/football/leagues/206.png',
+
+  'belgian pro league': 'https://media.api-sports.io/football/leagues/144.png',
+  'jupiler pro league': 'https://media.api-sports.io/football/leagues/144.png',
+  'الدوري البلجيكي الممتاز': 'https://media.api-sports.io/football/leagues/144.png',
+  'الدوري البلجيكي': 'https://media.api-sports.io/football/leagues/144.png',
+  'bel.1': 'https://media.api-sports.io/football/leagues/144.png',
+  '144': 'https://media.api-sports.io/football/leagues/144.png',
+
+  'scottish premiership': 'https://media.api-sports.io/football/leagues/179.png',
+  'scottish premier league': 'https://media.api-sports.io/football/leagues/179.png',
+  'الدوري الاسكتلندي الممتاز': 'https://media.api-sports.io/football/leagues/179.png',
+  'الدوري الاسكتلندي': 'https://media.api-sports.io/football/leagues/179.png',
+  'sco.1': 'https://media.api-sports.io/football/leagues/179.png',
+  '179': 'https://media.api-sports.io/football/leagues/179.png',
+
+  'super league greece': 'https://media.api-sports.io/football/leagues/197.png',
+  'greek super league': 'https://media.api-sports.io/football/leagues/197.png',
+  'الدوري اليوناني الممتاز': 'https://media.api-sports.io/football/leagues/197.png',
+  'الدوري اليوناني': 'https://media.api-sports.io/football/leagues/197.png',
+  'gre.1': 'https://media.api-sports.io/football/leagues/197.png',
+  '197': 'https://media.api-sports.io/football/leagues/197.png',
+
+  'liga profesional argentina': 'https://media.api-sports.io/football/leagues/128.png',
+  'argentine liga profesional': 'https://media.api-sports.io/football/leagues/128.png',
+  'الدوري الأرجنتيني': 'https://media.api-sports.io/football/leagues/128.png',
+  'arg.1': 'https://media.api-sports.io/football/leagues/128.png',
+  '128': 'https://media.api-sports.io/football/leagues/128.png',
+
+  'saudi super cup': 'https://media.api-sports.io/football/leagues/826.png',
+  'كأس السوبر السعودي': 'https://media.api-sports.io/football/leagues/826.png',
+  '826': 'https://media.api-sports.io/football/leagues/826.png',
+
+  'afc asian cup': 'https://media.api-sports.io/football/leagues/16.png',
+  'كأس آسيا': 'https://media.api-sports.io/football/leagues/16.png',
   'concacaf champions cup': 'https://media.api-sports.io/football/leagues/16.png',
   '16': 'https://media.api-sports.io/football/leagues/16.png',
 };
@@ -452,8 +518,45 @@ const VERIFIED_ARABIC_COMPETITIONS: Record<string, { arabicName: string; default
   'uae president cup': { arabicName: 'كأس رئيس دولة الإمارات', defaultCountry: 'الإمارات' },
   'tunisian ligue 1': { arabicName: 'الرابطة التونسية المحترفة الأولى', defaultCountry: 'تونس' },
   'ligue 1 tunisia': { arabicName: 'الرابطة التونسية المحترفة الأولى', defaultCountry: 'تونس' },
+  'الدوري التونسي': { arabicName: 'الرابطة التونسية المحترفة الأولى', defaultCountry: 'تونس' },
   'algerian ligue 1': { arabicName: 'الرابطة الجزائرية المحترفة الأولى', defaultCountry: 'الجزائر' },
   'ligue 1 algeria': { arabicName: 'الرابطة الجزائرية المحترفة الأولى', defaultCountry: 'الجزائر' },
+  'الدوري الجزائري': { arabicName: 'الرابطة الجزائرية المحترفة الأولى', defaultCountry: 'الجزائر' },
+  'البطولة الوطنية الاحترافية': { arabicName: 'الدوري المغربي الاحترافي (البطولة إنوي)', defaultCountry: 'المغرب' },
+  'الدوري المصري': { arabicName: 'الدوري المصري الممتاز', defaultCountry: 'مصر' },
+  'الدوري الإماراتي': { arabicName: 'دوري أدنوك للمحترفين', defaultCountry: 'الإمارات' },
+  'saudi super cup': { arabicName: 'كأس السوبر السعودي', defaultCountry: 'السعودية' },
+  'كأس السوبر السعودي': { arabicName: 'كأس السوبر السعودي', defaultCountry: 'السعودية' },
+  'السوبر السعودي': { arabicName: 'كأس السوبر السعودي', defaultCountry: 'السعودية' },
+  'السوبر الإيطالي': { arabicName: 'كأس السوبر الإيطالي', defaultCountry: 'إيطاليا' },
+  'السوبر الإسباني': { arabicName: 'كأس السوبر الإسباني', defaultCountry: 'إسبانيا' },
+
+  // Additional Major European & Americas Leagues
+  'primeira liga': { arabicName: 'الدوري البرتغالي الممتاز', defaultCountry: 'البرتغال' },
+  'portuguese primeira liga': { arabicName: 'الدوري البرتغالي الممتاز', defaultCountry: 'البرتغال' },
+  'liga portugal': { arabicName: 'الدوري البرتغالي الممتاز', defaultCountry: 'البرتغال' },
+  'الدوري البرتغالي': { arabicName: 'الدوري البرتغالي الممتاز', defaultCountry: 'البرتغال' },
+  'eredivisie': { arabicName: 'الدوري الهولندي الممتاز', defaultCountry: 'هولندا' },
+  'dutch eredivisie': { arabicName: 'الدوري الهولندي الممتاز', defaultCountry: 'هولندا' },
+  'الدوري الهولندي': { arabicName: 'الدوري الهولندي الممتاز', defaultCountry: 'هولندا' },
+  'super lig': { arabicName: 'الدوري التركي الممتاز', defaultCountry: 'تركيا' },
+  'süper lig': { arabicName: 'الدوري التركي الممتاز', defaultCountry: 'تركيا' },
+  'turkish super lig': { arabicName: 'الدوري التركي الممتاز', defaultCountry: 'تركيا' },
+  'الدوري التركي': { arabicName: 'الدوري التركي الممتاز', defaultCountry: 'تركيا' },
+  'turkish cup': { arabicName: 'كأس تركيا', defaultCountry: 'تركيا' },
+  'كأس تركيا': { arabicName: 'كأس تركيا', defaultCountry: 'تركيا' },
+  'belgian pro league': { arabicName: 'الدوري البلجيكي الممتاز', defaultCountry: 'بلجيكا' },
+  'jupiler pro league': { arabicName: 'الدوري البلجيكي الممتاز', defaultCountry: 'بلجيكا' },
+  'الدوري البلجيكي': { arabicName: 'الدوري البلجيكي الممتاز', defaultCountry: 'بلجيكا' },
+  'scottish premiership': { arabicName: 'الدوري الاسكتلندي الممتاز', defaultCountry: 'اسكتلندا' },
+  'scottish premier league': { arabicName: 'الدوري الاسكتلندي الممتاز', defaultCountry: 'اسكتلندا' },
+  'الدوري الاسكتلندي': { arabicName: 'الدوري الاسكتلندي الممتاز', defaultCountry: 'اسكتلندا' },
+  'super league greece': { arabicName: 'الدوري اليوناني الممتاز', defaultCountry: 'اليونان' },
+  'greek super league': { arabicName: 'الدوري اليوناني الممتاز', defaultCountry: 'اليونان' },
+  'الدوري اليوناني': { arabicName: 'الدوري اليوناني الممتاز', defaultCountry: 'اليونان' },
+  'liga profesional argentina': { arabicName: 'الدوري الأرجنتيني', defaultCountry: 'الأرجنتين' },
+  'argentine liga profesional': { arabicName: 'الدوري الأرجنتيني', defaultCountry: 'الأرجنتين' },
+  'الدوري الأرجنتيني': { arabicName: 'الدوري الأرجنتيني', defaultCountry: 'الأرجنتين' },
 };
 
 // Verified Arabic country translations
@@ -1593,6 +1696,30 @@ export function isSupportedScheduleCompetition(params: {
       rawName.includes('carabao') ||
       rawName.includes('efl cup')
     );
+  }
+  if (normArabic === normalizeCompetitionName('الدوري البرتغالي الممتاز')) {
+    return isUnknownCountry || rawCountry.includes('portugal') || rawCountry.includes('البرتغال');
+  }
+  if (normArabic === normalizeCompetitionName('الدوري الهولندي الممتاز')) {
+    return isUnknownCountry || rawCountry.includes('netherlands') || rawCountry.includes('holland') || rawCountry.includes('هولندا');
+  }
+  if (normArabic === normalizeCompetitionName('الدوري التركي الممتاز')) {
+    return isUnknownCountry || rawCountry.includes('turkey') || rawCountry.includes('تركيا');
+  }
+  if (normArabic === normalizeCompetitionName('الدوري البلجيكي الممتاز')) {
+    return isUnknownCountry || rawCountry.includes('belgium') || rawCountry.includes('بلجيكا');
+  }
+  if (normArabic === normalizeCompetitionName('الدوري الاسكتلندي الممتاز')) {
+    return isUnknownCountry || rawCountry.includes('scotland') || rawCountry.includes('اسكتلندا');
+  }
+  if (normArabic === normalizeCompetitionName('الدوري اليوناني الممتاز')) {
+    return isUnknownCountry || rawCountry.includes('greece') || rawCountry.includes('اليونان');
+  }
+  if (normArabic === normalizeCompetitionName('الدوري البرازيلي')) {
+    return isUnknownCountry || rawCountry.includes('brazil') || rawCountry.includes('البرازيل');
+  }
+  if (normArabic === normalizeCompetitionName('الدوري الأرجنتيني')) {
+    return isUnknownCountry || rawCountry.includes('argentina') || rawCountry.includes('الأرجنتين');
   }
 
   return true;

@@ -36,7 +36,13 @@ import {
   getComprehensiveStandings,
   getMatchRealFormAndH2H,
   fetchRealTeamRecentForm,
+  resolveTeamEnglishSearchName,
 } from "../services/football.service";
+import {
+  getMenaAndScheduleFixtures,
+  getMenaLiveFixtures,
+  getMenaFixtureById,
+} from "../services/mena-schedule.service";
 import { SUPPORTED_COMPETITIONS, ACTIVE_COMPETITION_IDS } from "../config/competitions.config";
 import { resolveTeamBadge } from "../services/team-logos";
 import { env } from "../config/env";
@@ -93,6 +99,32 @@ export const MAJOR_LEAGUE_IDS = new Set([
   3,    // UEFA Europa League
   848,  // UEFA Europa Conference League
   531,  // UEFA Super Cup
+
+  // Additional Major European Leagues & Cups:
+  94,   // Portuguese Primeira Liga
+  88,   // Dutch Eredivisie
+  203,  // Turkish Super Lig
+  206,  // Turkish Cup
+  144,  // Belgian Pro League
+  179,  // Scottish Premiership
+  197,  // Greek Super League
+
+  // Major Americas Leagues:
+  71,   // Brazilian Serie A
+  128,  // Argentine Liga Profesional
+
+  // Arab & North African Major Leagues & Cups:
+  307,  // Saudi Pro League
+  308,  // Saudi King Cup
+  826,  // Saudi Super Cup
+  200,  // Moroccan Botola Pro
+  201,  // Moroccan Throne Cup
+  233,  // Egyptian Premier League
+  234,  // Egypt Cup
+  202,  // Tunisian Ligue 1
+  186,  // Algerian Ligue 1
+  301,  // UAE Pro League
+  305,  // Qatar Stars League
 
   // Global Club Competitions (FIFA):
   1168, // FIFA Intercontinental Cup
@@ -224,11 +256,23 @@ export function isMajorCompetition(f: ApiFootballFixture): boolean {
   // Continental Club Tournaments (AFC, CAF, CONCACAF)
   if ([17, 18].includes(leagueId) || name.includes("afc champions") || name.includes("afc elite")) return true;
   if ([12, 20].includes(leagueId) || name.includes("caf champions") || name.includes("caf confederation")) return true;
-  // Arab Major Leagues
-  if ([307, 308].includes(leagueId) || name.includes("saudi") || name.includes("roshn")) return true;
-  if ([200, 201].includes(leagueId) || name.includes("botola")) return true;
-  if ([233, 234].includes(leagueId) || name.includes("egypt")) return true;
-  if ([305, 301].includes(leagueId) || name.includes("qatar") || name.includes("adnoc")) return true;
+  // Arab Major Leagues & Cups
+  if ([307, 308, 826].includes(leagueId) || name.includes("saudi") || name.includes("roshn") || name.includes("السوبر السعودي")) return true;
+  if ([200, 201].includes(leagueId) || name.includes("botola") || name.includes("المغربي") || name.includes("العرش")) return true;
+  if ([233, 234].includes(leagueId) || name.includes("egypt") || name.includes("المصري") || name.includes("كأس مصر")) return true;
+  if (leagueId === 202 || name.includes("tunis") || name.includes("التونسي")) return true;
+  if (leagueId === 186 || name.includes("algeri") || name.includes("الجزائري")) return true;
+  if ([305, 301].includes(leagueId) || name.includes("qatar") || name.includes("adnoc") || name.includes("الإماراتي") || name.includes("القطري")) return true;
+
+  // Additional Major European & Americas Leagues
+  if (leagueId === 94 || name.includes("primeira liga") || name.includes("liga portugal") || name.includes("البرتغالي")) return true;
+  if (leagueId === 88 || name.includes("eredivisie") || name.includes("الهولندي")) return true;
+  if (leagueId === 203 || leagueId === 206 || name.includes("super lig") || name.includes("süper lig") || name.includes("turkish cup") || name.includes("التركي") || name.includes("كأس تركيا")) return true;
+  if (leagueId === 144 || name.includes("jupiler") || name.includes("belgian pro") || name.includes("البلجيكي")) return true;
+  if (leagueId === 179 || name.includes("scottish premiership") || name.includes("الاسكتلندي الممتاز")) return true;
+  if (leagueId === 197 || (name.includes("super league") && (country === "greece" || name.includes("greek") || name.includes("اليوناني")))) return true;
+  if (leagueId === 71 || (country === "brazil" && name.includes("serie a")) || name.includes("البرازيلي")) return true;
+  if (leagueId === 128 || (country === "argentina" && (name.includes("liga profesional") || name.includes("primera"))) || name.includes("الأرجنتيني")) return true;
   // Senior International Friendlies
   if ((leagueId === 10 || leagueId === 667 || name.includes("friend")) && (country === "world" || country === "international")) {
     return true;
@@ -240,6 +284,10 @@ export function isMajorCompetition(f: ApiFootballFixture): boolean {
 export function normalizeTeamName(name: string): string {
   let s = (name || "")
     .toLowerCase()
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/[\u064B-\u065F\u0670]/g, "")
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[^\w\u0600-\u06FF]/g, "")
@@ -638,6 +686,58 @@ const CANONICAL_TEAM_KEYS: Record<string, string> = {
   "الزمالك": "zamalek",
   "pyramids": "pyramids",
   "بيراميدز": "pyramids",
+
+  // Cross-language Italian / Portuguese / Arab Club Aliases
+  "inter": "intermilan",
+  "intermilan": "intermilan",
+  "internazionale": "intermilan",
+  "fcinternazionalemilano": "intermilan",
+  "إنتر": "intermilan",
+  "انتر": "intermilan",
+  "إنتر ميلان": "intermilan",
+  "انتر ميلان": "intermilan",
+  "lazio": "lazio",
+  "sslazio": "lazio",
+  "لاتسيو": "lazio",
+  "sporting": "sportingcp",
+  "sportingcp": "sportingcp",
+  "sportinglisbon": "sportingcp",
+  "سبورتنج لشبونة": "sportingcp",
+  "سبورتينغ لشبونة": "sportingcp",
+  "estoril": "estoril",
+  "estorilpraia": "estoril",
+  "إستوريل": "estoril",
+  "إستوريل برايا": "estoril",
+  "إيستوريل": "estoril",
+  "ايستوريل": "estoril",
+  "استوريل": "estoril",
+  "braga": "braga",
+  "sportingbraga": "braga",
+  "scbraga": "braga",
+  "سبورتنج براجا": "braga",
+  "سبورتينغ براغا": "braga",
+  "براجا": "braga",
+  "براغا": "braga",
+  "viseu": "academicoviseu",
+  "academicoviseu": "academicoviseu",
+  "فيسيو": "academicoviseu",
+  "أكاديميكو فيزيو": "academicoviseu",
+  "esperance": "esperancetunis",
+  "esperancetunis": "esperancetunis",
+  "esperancedetunis": "esperancetunis",
+  "الترجي": "esperancetunis",
+  "الترجي الرياضي": "esperancetunis",
+  "الترجى الرياضى": "esperancetunis",
+  "الترجى الرياضي": "esperancetunis",
+  "zarzis": "eszarzis",
+  "eszarzis": "eszarzis",
+  "الترجي الجرجيسي": "eszarzis",
+  "belouizdad": "crbelouizdad",
+  "crbelouizdad": "crbelouizdad",
+  "شباب بلوزداد": "crbelouizdad",
+  "kabylie": "jskabylie",
+  "jskabylie": "jskabylie",
+  "شبيبة القبائل": "jskabylie",
 };
 
 export function getCanonicalTeamKey(name: string): string {
@@ -651,6 +751,16 @@ export function getCanonicalTeamKey(name: string): string {
   for (const [alias, canonical] of Object.entries(CANONICAL_TEAM_KEYS)) {
     if (clean.includes(alias) || norm.includes(alias)) {
       return canonical;
+    }
+  }
+
+  // Fallback for Arabic names from Yallakora/Kooora: translate to English first via shared dictionary
+  if (/[\u0600-\u06FF]/.test(name || "")) {
+    const en = resolveTeamEnglishSearchName(name);
+    if (en && en !== name) {
+      const enNorm = normalizeTeamName(en);
+      if (CANONICAL_TEAM_KEYS[enNorm]) return CANONICAL_TEAM_KEYS[enNorm];
+      return enNorm.replace(/^(al|el)/, "");
     }
   }
 
@@ -904,6 +1014,33 @@ export function normalizeFixtureLeague(fixture: ApiFootballFixture): void {
     return;
   }
 
+  // Saudi Super Cup
+  if (
+    rawName.includes("saudi super") ||
+    rawName.includes("السوبر السعودي") ||
+    fixture.league.id === 826
+  ) {
+    fixture.league.name = "كأس السوبر السعودي";
+    fixture.league.country = "Saudi Arabia";
+    fixture.league.id = 826;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/826.png";
+    return;
+  }
+
+  // Saudi King Cup
+  if (
+    rawName.includes("king cup") ||
+    rawName.includes("خادم الحرمين") ||
+    rawName.includes("كأس الملك السعودي") ||
+    fixture.league.id === 308
+  ) {
+    fixture.league.name = "كأس خادم الحرمين الشريفين";
+    fixture.league.country = "Saudi Arabia";
+    fixture.league.id = 308;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/308.png";
+    return;
+  }
+
   // Saudi Pro League
   if (
     rawName.includes("saudi") ||
@@ -918,11 +1055,20 @@ export function normalizeFixtureLeague(fixture: ApiFootballFixture): void {
     return;
   }
 
+  // Moroccan Throne Cup
+  if (rawName.includes("throne cup") || rawName.includes("كأس العرش") || fixture.league.id === 201) {
+    fixture.league.name = "كأس العرش المغربي";
+    fixture.league.country = "Morocco";
+    fixture.league.id = 201;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/201.png";
+    return;
+  }
+
   // Moroccan Botola Pro
   if (
     rawName.includes("botola") ||
     rawName.includes("المغربي") ||
-    rawName.includes("البطولة") ||
+    (rawName.includes("البطولة") && !rawName.includes("العربية") && !rawName.includes("أوروبا")) ||
     fixture.league.id === 200
   ) {
     fixture.league.name = "البطولة الوطنية الاحترافية";
@@ -932,12 +1078,156 @@ export function normalizeFixtureLeague(fixture: ApiFootballFixture): void {
     return;
   }
 
+  // Egypt Cup
+  if ((rawName.includes("egypt cup") || rawName.includes("كأس مصر")) || fixture.league.id === 234) {
+    fixture.league.name = "كأس مصر";
+    fixture.league.country = "Egypt";
+    fixture.league.id = 234;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/234.png";
+    return;
+  }
+
   // Egyptian Premier League
   if (rawName.includes("egypt") || rawName.includes("المصري") || fixture.league.id === 233) {
     fixture.league.name = "الدوري المصري الممتاز";
     fixture.league.country = "Egypt";
     fixture.league.id = 233;
     fixture.league.logo = "https://media.api-sports.io/football/leagues/233.png";
+    return;
+  }
+
+  // Tunisian Ligue 1
+  if (rawName.includes("tunis") || rawName.includes("التونسي") || fixture.league.id === 202) {
+    fixture.league.name = "الرابطة التونسية المحترفة الأولى";
+    fixture.league.country = "Tunisia";
+    fixture.league.id = 202;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/202.png";
+    return;
+  }
+
+  // Algerian Ligue 1
+  if (rawName.includes("algeri") || rawName.includes("الجزائري") || fixture.league.id === 186) {
+    fixture.league.name = "الرابطة الجزائرية المحترفة الأولى";
+    fixture.league.country = "Algeria";
+    fixture.league.id = 186;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/186.png";
+    return;
+  }
+
+  // UAE Pro League
+  if (rawName.includes("adnoc") || rawName.includes("الإماراتي") || rawName.includes("أدنوك") || fixture.league.id === 301) {
+    fixture.league.name = "دوري أدنوك للمحترفين";
+    fixture.league.country = "United Arab Emirates";
+    fixture.league.id = 301;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/301.png";
+    return;
+  }
+
+  // Qatar Stars League
+  if (rawName.includes("qatar") || rawName.includes("القطري") || fixture.league.id === 305) {
+    fixture.league.name = "دوري نجوم قطر";
+    fixture.league.country = "Qatar";
+    fixture.league.id = 305;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/305.png";
+    return;
+  }
+
+  // Portuguese Primeira Liga
+  if (
+    rawName.includes("primeira liga") ||
+    rawName.includes("liga portugal") ||
+    rawName.includes("البرتغالي") ||
+    fixture.league.id === 94
+  ) {
+    fixture.league.name = "الدوري البرتغالي الممتاز";
+    fixture.league.country = "Portugal";
+    fixture.league.id = 94;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/94.png";
+    return;
+  }
+
+  // Dutch Eredivisie
+  if (rawName.includes("eredivisie") || rawName.includes("الهولندي") || fixture.league.id === 88) {
+    fixture.league.name = "الدوري الهولندي الممتاز";
+    fixture.league.country = "Netherlands";
+    fixture.league.id = 88;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/88.png";
+    return;
+  }
+
+  // Turkish Cup
+  if (rawName.includes("turkish cup") || rawName.includes("كأس تركيا") || fixture.league.id === 206) {
+    fixture.league.name = "كأس تركيا";
+    fixture.league.country = "Turkey";
+    fixture.league.id = 206;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/206.png";
+    return;
+  }
+
+  // Turkish Super Lig
+  if (rawName.includes("super lig") || rawName.includes("süper lig") || rawName.includes("التركي") || fixture.league.id === 203) {
+    fixture.league.name = "الدوري التركي الممتاز";
+    fixture.league.country = "Turkey";
+    fixture.league.id = 203;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/203.png";
+    return;
+  }
+
+  // Belgian Pro League
+  if (rawName.includes("jupiler") || rawName.includes("belgian") || rawName.includes("البلجيكي") || fixture.league.id === 144) {
+    fixture.league.name = "الدوري البلجيكي الممتاز";
+    fixture.league.country = "Belgium";
+    fixture.league.id = 144;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/144.png";
+    return;
+  }
+
+  // Scottish Premiership
+  if (rawName.includes("scottish premiership") || rawName.includes("الاسكتلندي") || fixture.league.id === 179) {
+    fixture.league.name = "الدوري الاسكتلندي الممتاز";
+    fixture.league.country = "Scotland";
+    fixture.league.id = 179;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/179.png";
+    return;
+  }
+
+  // Greek Super League
+  if (
+    rawName.includes("greek") ||
+    rawName.includes("اليوناني") ||
+    (rawName.includes("super league") && (fixture.league.country || "").toLowerCase() === "greece") ||
+    fixture.league.id === 197
+  ) {
+    fixture.league.name = "الدوري اليوناني الممتاز";
+    fixture.league.country = "Greece";
+    fixture.league.id = 197;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/197.png";
+    return;
+  }
+
+  // Brazilian Serie A
+  if (
+    ((rawName.includes("serie a") || rawName.includes("brasileir")) &&
+      ((fixture.league.country || "").toLowerCase() === "brazil" || rawName.includes("brazil") || rawName.includes("برازيلي"))) ||
+    fixture.league.id === 71
+  ) {
+    fixture.league.name = "الدوري البرازيلي";
+    fixture.league.country = "Brazil";
+    fixture.league.id = 71;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/71.png";
+    return;
+  }
+
+  // Argentine Liga Profesional
+  if (
+    ((rawName.includes("liga profesional") || rawName.includes("argentin") || rawName.includes("الأرجنتيني")) &&
+      !rawName.includes("cup")) ||
+    fixture.league.id === 128
+  ) {
+    fixture.league.name = "الدوري الأرجنتيني";
+    fixture.league.country = "Argentina";
+    fixture.league.id = 128;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/128.png";
     return;
   }
 
@@ -1282,21 +1572,24 @@ router.get(
         logger.warn({ err: mErr?.message }, "Matchora live fetch failed, trying fallbacks");
       }
 
-      // Also check ESPN today for in-play live fixtures
-      let espnLive: ApiFootballFixture[] = [];
-      try {
-        const todayStr = new Date().toISOString().split("T")[0];
-        const espnToday = await getEspnFixturesByDate(todayStr);
-        espnLive = (espnToday || []).filter(
-          (f) =>
-            f.fixture?.status?.short === "1H" ||
-            f.fixture?.status?.short === "2H" ||
-            f.fixture?.status?.short === "HT" ||
-            f.fixture?.status?.short === "LIVE"
-        );
-      } catch {}
+      // Also check ESPN & MENA (Yallakora/Kooora) today for in-play live fixtures
+      const todayStr = new Date().toISOString().split("T")[0];
+      const [espnLive, menaLive] = await Promise.all([
+        getEspnFixturesByDate(todayStr)
+          .then((list) =>
+            (list || []).filter(
+              (f) =>
+                f.fixture?.status?.short === "1H" ||
+                f.fixture?.status?.short === "2H" ||
+                f.fixture?.status?.short === "HT" ||
+                f.fixture?.status?.short === "LIVE"
+            )
+          )
+          .catch(() => [] as ApiFootballFixture[]),
+        getMenaLiveFixtures().catch(() => [] as ApiFootballFixture[]),
+      ]);
 
-      const allLive = deduplicateFixtures([...matchoraLive, ...espnLive]);
+      const allLive = deduplicateFixtures([...matchoraLive, ...espnLive, ...menaLive]);
       if (allLive.length > 0) {
         res.json({ fixtures: allLive });
         return;
@@ -1372,12 +1665,19 @@ router.get(
             }
           }
 
-          // Fallback to real ESPN league/cup scoreboard + Matchora matches for this competition
+          // Fallback to real ESPN league/cup scoreboard + Matchora + MENA schedule matches for this competition
           try {
             const compNameHint = typeof req.query.name === "string" ? req.query.name : undefined;
-            const [espnLeagueFixtures, matchoraToday] = await Promise.all([
+            const todayStr = new Date().toISOString().slice(0, 10);
+            const tmrwDate = new Date();
+            tmrwDate.setUTCDate(tmrwDate.getUTCDate() + 1);
+            const tomorrowStr = tmrwDate.toISOString().slice(0, 10);
+
+            const [espnLeagueFixtures, matchoraToday, menaToday, menaTomorrow] = await Promise.all([
               getEspnFixturesByLeague(leagueId, compNameHint),
               getMatchoraFixtures().catch(() => [] as ApiFootballFixture[]),
+              getMenaAndScheduleFixtures(todayStr).catch(() => [] as ApiFootballFixture[]),
+              getMenaAndScheduleFixtures(tomorrowStr).catch(() => [] as ApiFootballFixture[]),
             ]);
 
             const matchoraMatching = matchoraToday.filter((f) => {
@@ -1385,7 +1685,12 @@ router.get(
               return Number(f.league?.id) === leagueId;
             });
 
-            const combinedLeague = deduplicateFixtures([...matchoraMatching, ...espnLeagueFixtures]);
+            const menaMatching = [...menaToday, ...menaTomorrow].filter((f) => {
+              normalizeFixtureLeague(f);
+              return Number(f.league?.id) === leagueId;
+            });
+
+            const combinedLeague = deduplicateFixtures([...matchoraMatching, ...espnLeagueFixtures, ...menaMatching]);
             res.json({ fixtures: combinedLeague, league: leagueId, season });
             return;
           } catch (espnErr: any) {
@@ -1401,24 +1706,24 @@ router.get(
           ? req.query.date
           : new Date().toISOString().split("T")[0];
 
-      // 1. Fetch from Matchora (today & upcoming scheduled matches)
-      let matchoraFixtures: ApiFootballFixture[] = [];
-      try {
-        matchoraFixtures = await getMatchoraFixtures(date);
-      } catch (mErr: any) {
-        logger.warn({ err: mErr?.message, date }, "Matchora fixtures failed");
-      }
+      // 1-3. Fetch in parallel from Matchora (streams), ESPN (major global), and MENA Schedule (Yallakora + Kooora for Arab & European schedules)
+      const [matchoraFixtures, espnFixtures, menaFixtures] = await Promise.all([
+        getMatchoraFixtures(date).catch((mErr: any) => {
+          logger.warn({ err: mErr?.message, date }, "Matchora fixtures failed");
+          return [] as ApiFootballFixture[];
+        }),
+        getEspnFixturesByDate(date).catch((espnErr: any) => {
+          logger.warn({ err: espnErr?.message, date }, "ESPN fixtures failed");
+          return [] as ApiFootballFixture[];
+        }),
+        getMenaAndScheduleFixtures(date).catch((menaErr: any) => {
+          logger.warn({ err: menaErr?.message, date }, "MENA schedule fixtures failed");
+          return [] as ApiFootballFixture[];
+        }),
+      ]);
 
-      // 2. Fetch from ESPN (provides full coverage for yesterday, today, and tomorrow)
-      let espnFixtures: ApiFootballFixture[] = [];
-      try {
-        espnFixtures = await getEspnFixturesByDate(date);
-      } catch (espnErr: any) {
-        logger.warn({ err: espnErr?.message, date }, "ESPN fixtures failed");
-      }
-
-      // 3. Combine fixtures (prioritize Matchora for matches that have stream coverage)
-      const combined = deduplicateFixtures([...matchoraFixtures, ...espnFixtures]);
+      // Combine fixtures (prioritize Matchora for matches with stream coverage, ESPN for official major global, Yallakora/Kooora for full Arab & European coverage)
+      const combined = deduplicateFixtures([...matchoraFixtures, ...espnFixtures, ...menaFixtures]);
 
       // Strictly filter to the requested date (YYYY-MM-DD in UTC/GMT+0 Moroccan time).
       // Matches kicking off at or after 00:00 belong to the next date!
@@ -1531,6 +1836,18 @@ router.get(
         }
       } catch (espnErr: any) {
         logger.warn({ err: espnErr?.message, id }, "ESPN match by id failed");
+      }
+
+      // 5. Try MENA Schedule (Yallakora / Kooora indexed IDs)
+      try {
+        const match = await getMenaFixtureById(id);
+        if (match) {
+          normalizeFixtureLeague(match);
+          res.json({ match });
+          return;
+        }
+      } catch (menaErr: any) {
+        logger.warn({ err: menaErr?.message, id }, "MENA match by id failed");
       }
 
       res.status(404).json({ error: "Match not found", code: "NOT_FOUND" });
