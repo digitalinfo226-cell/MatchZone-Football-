@@ -9931,3 +9931,251 @@ html.dark .mz-admin-empty h3 {
     min-width: 0;
   }
 }
+
+/* ============================================================
+   MATCH DETAILS MINI STANDINGS CARD (HIGHLIGHTED PLAYING TEAMS)
+   ============================================================ */
+.mz-match-standings-card {
+  padding: 18px 18px 14px;
+}
+
+.mz-match-standings-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.mz-match-standings-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.mz-match-standings-title-wrap h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.mz-match-standings-comp-logo {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.92);
+  padding: 2px;
+}
+
+.mz-match-standings-scroll {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mz-match-standings-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 4px;
+  font-size: 13px;
+  min-width: 480px;
+}
+
+.mz-match-standings-table th {
+  padding: 7px 8px;
+  color: hsl(var(--muted-foreground));
+  font-weight: 700;
+  font-size: 12px;
+  text-align: center;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+html:not(.dark) .mz-match-standings-table th {
+  border-bottom-color: #E2E8F0;
+}
+
+.mz-standing-row td {
+  padding: 9px 8px;
+  text-align: center;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.02);
+  transition: background 0.15s ease;
+}
+
+html:not(.dark) .mz-standing-row td {
+  background: #F8FAFC;
+}
+
+.mz-standing-row td:first-child {
+  border-top-right-radius: 8px;
+  border-bottom-right-radius: 8px;
+}
+
+.mz-standing-row td:last-child {
+  border-top-left-radius: 8px;
+  border-bottom-left-radius: 8px;
+}
+
+.mz-standing-row.is-highlighted td {
+  background: rgba(250, 204, 21, 0.22);
+  color: #FEF08A;
+  font-weight: 800;
+}
+
+.mz-standing-row.is-highlighted td:first-child {
+  box-shadow: inset -3px 0 0 #FACC15;
+}
+
+html:not(.dark) .mz-standing-row.is-highlighted td {
+  background: rgba(250, 204, 21, 0.42);
+  color: #0F172A;
+}
+
+html:not(.dark) .mz-standing-row.is-highlighted td:first-child {
+  box-shadow: inset -3px 0 0 #CA8A04;
+}
+
+.mz-standing-pos-cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.mz-standing-zone-bar {
+  width: 3px;
+  height: 18px;
+  border-radius: 2px;
+  background: transparent;
+}
+
+.mz-standing-zone-bar.zone-promo {
+  background: #38BDF8;
+}
+
+.mz-standing-zone-bar.zone-releg {
+  background: #EF4444;
+}
+
+.mz-standing-pos-num {
+  min-width: 18px;
+  text-align: center;
+}
+
+.mz-standing-team-cell {
+  text-align: right !important;
+}
+
+.mz-standing-team-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mz-standing-team-logo {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.94);
+  padding: 1.5px;
+  flex-shrink: 0;
+}
+
+.mz-standing-team-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 170px;
+}
+
+.mz-standing-pts {
+  font-weight: 800;
+  color: #34D399;
+}
+
+html:not(.dark) .mz-standing-pts {
+  color: #059669;
+}
+
+.mz-standing-row.is-highlighted .mz-standing-pts {
+  color: inherit;
+}
+
+.mz-standing-form-dots {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.mz-form-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.mz-form-dot.win {
+  background: #22C55E;
+}
+
+.mz-form-dot.draw {
+  background: #94A3B8;
+}
+
+.mz-form-dot.loss {
+  background: #EF4444;
+}
+
+.mz-standing-gap-row td {
+  text-align: center;
+  padding: 4px;
+  font-size: 11px;
+  letter-spacing: 3px;
+  color: hsl(var(--muted-foreground));
+  opacity: 0.65;
+}
+
+.mz-match-standings-footer {
+  margin-top: 14px;
+  display: flex;
+  justify-content: center;
+}
+
+.mz-match-standings-toggle-btn {
+  padding: 7px 26px;
+  border-radius: 9999px;
+  font-size: 13px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #E2E8F0;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.mz-match-standings-toggle-btn:hover {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #34D399;
+}
+
+html:not(.dark) .mz-match-standings-toggle-btn {
+  background: #F1F5F9;
+  border-color: #CBD5E1;
+  color: #0F172A;
+}
+
+@media (max-width: 640px) {
+  .mz-match-standings-card {
+    padding: 14px 12px;
+  }
+
+  .mz-standing-team-name {
+    max-width: 115px;
+  }
+}

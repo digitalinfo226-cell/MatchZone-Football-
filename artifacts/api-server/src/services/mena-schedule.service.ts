@@ -10,6 +10,54 @@ let koooraTodayCache: { data: ApiFootballFixture[]; timestamp: number; dateKey: 
 const menaFixtureById = new Map<number, { fixture: ApiFootballFixture; timestamp: number }>();
 const ID_INDEX_TTL_MS = 10 * 60 * 1000;
 
+export interface MenaStandingEntry {
+  position: number;
+  teamId: number;
+  teamName: string;
+  teamLogo: string | null;
+  played: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  goalsFor: number;
+  goalsAgainst: number;
+  goalDifference: number;
+  points: number;
+  form?: string;
+  groupName?: string;
+}
+
+const YALLAKORA_STANDINGS_URLS = new Map<number, string>([
+  [233, "https://www.yallakora.com/group-standing/160/%d8%aa%d8%b1%d8%aa%d9%8a%d8%a8-%d8%a7%d9%84%d9%85%d8%ac%d9%85%d9%88%d8%b9%d8%a7%d8%aa-%d8%a7%d9%84%d8%af%d9%88%d8%b1%d9%8a-%d8%a7%d9%84%d9%85%d8%b5%d8%b1%d9%8a"],
+  [200, "https://www.yallakora.com/morrocan-league/3043/group-standing"],
+  [202, "https://www.yallakora.com/tour/210/%d8%a7%d9%84%d8%af%d9%88%d8%b1%d9%8a-%d8%a7%d9%84%d8%aa%d9%88%d9%86%d8%b3%d9%8a"],
+  [301, "https://www.yallakora.com/tour/104/%d8%a7%d9%84%d8%af%d9%88%d8%b1%d9%8a-%d8%a7%d9%84%d8%a5%d9%85%d8%a7%d8%b1%d8%a7%d8%aa%d9%8a"],
+]);
+
+const KOOORA_COMP_IDS = new Map<number, { id: string; slug: string }>([
+  [233, { id: "8k1xcsyvxapl4jlsluh3eomre", slug: "الدوري-المصري-الممتاز" }],
+  [202, { id: "f4jc2cc5nq7flaoptpi5ua4k4", slug: "الرابطة-التونسية-المحترفة-الأولى" }],
+  [186, { id: "57nu0wygurzkp6fuy5hhrtaa2", slug: "الرابطة-الجزائرية-المحترفة-الأولى" }],
+  [94, { id: "8yi6ejjd1zudcqtbn07haahg6", slug: "الدوري-البرتغالي-الممتاز" }],
+]);
+
+const koooraMatchLinksById = new Map<number, { slug: string; id: string }>();
+const koooraMatchLinksByTeams = new Map<string, { slug: string; id: string }>();
+const yallakoraStandingsCache = new Map<number, { data: MenaStandingEntry[]; timestamp: number }>();
+const koooraContextStandingsCache = new Map<string, { data: MenaStandingEntry[]; timestamp: number }>();
+const STANDINGS_TTL_MS = 10 * 60 * 1000;
+
+function normalizeArabicLookupKey(name?: string): string {
+  return (name || "")
+    .toLowerCase()
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ي")
+    .replace(/ة/g, "ه")
+    .replace(/[\u064B-\u065F\u0670]/g, "")
+    .replace(/[^\w\u0600-\u06FF]/g, "")
+    .trim();
+}
+
 interface CompetitionMapping {
   id: number;
   name: string;
@@ -657,6 +705,7 @@ export async function getYallakoraFixturesByDate(dateStr: string): Promise<ApiFo
       const tourContent = tourBlocks[i + 1];
 
       const enNameMatch = tourContent.match(/<a[^>]*class="tourTitle"[\s\S]*?<img[^>]*enName="([^"]*)"/i);
+      const tourHrefMatch = tourContent.match(/<a[^>]*class="tourTitle"[^>]*href="([^"#]+)/i);
       const tourNameMatch = tourContent.match(/<a[^>]*class="tourTitle"[\s\S]*?<h2>([\s\S]*?)<\/h2>/i);
       const tourLogoMatch = tourContent.match(/<a[^>]*class="tourTitle"[\s\S]*?<img[^>]*src="([^"]*)"/i);
 
@@ -664,6 +713,14 @@ export async function getYallakoraFixturesByDate(dateStr: string): Promise<ApiFo
       const enName = decodeHtmlEntities(enNameMatch?.[1] || "");
       const comp = resolveCompetition(rawTitle, enName);
       if (!comp) continue;
+
+      if (tourHrefMatch?.[1] && !YALLAKORA_STANDINGS_URLS.has(comp.id)) {
+        const href = tourHrefMatch[1].trim();
+        YALLAKORA_STANDINGS_URLS.set(
+          comp.id,
+          href.startsWith("http") ? href : `https://www.yallakora.com${href}`
+        );
+      }
 
       const matchParts = tourContent.split(/<div\s+liveScoreMatchId="(\d+)"\s+class="item\s+(future|now|finish)[^"]*"[^>]*>/gi);
       for (let j = 1; j + 2 < matchParts.length; j += 3) {
@@ -856,6 +913,13 @@ export async function getKoooraTodayFixtures(dateStr?: string): Promise<ApiFootb
       const comp = resolveCompetition(compName, compName, compCountry);
       if (!comp) continue;
 
+      if (group.competition?.id) {
+        KOOORA_COMP_IDS.set(comp.id, {
+          id: String(group.competition.id),
+          slug: compName.replace(/\s+/g, "-"),
+        });
+      }
+
       const list: any[] = Array.isArray(group.matches)
         ? group.matches
         : Array.isArray(group.fixtures)
@@ -978,6 +1042,16 @@ export async function getKoooraTodayFixtures(dateStr?: string): Promise<ApiFootb
         };
 
         recordFixture(fixture);
+        if (m?.link?.slug && m?.link?.id) {
+          const linkObj = { slug: String(m.link.slug), id: String(m.link.id) };
+          koooraMatchLinksById.set(syntheticId, linkObj);
+          const hk = normalizeArabicLookupKey(homeName);
+          const ak = normalizeArabicLookupKey(awayName);
+          if (hk && ak) {
+            koooraMatchLinksByTeams.set(`${hk}|${ak}`, linkObj);
+            koooraMatchLinksByTeams.set(`${ak}|${hk}`, linkObj);
+          }
+        }
         fixtures.push(fixture);
       }
     }
@@ -1025,4 +1099,250 @@ export async function getMenaFixtureById(id: number): Promise<ApiFootballFixture
 
   await Promise.all(dates.map((d) => getMenaAndScheduleFixtures(d).catch(() => [])));
   return menaFixtureById.get(id)?.fixture || null;
+}
+
+function mapKoooraRankings(rankings: any[], groupName?: string): MenaStandingEntry[] {
+  if (!Array.isArray(rankings)) return [];
+  return rankings
+    .map((r: any, idx: number) => {
+      const teamName = String(r?.team?.name || r?.team?.longName || "").trim();
+      if (!teamName) return null;
+      const formStr = Array.isArray(r?.form)
+        ? r.form
+            .map((f: any) => {
+              const w = String(f?.wdl || "").toUpperCase();
+              if (w === "WIN") return "W";
+              if (w === "DRAW") return "D";
+              if (w === "LOSE" || w === "LOSS") return "L";
+              return "";
+            })
+            .filter(Boolean)
+            .join(",")
+        : "";
+      return {
+        position: Number(r?.position || idx + 1),
+        teamId: 90000000 + stableHashNumber(teamName, 9000000),
+        teamName,
+        teamLogo: normalizeImageUrl(r?.team?.image?.url) || null,
+        played: Number(r?.played ?? 0),
+        wins: Number(r?.win ?? 0),
+        draws: Number(r?.draw ?? 0),
+        losses: Number(r?.lose ?? 0),
+        goalsFor: Number(r?.goalsFor ?? 0),
+        goalsAgainst: Number(r?.goalsAgainst ?? 0),
+        goalDifference: Number(r?.goalsDifference ?? 0),
+        points: Number(r?.points ?? 0),
+        form: formStr || undefined,
+        groupName,
+      } as MenaStandingEntry;
+    })
+    .filter((x): x is MenaStandingEntry => Boolean(x));
+}
+
+export async function getMenaStandingsByLeague(leagueId: number): Promise<MenaStandingEntry[]> {
+  const cached = yallakoraStandingsCache.get(leagueId);
+  if (cached && Date.now() - cached.timestamp < STANDINGS_TTL_MS && cached.data.length > 0) {
+    return cached.data;
+  }
+
+  let result: MenaStandingEntry[] = [];
+
+  // 1. Try Yallakora full standing table when URL is available (e.g. Egypt 20 teams, Botola, Tunisia, UAE)
+  const ykUrl = YALLAKORA_STANDINGS_URLS.get(leagueId);
+  if (ykUrl) {
+    try {
+      const res = await fetch(ykUrl, {
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          "Accept-Language": "ar,en-US;q=0.9,en;q=0.8",
+        },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (res.ok) {
+        let html = await res.text();
+        // If tour landing page only embeds a 4-row preview, jump to /{slug}/{seasonId}/group-standing when available
+        if (ykUrl.includes("/tour/")) {
+          const seasonPrefix = html.match(/href="(\/[a-z0-9-]+\/\d+)\/team\//i)?.[1];
+          if (seasonPrefix) {
+            const fullRes = await fetch(`https://www.yallakora.com${seasonPrefix}/group-standing`, {
+              headers: {
+                "User-Agent":
+                  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+              },
+              signal: AbortSignal.timeout(7000),
+            }).catch(() => null);
+            if (fullRes?.ok) {
+              const fullHtml = await fullRes.text();
+              if ((fullHtml.match(/class="wRow/gi) || []).length >= 5) {
+                html = fullHtml;
+              }
+            }
+          }
+        }
+
+        const blocks = html.split(/<div[^>]*class="wRow[^"]*"[^>]*>/i).slice(1);
+        const rows: MenaStandingEntry[] = [];
+        blocks.forEach((b, idx) => {
+          const posStr = b.match(/<div class="item arrng">\s*(\d+)/i)?.[1];
+          const teamSection = b.match(/<div class="item team">([\s\S]*?)<\/div>/i)?.[1] || "";
+          const teamName = decodeHtmlEntities(
+            teamSection.match(/<p>([\s\S]*?)<\/p>/i)?.[1] ||
+              teamSection.match(/title="([^"]+)"/i)?.[1] ||
+              teamSection.match(/alt="([^"]+)"/i)?.[1] ||
+              ""
+          );
+          if (!teamName) return;
+          const teamLogo = extractImgUrl(teamSection) || null;
+          const dtls = [...b.matchAll(/<div class="item dtls">\s*([^<]+)/gi)].map((m) =>
+            parseInt(m[1].trim(), 10)
+          );
+          const hasDiffCol = dtls.length >= 8;
+          const gf = Number.isFinite(dtls[4]) ? dtls[4] : 0;
+          const ga = Number.isFinite(dtls[5]) ? dtls[5] : 0;
+          const gd = hasDiffCol ? (Number.isFinite(dtls[6]) ? dtls[6] : gf - ga) : gf - ga;
+          const pts = hasDiffCol ? (Number.isFinite(dtls[7]) ? dtls[7] : 0) : (Number.isFinite(dtls[6]) ? dtls[6] : 0);
+          rows.push({
+            position: posStr ? parseInt(posStr, 10) : idx + 1,
+            teamId: 80000000 + stableHashNumber(teamName, 9000000),
+            teamName,
+            teamLogo,
+            played: Number.isFinite(dtls[0]) ? dtls[0] : 0,
+            wins: Number.isFinite(dtls[1]) ? dtls[1] : 0,
+            draws: Number.isFinite(dtls[2]) ? dtls[2] : 0,
+            losses: Number.isFinite(dtls[3]) ? dtls[3] : 0,
+            goalsFor: gf,
+            goalsAgainst: ga,
+            goalDifference: gd,
+            points: pts,
+          });
+        });
+
+        // Deduplicate by position+teamName in case page renders multiple sub-tabs
+        const seen = new Set<string>();
+        result = rows.filter((r) => {
+          const k = `${r.position}:${normalizeArabicLookupKey(r.teamName)}`;
+          if (seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        });
+      }
+    } catch (err: any) {
+      logger.warn({ err: err?.message, leagueId }, "Yallakora standings fetch failed");
+    }
+  }
+
+  // 2. Also check Kooora competition summaryStandings (covers Algeria / Tunisia / Egypt with WDL form dots!)
+  const koooraComp = KOOORA_COMP_IDS.get(leagueId);
+  if (koooraComp) {
+    try {
+      const kUrl = `https://www.kooora.com/%D9%83%D8%B1%D8%A9-%D8%A7%D9%84%D9%82%D8%AF%D9%85/%D9%85%D8%B3%D8%A7%D8%A8%D9%82%D8%A9/${encodeURIComponent(koooraComp.slug)}/${koooraComp.id}`;
+      const res = await fetch(kUrl, {
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        },
+        signal: AbortSignal.timeout(7000),
+      });
+      if (res.ok) {
+        const html = await res.text();
+        const nextMatch = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i);
+        if (nextMatch?.[1]) {
+          const json = JSON.parse(nextMatch[1]);
+          const tables = json?.props?.pageProps?.data?.summaryStandings?.tables || [];
+          const koooraRows = mapKoooraRankings(tables[0]?.rankings || []);
+          if (result.length === 0 && koooraRows.length > 0) {
+            result = koooraRows;
+          } else if (koooraRows.length > 0) {
+            // Merge form & clean PNG logos from Kooora onto Yallakora rows
+            for (const kr of koooraRows) {
+              const kk = normalizeArabicLookupKey(kr.teamName);
+              const match = result.find((r) => {
+                const rk = normalizeArabicLookupKey(r.teamName);
+                return rk === kk || rk.includes(kk) || kk.includes(rk);
+              });
+              if (match) {
+                if (kr.form) match.form = kr.form;
+                if (kr.teamLogo) match.teamLogo = kr.teamLogo;
+              }
+            }
+          }
+        }
+      }
+    } catch (err: any) {
+      logger.warn({ err: err?.message, leagueId }, "Kooora competition standings fetch failed");
+    }
+  }
+
+  if (result.length > 0) {
+    yallakoraStandingsCache.set(leagueId, { data: result, timestamp: Date.now() });
+  }
+  return result;
+}
+
+export async function getKoooraMatchStandingsContext(
+  matchId?: number,
+  homeName?: string,
+  awayName?: string
+): Promise<MenaStandingEntry[]> {
+  if (koooraMatchLinksByTeams.size === 0) {
+    await getKoooraTodayFixtures().catch(() => []);
+  }
+
+  let link = matchId ? koooraMatchLinksById.get(matchId) : undefined;
+  if (!link && homeName && awayName) {
+    const hk = normalizeArabicLookupKey(homeName);
+    const ak = normalizeArabicLookupKey(awayName);
+    link = koooraMatchLinksByTeams.get(`${hk}|${ak}`);
+    if (!link) {
+      for (const [pairKey, val] of koooraMatchLinksByTeams.entries()) {
+        const [kA, kB] = pairKey.split("|");
+        if (
+          kA && kB &&
+          ((hk.includes(kA) || kA.includes(hk)) && (ak.includes(kB) || kB.includes(ak)))
+        ) {
+          link = val;
+          break;
+        }
+      }
+    }
+  }
+
+  if (!link) return [];
+
+  const cached = koooraContextStandingsCache.get(link.id);
+  if (cached && Date.now() - cached.timestamp < STANDINGS_TTL_MS) {
+    return cached.data;
+  }
+
+  try {
+    const url = `https://www.kooora.com/%D9%83%D8%B1%D8%A9-%D8%A7%D9%84%D9%82%D8%AF%D9%85/%D9%85%D8%A8%D8%A7%D8%B1%D8%A7%D8%A9/${encodeURIComponent(link.slug)}/${link.id}`;
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      },
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!res.ok) return [];
+
+    const html = await res.text();
+    const nextMatch = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i);
+    if (!nextMatch?.[1]) return [];
+
+    const parsed = JSON.parse(nextMatch[1]);
+    const ss = parsed?.props?.pageProps?.data?.summaryStandings;
+    const rows = mapKoooraRankings(ss?.table?.rankings || [], ss?.table?.name || undefined);
+    if (rows.length > 0) {
+      koooraContextStandingsCache.set(link.id, { data: rows, timestamp: Date.now() });
+    }
+    return rows;
+  } catch (err: any) {
+    logger.warn({ err: err?.message, matchId }, "Kooora match context standings fetch failed");
+    return [];
+  }
 }

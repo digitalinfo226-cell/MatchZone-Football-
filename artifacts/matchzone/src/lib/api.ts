@@ -115,6 +115,7 @@ export interface StandingEntry {
   goalsAgainst: number;
   goalDifference: number;
   points: number;
+  form?: string;
   groupName?: string;
 }
 
@@ -1349,6 +1350,7 @@ export async function loadCompetitionStandings(
         goalsAgainst: Number(entry.goalsAgainst ?? entry.all?.goals?.against ?? 0),
         goalDifference: Number(entry.goalDifference ?? entry.goalsDiff ?? 0),
         points: Number(entry.points ?? 0),
+        form: typeof entry.form === 'string' && /^[WDL,\s]+$/i.test(entry.form) ? entry.form : undefined,
         groupName: entry.groupName,
       }));
     }
@@ -1378,6 +1380,62 @@ export async function loadCompetitionStandings(
     console.warn('[MatchZone] Failed to load standings for competition:', competitionId, err);
     return [];
   }
+}
+
+export async function loadMatchStandings(params: {
+  matchId: string | number;
+  competitionId?: string | number;
+  competitionName?: string;
+  homeName?: string;
+  awayName?: string;
+}): Promise<{ standings: StandingEntry[]; contextStandings: StandingEntry[] }> {
+  const mapEntries = (raw: any[]): StandingEntry[] =>
+    (Array.isArray(raw) ? raw : []).map((entry: any) => ({
+      position: Number(entry.position || entry.rank || 1),
+      teamId: Number(entry.teamId || entry.team?.id || 0),
+      teamName: getArabicTeamName(entry.teamName || entry.team?.name || 'فريق'),
+      teamLogo: entry.teamLogo || entry.team?.logo || '',
+      played: Number(entry.played ?? 0),
+      wins: Number(entry.wins ?? 0),
+      draws: Number(entry.draws ?? 0),
+      losses: Number(entry.losses ?? 0),
+      goalsFor: Number(entry.goalsFor ?? 0),
+      goalsAgainst: Number(entry.goalsAgainst ?? 0),
+      goalDifference: Number(entry.goalDifference ?? 0),
+      points: Number(entry.points ?? 0),
+      form: typeof entry.form === 'string' && /^[WDL,\s]+$/i.test(entry.form) ? entry.form : undefined,
+      groupName: entry.groupName,
+    }));
+
+  try {
+    const qs = new URLSearchParams();
+    if (params.competitionId != null) qs.set('leagueId', String(params.competitionId));
+    if (params.competitionName) qs.set('leagueName', params.competitionName);
+    if (params.homeName) qs.set('home', params.homeName);
+    if (params.awayName) qs.set('away', params.awayName);
+
+    const res = await request<{ standings: any[]; contextStandings: any[] }>(
+      `/football/matches/${params.matchId}/standings?${qs.toString()}`
+    );
+    const standings = mapEntries(res?.standings || []);
+    const contextStandings = mapEntries(res?.contextStandings || []);
+
+    if (standings.length > 0 || contextStandings.length > 0) {
+      return { standings, contextStandings };
+    }
+  } catch {
+    // Fall back to direct/league standings below
+  }
+
+  if (params.competitionId || params.competitionName) {
+    const fallback = await loadCompetitionStandings(
+      params.competitionId || '',
+      params.competitionName
+    ).catch(() => []);
+    return { standings: fallback, contextStandings: [] };
+  }
+
+  return { standings: [], contextStandings: [] };
 }
 
 export type LiveSourceType = 'embed' | 'hls' | 'dash';

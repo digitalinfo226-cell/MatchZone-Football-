@@ -42,6 +42,7 @@ import {
   getMenaAndScheduleFixtures,
   getMenaLiveFixtures,
   getMenaFixtureById,
+  getKoooraMatchStandingsContext,
 } from "../services/mena-schedule.service";
 import { SUPPORTED_COMPETITIONS, ACTIVE_COMPETITION_IDS } from "../config/competitions.config";
 import { resolveTeamBadge } from "../services/team-logos";
@@ -2091,6 +2092,60 @@ router.get(
       res.json({ standings: [] });
     } catch (err) {
       res.json({ standings: [] });
+    }
+  })
+);
+
+/**
+ * GET /api/football/matches/:id/standings
+ * Real league standings + Kooora match context slice with form dots for Match Details page
+ */
+router.get(
+  "/matches/:id/standings",
+  asyncHandler(async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(String(req.params.id), 10);
+      let leagueId = String(req.query.leagueId || "").trim();
+      let leagueName = String(req.query.leagueName || "").trim();
+      let home = String(req.query.home || "").trim();
+      let away = String(req.query.away || "").trim();
+
+      if ((!leagueId || !home || !away) && !isNaN(id)) {
+        const menaMatch = await getMenaFixtureById(id).catch(() => null);
+        if (menaMatch) {
+          if (!leagueId && menaMatch.league?.id) leagueId = String(menaMatch.league.id);
+          if (!leagueName && menaMatch.league?.name) leagueName = String(menaMatch.league.name);
+          if (!home && menaMatch.teams?.home?.name) home = String(menaMatch.teams.home.name);
+          if (!away && menaMatch.teams?.away?.name) away = String(menaMatch.teams.away.name);
+        }
+      }
+
+      const [fullStandings, contextStandings] = await Promise.all([
+        leagueId || leagueName
+          ? getComprehensiveStandings(leagueId || leagueName, leagueName).catch(() => [] as any[])
+          : Promise.resolve([] as any[]),
+        getKoooraMatchStandingsContext(isNaN(id) ? undefined : id, home, away).catch(() => [] as any[]),
+      ]);
+
+      // Merge Kooora form dots into fullStandings rows where team names align
+      if (fullStandings.length > 0 && contextStandings.length > 0) {
+        for (const ctx of contextStandings) {
+          const matchRow = fullStandings.find((row) =>
+            areMatchesSame(row.teamName, row.teamName, ctx.teamName, ctx.teamName)
+          );
+          if (matchRow) {
+            if (ctx.form && !matchRow.form) matchRow.form = ctx.form;
+            if (ctx.teamLogo && !matchRow.teamLogo) matchRow.teamLogo = ctx.teamLogo;
+          }
+        }
+      }
+
+      res.json({
+        standings: fullStandings.length > 0 ? fullStandings : contextStandings,
+        contextStandings,
+      });
+    } catch (err) {
+      res.json({ standings: [], contextStandings: [] });
     }
   })
 );

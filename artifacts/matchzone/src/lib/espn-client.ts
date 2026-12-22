@@ -65,9 +65,18 @@ const ESPN_SLUG_BY_ID: Record<string, string> = {
   '307': 'ksa.1',
   '200': 'mar.1',
   '233': 'egy.1',
+  '202': 'tun.1',
+  '186': 'alg.1',
   '305': 'qat.1',
   '301': 'uae.1',
+  '94': 'por.1',
+  '88': 'ned.1',
+  '203': 'tur.1',
+  '144': 'bel.1',
+  '179': 'sco.1',
+  '197': 'gre.1',
   '71': 'bra.1',
+  '128': 'arg.1',
 };
 
 export function resolveClientEspnSlug(
@@ -98,6 +107,17 @@ export function resolveClientEspnSlug(
   if (q.includes('coppa italia') || q.includes('كأس إيطاليا')) return 'ita.coppa_italia';
   if (q.includes('dfb-pokal') || q.includes('dfb pokal') || q.includes('كأس ألمانيا')) return 'ger.dfb_pokal';
   if (q.includes('coupe de france') || q.includes('كأس فرنسا')) return 'fra.coupe_de_france';
+  if (q.includes('egypt') || q.includes('المصري')) return 'egy.1';
+  if (q.includes('tunis') || q.includes('التونسي')) return 'tun.1';
+  if (q.includes('algeri') || q.includes('الجزائري')) return 'alg.1';
+  if (q.includes('botola') || q.includes('المغربي')) return 'mar.1';
+  if (q.includes('saudi') || q.includes('روشن') || q.includes('السعودي')) return 'ksa.1';
+  if (q.includes('primeira') || q.includes('liga portugal') || q.includes('البرتغالي')) return 'por.1';
+  if (q.includes('eredivisie') || q.includes('الهولندي')) return 'ned.1';
+  if (q.includes('super lig') || q.includes('süper lig') || q.includes('التركي')) return 'tur.1';
+  if (q.includes('jupiler') || q.includes('belgian') || q.includes('البلجيكي')) return 'bel.1';
+  if (q.includes('scottish') || q.includes('الاسكتلندي')) return 'sco.1';
+  if (q.includes('greek') || q.includes('اليوناني')) return 'gre.1';
   if (q.includes('premier') || q.includes('الإنجليزي') || q.includes('الانجليزي')) return 'eng.1';
   if (q.includes('la liga 2') || q.includes('الدرجة الثانية')) return 'esp.2';
   if (q.includes('la liga') || q.includes('laliga') || q.includes('الإسباني') || q.includes('الاسباني')) return 'esp.1';

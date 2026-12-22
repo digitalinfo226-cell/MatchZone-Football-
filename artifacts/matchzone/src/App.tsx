@@ -77,6 +77,7 @@ import { SplashScreen } from '@/components/SplashScreen';
 import { SUPPORTED_COMPETITIONS } from '@/lib/competitions.config';
 import {
   loadCompetitionStandings,
+  loadMatchStandings,
   loadCompetitionMatches,
   loadRealMatchEvents,
   loadRealMatchLineups,
@@ -3412,6 +3413,364 @@ function PreMatchStatistics({
 /**
  * Dedicated, professional match details page conforming to requirements 6-12
  */
+function MatchStandingsSummaryCard({
+  matchId,
+  competitionId,
+  competitionName,
+  competitionLogo,
+  homeName,
+  awayName,
+  rawHomeName,
+  rawAwayName,
+}: {
+  matchId: string | number;
+  competitionId: string | number;
+  competitionName: string;
+  competitionLogo?: string;
+  homeName: string;
+  awayName: string;
+  rawHomeName?: string;
+  rawAwayName?: string;
+}) {
+  const [standings, setStandings] = useState<StandingEntry[]>([]);
+  const [contextStandings, setContextStandings] = useState<StandingEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showAll, setShowAll] = useState(false);
+
+  const compNum = Number(competitionId);
+  const isPureKnockout = KNOCKOUT_CUP_IDS.has(compNum) || String(competitionId) === '10';
+
+  useEffect(() => {
+    if (isPureKnockout) {
+      setStandings([]);
+      setContextStandings([]);
+      setLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setLoading(true);
+    setShowAll(false);
+
+    loadMatchStandings({
+      matchId,
+      competitionId,
+      competitionName,
+      homeName: rawHomeName || homeName,
+      awayName: rawAwayName || awayName,
+    })
+      .then((res) => {
+        if (!cancelled) {
+          setStandings(res.standings);
+          setContextStandings(res.contextStandings);
+          setLoading(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setStandings([]);
+          setContextStandings([]);
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [matchId, competitionId, competitionName, homeName, awayName, rawHomeName, rawAwayName, isPureKnockout]);
+
+  const homeKeys = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          [homeName, rawHomeName].filter(Boolean).map((n) => normalizeMatchTeamName(n!))
+        )
+      ).filter(Boolean),
+    [homeName, rawHomeName]
+  );
+
+  const awayKeys = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          [awayName, rawAwayName].filter(Boolean).map((n) => normalizeMatchTeamName(n!))
+        )
+      ).filter(Boolean),
+    [awayName, rawAwayName]
+  );
+
+  const matchesTeam = (entryName: string, keys: string[]) => {
+    const k = normalizeMatchTeamName(entryName);
+    if (!k) return false;
+    return keys.some((target) => k === target || k.includes(target) || target.includes(k));
+  };
+
+  type DisplayItem = { type: 'row'; entry: StandingEntry; isMatchTeam: boolean } | { type: 'gap'; id: string };
+
+  const { visibleItems, hasMoreToExpand } = useMemo(() => {
+    const baseList = standings.length > 0 ? standings : contextStandings;
+    if (baseList.length === 0) {
+      return { visibleItems: [] as DisplayItem[], hasMoreToExpand: false };
+    }
+
+    if (showAll) {
+      return {
+        visibleItems: baseList.map((entry) => ({
+          type: 'row' as const,
+          entry,
+          isMatchTeam: matchesTeam(entry.teamName, homeKeys) || matchesTeam(entry.teamName, awayKeys),
+        })),
+        hasMoreToExpand: baseList.length > 6,
+      };
+    }
+
+    // Prefer Kooora's 6-row context slice when it covers both playing teams cleanly
+    if (contextStandings.length > 0) {
+      const hasH = contextStandings.some((e) => matchesTeam(e.teamName, homeKeys));
+      const hasA = contextStandings.some((e) => matchesTeam(e.teamName, awayKeys));
+      if (hasH && hasA) {
+        return {
+          visibleItems: contextStandings.map((entry) => ({
+            type: 'row' as const,
+            entry,
+            isMatchTeam: matchesTeam(entry.teamName, homeKeys) || matchesTeam(entry.teamName, awayKeys),
+          })),
+          hasMoreToExpand: standings.length > contextStandings.length,
+        };
+      }
+    }
+
+    const homeIdx = baseList.findIndex((e) => matchesTeam(e.teamName, homeKeys));
+    const awayIdx = baseList.findIndex((e) => matchesTeam(e.teamName, awayKeys));
+    const foundIndices = [homeIdx, awayIdx].filter((i) => i !== -1).sort((a, b) => a - b);
+
+    if (foundIndices.length === 0 || baseList.length <= 7) {
+      const slice = baseList.slice(0, 6);
+      return {
+        visibleItems: slice.map((entry) => ({
+          type: 'row' as const,
+          entry,
+          isMatchTeam: matchesTeam(entry.teamName, homeKeys) || matchesTeam(entry.teamName, awayKeys),
+        })),
+        hasMoreToExpand: baseList.length > slice.length,
+      };
+    }
+
+    if (foundIndices.length === 1 || foundIndices[1] - foundIndices[0] <= 6) {
+      const first = foundIndices[0];
+      const last = foundIndices[foundIndices.length - 1];
+      let start = Math.max(0, first - 1);
+      let end = Math.min(baseList.length - 1, last + 1);
+      while (end - start + 1 < 6 && (start > 0 || end < baseList.length - 1)) {
+        if (start > 0) start--;
+        if (end - start + 1 < 6 && end < baseList.length - 1) end++;
+      }
+      const slice = baseList.slice(start, end + 1);
+      return {
+        visibleItems: slice.map((entry) => ({
+          type: 'row' as const,
+          entry,
+          isMatchTeam: matchesTeam(entry.teamName, homeKeys) || matchesTeam(entry.teamName, awayKeys),
+        })),
+        hasMoreToExpand: baseList.length > slice.length,
+      };
+    }
+
+    // Two teams are far apart in table: show 3 rows around higher team + ellipsis + 3 rows around lower team
+    const [topIdx, botIdx] = foundIndices;
+    const topStart = Math.max(0, topIdx - 1);
+    const topEnd = Math.min(baseList.length - 1, topIdx + 1);
+    const botStart = Math.max(topEnd + 1, botIdx - 1);
+    const botEnd = Math.min(baseList.length - 1, botIdx + 1);
+
+    const items: DisplayItem[] = [];
+    for (let i = topStart; i <= topEnd; i++) {
+      const entry = baseList[i];
+      items.push({
+        type: 'row',
+        entry,
+        isMatchTeam: matchesTeam(entry.teamName, homeKeys) || matchesTeam(entry.teamName, awayKeys),
+      });
+    }
+    if (botStart > topEnd + 1) {
+      items.push({ type: 'gap', id: 'gap-mid' });
+    }
+    for (let i = botStart; i <= botEnd; i++) {
+      const entry = baseList[i];
+      items.push({
+        type: 'row',
+        entry,
+        isMatchTeam: matchesTeam(entry.teamName, homeKeys) || matchesTeam(entry.teamName, awayKeys),
+      });
+    }
+
+    return { visibleItems: items, hasMoreToExpand: baseList.length > items.filter((x) => x.type === 'row').length };
+  }, [standings, contextStandings, showAll, homeKeys, awayKeys]);
+
+  if (loading) {
+    return (
+      <div className="info-card mz-match-standings-card">
+        <div className="mz-match-standings-header">
+          <h3>ترتيب {competitionName}</h3>
+        </div>
+        <LoadingSkeleton rows={4} />
+      </div>
+    );
+  }
+
+  if (visibleItems.length === 0) return null;
+
+  const hasFormColumn = visibleItems.some((item) => item.type === 'row' && Boolean(item.entry.form));
+  const totalTeams = Math.max(standings.length, contextStandings.length);
+
+  return (
+    <div className="info-card mz-match-standings-card" data-testid="match-standings-summary">
+      <div className="mz-match-standings-header">
+        <div className="mz-match-standings-title-wrap">
+          {competitionLogo && (
+            <img
+              src={competitionLogo}
+              alt={competitionName}
+              className="mz-match-standings-comp-logo"
+              onError={(e) => {
+                (e.currentTarget as HTMLElement).style.display = 'none';
+              }}
+            />
+          )}
+          <h3>ترتيب {competitionName}</h3>
+        </div>
+
+        <Link
+          href={`/competitions?focus=${encodeURIComponent(String(competitionId))}`}
+          className="section-link"
+          style={{ fontSize: 12.5 }}
+        >
+          صفحة البطولة ←
+        </Link>
+      </div>
+
+      <div className="mz-match-standings-scroll">
+        <table className="mz-match-standings-table">
+          <thead>
+            <tr>
+              <th style={{ width: 42, textAlign: 'center' }}>#</th>
+              <th style={{ textAlign: 'right' }}>الفريق</th>
+              <th title="لعب">ل</th>
+              <th title="فاز">ف</th>
+              <th title="تعادل">ت</th>
+              <th title="خسر">خ</th>
+              <th title="فارق الأهداف">+/-</th>
+              <th title="النقاط">نقاط</th>
+              {hasFormColumn && <th title="آخر 5 نتائج">نتائج</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {visibleItems.map((item, idx) => {
+              if (item.type === 'gap') {
+                return (
+                  <tr key={item.id} className="mz-standing-gap-row">
+                    <td colSpan={hasFormColumn ? 9 : 8}>• • •</td>
+                  </tr>
+                );
+              }
+              const { entry, isMatchTeam } = item;
+              const pos = entry.position || idx + 1;
+              const isTopZone = pos <= 2;
+              const isRelZone = totalTeams >= 14 && pos > totalTeams - 3;
+              const formTokens = (entry.form || '')
+                .split(',')
+                .map((t) => t.trim().toUpperCase())
+                .filter(Boolean)
+                .slice(-5);
+
+              return (
+                <tr
+                  key={`${entry.teamName}-${pos}-${idx}`}
+                  className={`mz-standing-row ${isMatchTeam ? 'is-highlighted' : ''}`}
+                >
+                  <td className="mz-standing-pos-cell">
+                    <span
+                      className={`mz-standing-zone-bar ${
+                        isTopZone ? 'zone-promo' : isRelZone ? 'zone-releg' : ''
+                      }`}
+                    />
+                    <span className="mz-standing-pos-num">{pos}</span>
+                  </td>
+                  <td className="mz-standing-team-cell">
+                    <div className="mz-standing-team-wrap">
+                      <img
+                        src={resolveTeamLogo(entry.teamName, entry.teamLogo, entry.teamId)}
+                        alt={entry.teamName}
+                        className="mz-standing-team-logo"
+                        onError={(e) => {
+                          const img = e.currentTarget as HTMLImageElement;
+                          const fb = resolveTeamLogo(entry.teamName);
+                          if (img.src !== fb) img.src = fb;
+                          else img.style.display = 'none';
+                        }}
+                      />
+                      <span className="mz-standing-team-name">{entry.teamName}</span>
+                    </div>
+                  </td>
+                  <td>{entry.played}</td>
+                  <td>{entry.wins}</td>
+                  <td>{entry.draws}</td>
+                  <td>{entry.losses}</td>
+                  <td
+                    dir="ltr"
+                    style={{
+                      color:
+                        entry.goalDifference > 0
+                          ? '#22C55E'
+                          : entry.goalDifference < 0
+                          ? '#EF4444'
+                          : undefined,
+                    }}
+                  >
+                    {entry.goalDifference > 0 ? `+${entry.goalDifference}` : entry.goalDifference}
+                  </td>
+                  <td className="mz-standing-pts">{entry.points}</td>
+                  {hasFormColumn && (
+                    <td>
+                      <div className="mz-standing-form-dots">
+                        {formTokens.length > 0 ? (
+                          formTokens.map((res, rIdx) => (
+                            <span
+                              key={rIdx}
+                              className={`mz-form-dot ${
+                                res === 'W' ? 'win' : res === 'D' ? 'draw' : 'loss'
+                              }`}
+                              title={res === 'W' ? 'فوز' : res === 'D' ? 'تعادل' : 'خسارة'}
+                            />
+                          ))
+                        ) : (
+                          <span style={{ opacity: 0.35 }}>—</span>
+                        )}
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {hasMoreToExpand && (
+        <div className="mz-match-standings-footer">
+          <button
+            type="button"
+            className="mz-match-standings-toggle-btn"
+            onClick={() => setShowAll((prev) => !prev)}
+          >
+            {showAll ? 'عرض مختصر للفريقين' : 'عرض الكل'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function MatchDetailsPage() {
   const { matches, teams, competitions, loading } = useMatchZoneData();
   const { id = '' } = useParams<{ id: string }>();
@@ -3956,6 +4315,19 @@ function MatchDetailsPage() {
                   {favorites.includes(match.id) ? '⭐ في المفضلة' : '⭐ إضافة للمفضلة'}
                 </Button>
               </div>
+            </div>
+
+            <div style={{ gridColumn: '1 / -1', marginTop: 14 }}>
+              <MatchStandingsSummaryCard
+                matchId={match.id}
+                competitionId={match.competitionId}
+                competitionName={compInfo.competitionName}
+                competitionLogo={compInfo.competitionLogo || undefined}
+                homeName={homeName}
+                awayName={awayName}
+                rawHomeName={match.homeName || match.home}
+                rawAwayName={match.awayName || match.away}
+              />
             </div>
 
             {/* If match is upcoming, render pre-match stats (H2H + Last 5 matches) directly in overview */}

@@ -6,6 +6,7 @@ import type {
   ApiFootballStatistic,
 } from "./api-football.service";
 import { getMatchoraFixtureById } from "./matchora.service";
+import { getMenaStandingsByLeague } from "./mena-schedule.service";
 import { resolveTeamBadge } from "./team-logos";
 
 export interface RealMatch {
@@ -527,6 +528,48 @@ export function resolveEspnSlug(competitionId: string | number, competitionName?
     return "esp.2";
   }
 
+  if (query.includes("botola") || query.includes("المغربي") || query.includes("morocco") || idStr === "200") {
+    return "mar.1";
+  }
+  if (query.includes("saudi") || query.includes("سعودي") || query.includes("roshn") || idStr === "307") {
+    return "ksa.1";
+  }
+  if (query.includes("egypt") || query.includes("مصر") || query.includes("المصري") || idStr === "233") {
+    return "egy.1";
+  }
+  if (query.includes("tunis") || query.includes("تونس") || query.includes("التونسي") || idStr === "202") {
+    return "tun.1";
+  }
+  if (query.includes("algeri") || query.includes("جزائر") || query.includes("الجزائري") || idStr === "186") {
+    return "alg.1";
+  }
+  if (query.includes("uae") || query.includes("adnoc") || query.includes("الإمارات") || query.includes("الامارات") || idStr === "301") {
+    return "uae.1";
+  }
+  if (query.includes("primeira") || query.includes("liga portugal") || query.includes("البرتغالي") || idStr === "94") {
+    return "por.1";
+  }
+  if (query.includes("eredivisie") || query.includes("الهولندي") || idStr === "88") {
+    return "ned.1";
+  }
+  if (query.includes("super lig") || query.includes("süper lig") || query.includes("التركي") || idStr === "203") {
+    return "tur.1";
+  }
+  if (query.includes("jupiler") || query.includes("belgian") || query.includes("البلجيكي") || idStr === "144") {
+    return "bel.1";
+  }
+  if (query.includes("scottish") || query.includes("الاسكتلندي") || idStr === "179") {
+    return "sco.1";
+  }
+  if (query.includes("greek") || query.includes("اليوناني") || idStr === "197") {
+    return "gre.1";
+  }
+  if (query.includes("brasileir") || query.includes("brazil") || query.includes("البرازيلي") || idStr === "71") {
+    return "bra.1";
+  }
+  if (query.includes("argentin") || query.includes("الأرجنتيني") || idStr === "128") {
+    return "arg.1";
+  }
   if (query.includes("premier") || query.includes("إنجليزي") || query.includes("انجليزي") || query.includes("england")) {
     return "eng.1";
   }
@@ -629,6 +672,14 @@ export async function getComprehensiveStandings(
       signal: AbortSignal.timeout(6000),
     });
     if (!res.ok) {
+      const numericLeague = parseInt(String(competitionId), 10);
+      if (!isNaN(numericLeague)) {
+        const menaRows = await getMenaStandingsByLeague(numericLeague).catch(() => []);
+        if (menaRows.length > 0) {
+          standingsMemoryCache.set(slug, { data: menaRows, expiresAt: now + STANDINGS_CACHE_TTL });
+          return menaRows;
+        }
+      }
       if (slug === "mar.1" || String(competitionId) === "200") {
         return getBotolaStandingsFallback();
       }
@@ -685,6 +736,15 @@ export async function getComprehensiveStandings(
         expiresAt: now + STANDINGS_CACHE_TTL,
       });
       return entries;
+    }
+
+    const numericLeague = parseInt(String(competitionId), 10);
+    if (!isNaN(numericLeague)) {
+      const menaRows = await getMenaStandingsByLeague(numericLeague).catch(() => []);
+      if (menaRows.length > 0) {
+        standingsMemoryCache.set(slug, { data: menaRows, expiresAt: now + STANDINGS_CACHE_TTL });
+        return menaRows;
+      }
     }
 
     if (slug === "mar.1" || String(competitionId) === "200") {
