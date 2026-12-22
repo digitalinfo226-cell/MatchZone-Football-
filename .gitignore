@@ -58,3 +58,7 @@ scratch/
 # Runtime analytics store
 artifacts/api-server/data/
 data/analytics-store.json
+
+# Firebase CLI local cache & logs
+.firebase/
+firebase-debug*.log
