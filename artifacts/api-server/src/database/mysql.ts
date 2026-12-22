@@ -5,18 +5,40 @@ import mysql, {
 import { env } from "../config/env";
 
 const databaseUrl = new URL(env.databaseUrl);
+const isServerlessEnv = Boolean(process.env.VERCEL || process.env.FUNCTION_TARGET || process.env.K_SERVICE);
+const isRemoteDb = !["localhost", "127.0.0.1"].includes(databaseUrl.hostname);
+const sslParam = (
+  databaseUrl.searchParams.get("ssl") ||
+  databaseUrl.searchParams.get("ssl-mode") ||
+  databaseUrl.searchParams.get("sslmode") ||
+  ""
+).toLowerCase();
+const shouldUseSsl =
+  sslParam !== "false" &&
+  sslParam !== "disabled" &&
+  (isRemoteDb || sslParam === "true" || sslParam === "required");
+const isTiDb = databaseUrl.hostname.endsWith(".tidbcloud.com");
 
 export const pool = mysql.createPool({
   host: databaseUrl.hostname,
   port: Number(databaseUrl.port || 3306),
   user: decodeURIComponent(databaseUrl.username),
   password: decodeURIComponent(databaseUrl.password),
-  database: databaseUrl.pathname.replace(/^\/+/, ""),
+  database: databaseUrl.pathname.replace(/^\/+/, "") || "test",
   waitForConnections: true,
-  connectionLimit: 10,
+  connectionLimit: isServerlessEnv ? 3 : 10,
+  connectTimeout: 8000,
   queueLimit: 0,
   charset: "utf8mb4",
   timezone: "Z",
+  ...(shouldUseSsl
+    ? {
+        ssl: {
+          minVersion: "TLSv1.2",
+          rejectUnauthorized: isTiDb || databaseUrl.searchParams.get("sslreject") === "true",
+        },
+      }
+    : {}),
 });
 
 export async function queryRows<T extends RowDataPacket>(
