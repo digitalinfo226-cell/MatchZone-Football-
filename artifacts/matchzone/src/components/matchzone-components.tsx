@@ -469,19 +469,6 @@ export function Footer() {
           </a>
 
           <a
-            href="https://x.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="footer-circle-icon x"
-            title="منصة X"
-            aria-label="منصة X"
-          >
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-            </svg>
-          </a>
-
-          <a
             href="https://instagram.com"
             target="_blank"
             rel="noopener noreferrer"
@@ -493,19 +480,6 @@ export function Footer() {
               <rect x="2.5" y="2.5" width="19" height="19" rx="5.5" />
               <circle cx="12" cy="12" r="4.2" />
               <circle cx="17.5" cy="6.5" r="1.1" fill="currentColor" stroke="none" />
-            </svg>
-          </a>
-
-          <a
-            href="https://t.me"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="footer-circle-icon tg"
-            title="تيليجرام"
-            aria-label="تيليجرام"
-          >
-            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M20.665 3.717l-17.73 6.837c-1.21.486-1.203 1.161-.222 1.462l4.552 1.42 10.532-6.645c.498-.303.953-.14.579.192l-8.533 7.701h-.002l.002.001-.314 4.692c.46 0 .663-.211.921-.46l2.211-2.15 4.599 3.397c.848.467 1.457.227 1.668-.785l3.019-14.228c.309-1.239-.473-1.8-1.282-1.434z" />
             </svg>
           </a>
 
@@ -559,15 +533,42 @@ export function Footer() {
           <Link href="/competitions?focus=94">الدوري البرتغالي</Link>
         </nav>
 
-        {/* Sleek Pill Info Strip */}
-        <div className="footer-info-pill">
-          <span className="footer-pill-badge">
-            <span className="footer-live-dot" />
-            <span>24/7</span>
-          </span>
-          <span className="footer-pill-text">
-            تحديثات مباشرة ومستمرة • جميع حقوق البث والشعارات محفوظة لأصحابها
-          </span>
+        {/* Store Download Badges (Google Play & App Store) */}
+        <div className="footer-store-badges" dir="ltr" aria-label="تحميل تطبيق MatchZone">
+          <a
+            href="https://play.google.com/store/apps"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="footer-store-badge"
+            title="Get it on Google Play"
+          >
+            <svg className="footer-store-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#00D2FF" d="M3.61 1.814L13.793 12 3.61 22.186a1.75 1.75 0 0 1-.61-1.353V3.167c0-.545.225-1.028.61-1.353z" />
+              <path fill="#00F076" d="M17.213 8.58l-3.42 3.42-10.183-10.186c.353-.295.885-.356 1.48-.017l12.123 6.783z" />
+              <path fill="#FF3A44" d="M13.793 12l3.42 3.42-12.123 6.783c-.595.339-1.127.278-1.48-.017L13.793 12z" />
+              <path fill="#FFC900" d="M20.69 10.525c.88.493.88 2.457 0 2.95l-3.477 1.945L13.793 12l3.42-3.42 3.477 1.945z" />
+            </svg>
+            <span className="footer-store-text">
+              <span className="footer-store-sub">GET IT ON</span>
+              <span className="footer-store-main">Google Play</span>
+            </span>
+          </a>
+
+          <a
+            href="https://www.apple.com/app-store/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="footer-store-badge"
+            title="Download on the App Store"
+          >
+            <svg className="footer-store-icon apple" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.58.68-1.1 1.79-.96 2.84 1.04.08 2.08-.52 2.72-1.3z" />
+            </svg>
+            <span className="footer-store-text">
+              <span className="footer-store-sub">Download on the</span>
+              <span className="footer-store-main">App Store</span>
+            </span>
+          </a>
         </div>
 
         {/* Centered Copyright */}
