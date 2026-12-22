@@ -9,6 +9,8 @@
     "dev:backend": "pnpm --filter @workspace/api-server run dev",
     "dev:frontend": "pnpm --filter @workspace/matchzone run dev",
     "build": "pnpm -r --if-present run build",
+    "build:firebase": "pnpm --filter @workspace/matchzone run build:firebase",
+    "deploy:firebase": "pnpm run build:firebase && npx firebase-tools deploy --only hosting",
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck",
     "start": "pnpm --filter @workspace/api-server run start"
