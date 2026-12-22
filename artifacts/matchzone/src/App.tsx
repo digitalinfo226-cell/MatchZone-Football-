@@ -3436,6 +3436,7 @@ function MatchStandingsSummaryCard({
   const [contextStandings, setContextStandings] = useState<StandingEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAll, setShowAll] = useState(false);
+  const [viewMode, setViewMode] = useState<'compact' | 'full'>('compact');
 
   const compNum = Number(competitionId);
   const isPureKnockout = KNOCKOUT_CUP_IDS.has(compNum) || String(competitionId) === '10';
@@ -3620,8 +3621,10 @@ function MatchStandingsSummaryCard({
 
   if (visibleItems.length === 0) return null;
 
-  const hasFormColumn = visibleItems.some((item) => item.type === 'row' && Boolean(item.entry.form));
+  const isCompact = viewMode === 'compact';
+  const hasFormColumn = !isCompact && visibleItems.some((item) => item.type === 'row' && Boolean(item.entry.form));
   const totalTeams = Math.max(standings.length, contextStandings.length);
+  const colCount = isCompact ? 5 : hasFormColumn ? 9 : 8;
 
   return (
     <div className="info-card mz-match-standings-card" data-testid="match-standings-summary">
@@ -3640,27 +3643,55 @@ function MatchStandingsSummaryCard({
           <h3>ترتيب {competitionName}</h3>
         </div>
 
-        <Link
-          href={`/competitions?focus=${encodeURIComponent(String(competitionId))}`}
-          className="section-link"
-          style={{ fontSize: 12.5 }}
-        >
-          صفحة البطولة ←
-        </Link>
+        <div className="mz-match-standings-actions">
+          <div className="standings-view-switch" role="tablist" aria-label="عرض الترتيب">
+            <button
+              type="button"
+              className={`standings-switch-btn ${isCompact ? 'active' : ''}`}
+              onClick={() => setViewMode('compact')}
+            >
+              موجز
+            </button>
+            <button
+              type="button"
+              className={`standings-switch-btn ${!isCompact ? 'active' : ''}`}
+              onClick={() => setViewMode('full')}
+            >
+              تفصيلي
+            </button>
+          </div>
+          <Link
+            href={`/competitions?focus=${encodeURIComponent(String(competitionId))}`}
+            className="section-link"
+            style={{ fontSize: 12 }}
+          >
+            البطولة ←
+          </Link>
+        </div>
       </div>
 
-      <div className="mz-match-standings-scroll">
-        <table className="mz-match-standings-table">
+      <div className={`mz-match-standings-scroll ${isCompact ? 'is-compact' : 'is-full'}`}>
+        <table className={`mz-match-standings-table ${isCompact ? 'is-compact' : 'is-full'}`}>
           <thead>
             <tr>
-              <th style={{ width: 42, textAlign: 'center' }}>#</th>
+              <th style={{ width: isCompact ? 38 : 42, textAlign: 'center' }}>#</th>
               <th style={{ textAlign: 'right' }}>الفريق</th>
-              <th title="لعب">ل</th>
-              <th title="فاز">ف</th>
-              <th title="تعادل">ت</th>
-              <th title="خسر">خ</th>
-              <th title="فارق الأهداف">+/-</th>
-              <th title="النقاط">نقاط</th>
+              <th title="المباريات الملعوبة" style={{ width: isCompact ? 40 : undefined }}>
+                {isCompact ? 'لعب' : 'ل'}
+              </th>
+              {!isCompact && (
+                <>
+                  <th title="فاز">ف</th>
+                  <th title="تعادل">ت</th>
+                  <th title="خسر">خ</th>
+                </>
+              )}
+              <th title="فارق الأهداف" style={{ width: isCompact ? 46 : undefined }}>
+                {isCompact ? 'الفارق' : '+/-'}
+              </th>
+              <th title="النقاط" style={{ width: isCompact ? 54 : undefined }}>
+                {isCompact ? 'النقاط' : 'نقاط'}
+              </th>
               {hasFormColumn && <th title="آخر 5 نتائج">نتائج</th>}
             </tr>
           </thead>
@@ -3669,7 +3700,7 @@ function MatchStandingsSummaryCard({
               if (item.type === 'gap') {
                 return (
                   <tr key={item.id} className="mz-standing-gap-row">
-                    <td colSpan={hasFormColumn ? 9 : 8}>• • •</td>
+                    <td colSpan={colCount}>• • •</td>
                   </tr>
                 );
               }
@@ -3713,9 +3744,13 @@ function MatchStandingsSummaryCard({
                     </div>
                   </td>
                   <td>{entry.played}</td>
-                  <td>{entry.wins}</td>
-                  <td>{entry.draws}</td>
-                  <td>{entry.losses}</td>
+                  {!isCompact && (
+                    <>
+                      <td>{entry.wins}</td>
+                      <td>{entry.draws}</td>
+                      <td>{entry.losses}</td>
+                    </>
+                  )}
                   <td
                     dir="ltr"
                     style={{
@@ -3729,7 +3764,9 @@ function MatchStandingsSummaryCard({
                   >
                     {entry.goalDifference > 0 ? `+${entry.goalDifference}` : entry.goalDifference}
                   </td>
-                  <td className="mz-standing-pts">{entry.points}</td>
+                  <td className="mz-standing-pts">
+                    <span className="mz-standing-pts-pill">{entry.points}</span>
+                  </td>
                   {hasFormColumn && (
                     <td>
                       <div className="mz-standing-form-dots">

@@ -9943,8 +9943,16 @@ html.dark .mz-admin-empty h3 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
+  flex-wrap: wrap;
   margin-bottom: 14px;
+}
+
+.mz-match-standings-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
 .mz-match-standings-title-wrap {
@@ -9955,7 +9963,7 @@ html.dark .mz-admin-empty h3 {
 
 .mz-match-standings-title-wrap h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 800;
 }
 
@@ -9974,19 +9982,31 @@ html.dark .mz-admin-empty h3 {
   -webkit-overflow-scrolling: touch;
 }
 
+.mz-match-standings-scroll.is-compact {
+  overflow-x: visible;
+}
+
 .mz-match-standings-table {
   width: 100%;
   border-collapse: separate;
-  border-spacing: 0 4px;
+  border-spacing: 0 5px;
   font-size: 13px;
+}
+
+.mz-match-standings-table.is-compact {
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.mz-match-standings-table.is-full {
   min-width: 480px;
 }
 
 .mz-match-standings-table th {
-  padding: 7px 8px;
+  padding: 7px 6px;
   color: hsl(var(--muted-foreground));
   font-weight: 700;
-  font-size: 12px;
+  font-size: 11.5px;
   text-align: center;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
@@ -9996,7 +10016,7 @@ html:not(.dark) .mz-match-standings-table th {
 }
 
 .mz-standing-row td {
-  padding: 9px 8px;
+  padding: 9px 6px;
   text-align: center;
   font-weight: 600;
   background: rgba(255, 255, 255, 0.02);
@@ -10018,22 +10038,22 @@ html:not(.dark) .mz-standing-row td {
 }
 
 .mz-standing-row.is-highlighted td {
-  background: rgba(250, 204, 21, 0.22);
-  color: #FEF08A;
+  background: rgba(16, 185, 129, 0.22);
+  color: #D1FAE5;
   font-weight: 800;
 }
 
 .mz-standing-row.is-highlighted td:first-child {
-  box-shadow: inset -3px 0 0 #FACC15;
+  box-shadow: inset -3px 0 0 #10B981;
 }
 
 html:not(.dark) .mz-standing-row.is-highlighted td {
-  background: rgba(250, 204, 21, 0.42);
-  color: #0F172A;
+  background: rgba(16, 185, 129, 0.16);
+  color: #065F46;
 }
 
 html:not(.dark) .mz-standing-row.is-highlighted td:first-child {
-  box-shadow: inset -3px 0 0 #CA8A04;
+  box-shadow: inset -3px 0 0 #059669;
 }
 
 .mz-standing-pos-cell {
@@ -10089,20 +10109,38 @@ html:not(.dark) .mz-standing-row.is-highlighted td:first-child {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 170px;
+  max-width: 100%;
 }
 
 .mz-standing-pts {
   font-weight: 800;
+}
+
+.mz-standing-pts-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 30px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 800;
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.35);
   color: #34D399;
 }
 
-html:not(.dark) .mz-standing-pts {
-  color: #059669;
+html:not(.dark) .mz-standing-pts-pill {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(5, 150, 105, 0.35);
+  color: #047857;
 }
 
-.mz-standing-row.is-highlighted .mz-standing-pts {
-  color: inherit;
+.mz-standing-row.is-highlighted .mz-standing-pts-pill {
+  background: #10B981;
+  border-color: #34D399;
+  color: #FFFFFF;
 }
 
 .mz-standing-form-dots {
@@ -10172,10 +10210,19 @@ html:not(.dark) .mz-match-standings-toggle-btn {
 
 @media (max-width: 640px) {
   .mz-match-standings-card {
-    padding: 14px 12px;
+    padding: 14px 10px;
+  }
+
+  .mz-standing-team-wrap {
+    gap: 6px;
+  }
+
+  .mz-standing-team-logo {
+    width: 20px;
+    height: 20px;
   }
 
   .mz-standing-team-name {
-    max-width: 115px;
+    font-size: 12.5px;
   }
 }
