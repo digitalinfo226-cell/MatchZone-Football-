@@ -1,5 +1,5 @@
 import type { RowDataPacket } from "mysql2";
-import { execute, queryRows } from "../database/mysql";
+import { execute, isDatabaseConnected, queryRows } from "../database/mysql";
 import type { UserRole } from "../middlewares/auth.middleware";
 
 export interface UserRow extends RowDataPacket {
@@ -39,7 +39,8 @@ export async function findUserByEmail(email: string) {
       [email.toLowerCase()],
     );
     return rows[0] ?? null;
-  } catch {
+  } catch (err) {
+    if (isDatabaseConnected) throw err;
     for (const u of memoryUsers.values()) {
       if (u.email.toLowerCase() === email.toLowerCase()) return u as any;
     }
@@ -54,7 +55,8 @@ export async function findUserById(id: number) {
       [id],
     );
     return rows[0] ?? null;
-  } catch {
+  } catch (err) {
+    if (isDatabaseConnected) throw err;
     return (memoryUsers.get(id) as any) ?? null;
   }
 }
@@ -66,7 +68,8 @@ export async function createUser(input: CreateUserInput) {
       [input.email.toLowerCase(), input.passwordHash, input.displayName, input.role ?? "user"],
     );
     return findUserById(result.insertId);
-  } catch {
+  } catch (err) {
+    if (isDatabaseConnected) throw err;
     const id = nextUserId++;
     const user = {
       id,
@@ -101,12 +104,13 @@ export async function updateUser(
     if (!updates.length) return findUserById(id);
 
     params.push(id);
-    const result = await execute(
+    await execute(
       `UPDATE users SET ${updates.join(", ")} WHERE id = ?`,
       params,
     );
-    return result.affectedRows > 0 ? findUserById(id) : null;
-  } catch {
+    return findUserById(id);
+  } catch (err) {
+    if (isDatabaseConnected) throw err;
     const user = memoryUsers.get(id);
     if (!user) return null;
     if (input.displayName !== undefined) user.display_name = input.displayName;

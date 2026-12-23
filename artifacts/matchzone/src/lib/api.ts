@@ -1799,12 +1799,12 @@ export async function googleLogin(input: { credential?: string; email?: string; 
 }
 
 export async function getCurrentUser() {
-  return request<{ user: ApiUser }>('/auth/me');
+  return request<{ user: ApiUser; token?: string }>('/auth/me');
 }
 
 export async function updateCurrentUser(data: { displayName?: string; avatarUrl?: string | null } | string) {
   const body = typeof data === 'string' ? { displayName: data } : data;
-  return request<{ user: ApiUser }>('/auth/me', {
+  return request<{ user: ApiUser; token?: string }>('/auth/me', {
     method: 'PATCH',
     body: JSON.stringify(body),
   });

@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import type { Request, Response } from "express";
-import { createAccessToken } from "../middlewares/auth.middleware";
+import { createAccessToken, type AuthUser } from "../middlewares/auth.middleware";
 import {
   createUser,
   findUserByEmail,
@@ -155,23 +155,74 @@ export async function login(req: Request, res: Response) {
   }) });
 }
 
+async function resolveAuthenticatedUser(authUser: AuthUser) {
+  let user = await findUserById(authUser.id);
+  if (!user && authUser.email) {
+    user = await findUserByEmail(authUser.email);
+  }
+  if (!user && authUser.email) {
+    const passwordHash = await hashPassword(crypto.randomUUID());
+    try {
+      user = await createUser({
+        email: authUser.email.toLowerCase(),
+        passwordHash,
+        displayName: authUser.displayName || authUser.email.split("@")[0] || "مشجع MatchZone",
+        role: authUser.role === "admin" ? "admin" : "user",
+      });
+    } catch {
+      user = await findUserByEmail(authUser.email);
+    }
+  }
+  return user;
+}
+
 export async function getCurrentUser(req: Request, res: Response) {
-  const user = await findUserById(req.user!.id);
+  const user = await resolveAuthenticatedUser(req.user!);
   if (!user) {
     throw new AppError(401, "User account no longer exists");
   }
-  res.json({ user: serializeUser(user) });
+  const safeUser = serializeUser(user);
+  res.json({
+    user: safeUser,
+    ...(safeUser.id !== req.user!.id
+      ? {
+          token: createAccessToken({
+            id: safeUser.id,
+            email: safeUser.email,
+            displayName: safeUser.displayName,
+            role: safeUser.role,
+          }),
+        }
+      : {}),
+  });
 }
 
 export async function updateCurrentUser(req: Request, res: Response) {
-  const user = await updateUser(req.user!.id, {
+  const existing = await resolveAuthenticatedUser(req.user!);
+  if (!existing) {
+    throw new AppError(404, "User account not found");
+  }
+  const user = await updateUser(existing.id, {
     displayName: req.body.displayName,
     avatarUrl: req.body.avatarUrl,
   });
   if (!user) {
     throw new AppError(404, "User account not found");
   }
-  res.json({ user: serializeUser(user) });
+  const safeUser = serializeUser(user);
+  res.json({
+    user: safeUser,
+    ...(safeUser.id !== req.user!.id
+      ? {
+          token: createAccessToken({
+            id: safeUser.id,
+            email: safeUser.email,
+            displayName: safeUser.displayName,
+            role: safeUser.role,
+          }),
+        }
+      : {}),
+  });
 }
 
 export async function googleAuth(req: Request, res: Response) {

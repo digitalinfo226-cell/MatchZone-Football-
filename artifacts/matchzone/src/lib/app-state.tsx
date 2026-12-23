@@ -130,9 +130,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user) return;
     getCurrentUser()
-      .then(({ user: currentUser }) => {
+      .then(({ user: currentUser, token }) => {
         setUser(currentUser);
-        window.localStorage.setItem('matchzone-user', JSON.stringify(currentUser));
+        if (token) {
+          saveAuth(token, currentUser);
+        } else {
+          window.localStorage.setItem('matchzone-user', JSON.stringify(currentUser));
+        }
       })
       .catch(() => {
         clearStoredAuth();
@@ -180,7 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       async updateProfile(input) {
         const result = await updateCurrentUserRequest(input);
-        saveAuth(window.localStorage.getItem('matchzone-token') ?? '', result.user);
+        saveAuth(result.token ?? window.localStorage.getItem('matchzone-token') ?? '', result.user);
         setUser(result.user);
       },
       signOut() {

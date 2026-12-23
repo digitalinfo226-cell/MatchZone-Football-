@@ -64,7 +64,7 @@ const schemaStatements = [
     password_hash VARCHAR(255) NOT NULL,
     display_name VARCHAR(100) NOT NULL,
     role ENUM('user', 'admin') NOT NULL DEFAULT 'user',
-    avatar_url VARCHAR(2048) NULL,
+    avatar_url MEDIUMTEXT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
@@ -163,20 +163,32 @@ const schemaStatements = [
 ];
 
 export let isDatabaseConnected = false;
+export let lastDatabaseError: string | null = null;
+export const dbHost = databaseUrl.hostname;
 
 export async function initializeDatabase() {
   const isServerless = Boolean(process.env.VERCEL || process.env.FUNCTION_TARGET || process.env.K_SERVICE);
   if (isServerless && (databaseUrl.hostname === "localhost" || databaseUrl.hostname === "127.0.0.1")) {
     isDatabaseConnected = false;
+    lastDatabaseError = "Localhost database skipped in serverless environment";
     return;
   }
   try {
     for (const statement of schemaStatements) {
       await pool.query(statement);
     }
+    // Upgrade legacy VARCHAR(2048) avatar_url column so base64 profile photos fit safely
+    try {
+      await pool.query("ALTER TABLE users MODIFY COLUMN avatar_url MEDIUMTEXT NULL");
+    } catch {
+      // Ignore if column already matches or alter is unsupported
+    }
     isDatabaseConnected = true;
+    lastDatabaseError = null;
   } catch (err: any) {
     isDatabaseConnected = false;
+    lastDatabaseError = err?.message || String(err);
+    console.error("[MySQL] initializeDatabase failed:", lastDatabaseError);
     // Do not crash server if MySQL is not running; we have real live API data!
   }
 }
