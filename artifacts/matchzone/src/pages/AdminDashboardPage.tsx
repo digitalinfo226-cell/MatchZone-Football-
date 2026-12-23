@@ -27,6 +27,7 @@ import {
   adminGetSecurity,
   adminLogin,
   adminResetPassword,
+  adminUpdatePasswordPublic,
   clearAdminToken,
   getAdminToken,
   loadAdminAnalytics,
@@ -38,7 +39,7 @@ import { AdminStreamsPage } from './AdminStreamsPage';
 
 type AdminTab = 'overview' | 'accounts' | 'streams' | 'security';
 type AccountFilter = 'all' | 'gmail' | 'email';
-type GateMode = 'login' | 'forgot_email' | 'forgot_otp';
+type GateMode = 'login' | 'update_password' | 'forgot_email' | 'forgot_otp';
 
 function formatRelativeTimeAr(isoString: string): string {
   const ts = new Date(isoString).getTime();
@@ -149,6 +150,11 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
 
   // Admin Forgot Password states
   const [gateMode, setGateMode] = useState<GateMode>('login');
+  const [gateOldPass, setGateOldPass] = useState('');
+  const [gateNewPass, setGateNewPass] = useState('');
+  const [gateConfirmPass, setGateConfirmPass] = useState('');
+  const [showGateOldPass, setShowGateOldPass] = useState(false);
+  const [showGateNewPass, setShowGateNewPass] = useState(false);
   const [forgotEmail, setForgotEmail] = useState('');
   const [forgotCode, setForgotCode] = useState('');
   const [forgotNewPassword, setForgotNewPassword] = useState('');
@@ -253,6 +259,43 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
       setPassword('');
     } catch (err: any) {
       setLoginError(err?.message || 'كلمة المرور غير صحيحة');
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleGateUpdatePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError(null);
+    setLoginSuccess(null);
+
+    if (!gateOldPass.trim()) {
+      setLoginError('يرجى إدخال كلمة المرور القديمة');
+      return;
+    }
+    if (gateNewPass.trim().length < 6) {
+      setLoginError('يجب أن تتكون كلمة المرور الجديدة من 6 أحرف على الأقل');
+      return;
+    }
+    if (gateNewPass.trim() !== gateConfirmPass.trim()) {
+      setLoginError('كلمتا المرور غير متطابقتين');
+      return;
+    }
+
+    setLoginLoading(true);
+    try {
+      const res = await adminUpdatePasswordPublic({
+        currentPassword: gateOldPass.trim(),
+        newPassword: gateNewPass.trim(),
+      });
+      setGateOldPass('');
+      setGateNewPass('');
+      setGateConfirmPass('');
+      setPassword('');
+      setGateMode('login');
+      setLoginSuccess(res.message || 'تم تحديث كلمة المرور بنجاح. يمكنك الدخول الآن بكلمة المرور الجديدة.');
+    } catch (err: any) {
+      setLoginError(err?.message || 'تعذر تحديث كلمة المرور');
     } finally {
       setLoginLoading(false);
     }
@@ -409,14 +452,18 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
           </div>
           <span className="eyebrow">MatchZone Admin</span>
           <h1 className="mz-admin-gate-title">
-            {gateMode === 'forgot_email'
+            {gateMode === 'update_password'
+              ? 'تحديث كلمة مرور الإدارة'
+              : gateMode === 'forgot_email'
               ? 'استعادة كلمة مرور الإدارة'
               : gateMode === 'forgot_otp'
               ? 'تعيين كلمة مرور جديدة'
               : 'لوحة تحكم الإدارة'}
           </h1>
           <p className="mz-admin-gate-subtitle">
-            {gateMode === 'forgot_email'
+            {gateMode === 'update_password'
+              ? 'أدخل كلمة المرور القديمة أولاً ثم أدخل كلمة المرور الجديدة لحفظ التغيير.'
+              : gateMode === 'forgot_email'
               ? 'أدخل البريد الإلكتروني الخاص بالإدارة لإرسال رمز التحقق المكون من 6 أرقام.'
               : gateMode === 'forgot_otp'
               ? `أدخل رمز التحقق المرسل إلى ${forgotEmail} وكلمة المرور الجديدة.`
@@ -461,16 +508,117 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
                 <span>دخول إلى لوحة الإدارة</span>
               </button>
 
+              <div className="mz-admin-gate-links-row">
+                <button
+                  type="button"
+                  className="mz-admin-link-btn"
+                  onClick={() => {
+                    setGateMode('update_password');
+                    setLoginError(null);
+                    setLoginSuccess(null);
+                  }}
+                >
+                  تحديث كلمة المرور
+                </button>
+                <button
+                  type="button"
+                  className="mz-admin-link-btn"
+                  onClick={() => {
+                    setGateMode('forgot_email');
+                    setLoginError(null);
+                    setLoginSuccess(null);
+                  }}
+                >
+                  نسيت كلمة المرور؟
+                </button>
+              </div>
+            </form>
+          )}
+
+          {gateMode === 'update_password' && (
+            <form onSubmit={handleGateUpdatePasswordSubmit} className="mz-admin-gate-form">
+              <label className="mz-admin-label" htmlFor="admin-gate-old-pass">
+                كلمة المرور القديمة
+              </label>
+              <div className="mz-admin-pass-field">
+                <KeyRound size={16} className="mz-admin-pass-icon" />
+                <input
+                  id="admin-gate-old-pass"
+                  type={showGateOldPass ? 'text' : 'password'}
+                  value={gateOldPass}
+                  onChange={(e) => setGateOldPass(e.target.value)}
+                  placeholder="أدخل كلمة المرور القديمة..."
+                  autoFocus
+                  className="mz-admin-input"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowGateOldPass((prev) => !prev)}
+                  className="mz-admin-eye-btn"
+                  aria-label={showGateOldPass ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                >
+                  {showGateOldPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+
+              <label className="mz-admin-label" htmlFor="admin-gate-new-pass">
+                كلمة المرور الجديدة
+              </label>
+              <div className="mz-admin-pass-field">
+                <KeyRound size={16} className="mz-admin-pass-icon" />
+                <input
+                  id="admin-gate-new-pass"
+                  type={showGateNewPass ? 'text' : 'password'}
+                  value={gateNewPass}
+                  onChange={(e) => setGateNewPass(e.target.value)}
+                  placeholder="6 أحرف على الأقل..."
+                  className="mz-admin-input"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowGateNewPass((prev) => !prev)}
+                  className="mz-admin-eye-btn"
+                  aria-label={showGateNewPass ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                >
+                  {showGateNewPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+
+              <label className="mz-admin-label" htmlFor="admin-gate-confirm-pass">
+                تأكيد كلمة المرور الجديدة
+              </label>
+              <div className="mz-admin-pass-field">
+                <KeyRound size={16} className="mz-admin-pass-icon" />
+                <input
+                  id="admin-gate-confirm-pass"
+                  type={showGateNewPass ? 'text' : 'password'}
+                  value={gateConfirmPass}
+                  onChange={(e) => setGateConfirmPass(e.target.value)}
+                  placeholder="أعد كتابة كلمة المرور الجديدة..."
+                  className="mz-admin-input"
+                  style={{ paddingLeft: 14 }}
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="btn btn-primary mz-admin-submit-btn"
+                disabled={loginLoading}
+              >
+                {loginLoading ? <Loader2 size={16} className="animate-spin" /> : <KeyRound size={16} />}
+                <span>تحديث كلمة المرور</span>
+              </button>
+
               <button
                 type="button"
                 className="mz-admin-link-btn"
                 onClick={() => {
-                  setGateMode('forgot_email');
+                  setGateMode('login');
                   setLoginError(null);
                   setLoginSuccess(null);
                 }}
               >
-                نسيت كلمة المرور؟
+                العودة إلى تسجيل الدخول
               </button>
             </form>
           )}

@@ -2035,6 +2035,16 @@ export async function adminChangePassword(
   });
 }
 
+export async function adminUpdatePasswordPublic(payload: {
+  currentPassword: string;
+  newPassword: string;
+}): Promise<{ success: boolean; message: string }> {
+  return request<{ success: boolean; message: string }>('/analytics/admin/update-password', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function adminForgotPassword(email: string): Promise<{ success: boolean; message: string }> {
   return request<{ success: boolean; message: string }>('/analytics/admin/forgot-password', {
     method: 'POST',

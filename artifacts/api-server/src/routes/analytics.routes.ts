@@ -142,6 +142,33 @@ router.post(
   })
 );
 
+// Update admin password directly from admin login gate using current password
+router.post(
+  "/admin/update-password",
+  asyncHandler(async (req, res) => {
+    const currentPassword = String(req.body?.currentPassword || "").trim();
+    const newPassword = String(req.body?.newPassword || "").trim();
+
+    if (!currentPassword) {
+      throw new AppError(400, "يرجى إدخال كلمة المرور القديمة");
+    }
+    const validCurrent = await verifyAdminPassword(currentPassword);
+    if (!validCurrent) {
+      throw new AppError(401, "كلمة المرور القديمة غير صحيحة");
+    }
+    if (newPassword.length < 6) {
+      throw new AppError(400, "يجب أن تتكون كلمة المرور الجديدة من 6 أحرف على الأقل");
+    }
+
+    await updateAdminPassword(newPassword);
+
+    res.json({
+      success: true,
+      message: "تم تحديث كلمة مرور الإدارة بنجاح. يمكنك الدخول الآن بكلمة المرور الجديدة.",
+    });
+  })
+);
+
 // Admin forgot password - send OTP to authorized admin email
 router.post(
   "/admin/forgot-password",
