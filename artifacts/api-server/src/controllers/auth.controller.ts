@@ -12,7 +12,7 @@ import { AppError } from "../utils/app-error";
 import {
   sendPasswordResetOtp,
   sendVerificationOtp,
-  verifyOtp,
+  verifyOtpAsync,
 } from "../services/email.service";
 import { recordUserAuthEvent } from "../services/analytics.service";
 
@@ -98,7 +98,7 @@ export async function requestVerification(req: Request, res: Response) {
 export async function verifyAndRegister(req: Request, res: Response) {
   const { email, code, password, displayName } = req.body;
 
-  const isValidOtp = verifyOtp(email, code);
+  const isValidOtp = await verifyOtpAsync(email, code);
   if (!isValidOtp) {
     throw new AppError(400, "رمز التحقق غير صحيح أو انتهت صلاحيته. يرجى إعادة المحاولة.");
   }
@@ -335,7 +335,7 @@ export async function forgotPassword(req: Request, res: Response) {
 export async function resetPassword(req: Request, res: Response) {
   const { email, code, newPassword } = req.body;
 
-  const isValidOtp = verifyOtp(email, code);
+  const isValidOtp = await verifyOtpAsync(email, code);
   if (!isValidOtp) {
     throw new AppError(400, "رمز التحقق غير صحيح أو انتهت صلاحيته.");
   }

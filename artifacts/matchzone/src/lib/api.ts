@@ -2013,3 +2013,42 @@ export async function loadAdminAnalytics(adminToken: string): Promise<AdminAnaly
     },
   });
 }
+
+export async function adminGetSecurity(adminToken: string): Promise<{ recoveryEmail: string }> {
+  return request<{ recoveryEmail: string }>('/analytics/admin/security', {
+    headers: {
+      Authorization: `Bearer ${adminToken}`,
+    },
+  });
+}
+
+export async function adminChangePassword(
+  adminToken: string,
+  payload: { currentPassword: string; newPassword: string; recoveryEmail?: string }
+): Promise<{ success: boolean; message: string; recoveryEmail?: string }> {
+  return request<{ success: boolean; message: string; recoveryEmail?: string }>('/analytics/admin/change-password', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${adminToken}`,
+    },
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function adminForgotPassword(email: string): Promise<{ success: boolean; message: string }> {
+  return request<{ success: boolean; message: string }>('/analytics/admin/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function adminResetPassword(payload: {
+  email: string;
+  code: string;
+  newPassword: string;
+}): Promise<{ success: boolean; token: string; message: string }> {
+  return request<{ success: boolean; token: string; message: string }>('/analytics/admin/reset-password', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}

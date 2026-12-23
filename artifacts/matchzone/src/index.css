@@ -8839,6 +8839,88 @@ html.dark .mz-admin-alert.is-error {
   color: #FCA5A5;
 }
 
+.mz-admin-alert.is-success {
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #047857;
+}
+
+html.dark .mz-admin-alert.is-success {
+  color: #6EE7B7;
+}
+
+.mz-admin-link-btn {
+  background: transparent;
+  border: none;
+  color: #10B981;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 6px 4px;
+  text-align: center;
+  transition: opacity 0.15s ease;
+}
+
+.mz-admin-link-btn:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.mz-admin-link-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.mz-admin-gate-links-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mz-admin-security-card {
+  max-width: 560px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 18px;
+  padding: 24px;
+  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.05);
+}
+
+html.dark .mz-admin-security-card {
+  background: rgba(15, 23, 42, 0.72);
+  border-color: rgba(148, 163, 184, 0.14);
+}
+
+.mz-admin-security-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.mz-admin-security-title {
+  margin: 0 0 4px;
+  font-size: 17px;
+  font-weight: 800;
+  color: #0F172A;
+}
+
+html.dark .mz-admin-security-title {
+  color: #F8FAFC;
+}
+
+.mz-admin-security-desc {
+  margin: 0;
+  font-size: 13px;
+  color: #64748B;
+  line-height: 1.55;
+}
+
+html.dark .mz-admin-security-desc {
+  color: #94A3B8;
+}
+
 /* Main Admin Page */
 .mz-admin-page {
   display: flex;

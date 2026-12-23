@@ -4,6 +4,14 @@ import { env } from "../config/env";
 import { asyncHandler } from "../utils/async-handler";
 import { AppError } from "../utils/app-error";
 import { getAdminAnalyticsOverview, recordPageVisit } from "../services/analytics.service";
+import {
+  getAdminRecoveryEmail,
+  getAuthorizedAdminEmails,
+  setAdminRecoveryEmail,
+  updateAdminPassword,
+  verifyAdminPassword,
+} from "../services/admin-auth.service";
+import { sendPasswordResetOtp, verifyOtpAsync } from "../services/email.service";
 
 const router: IRouter = Router();
 
@@ -59,7 +67,7 @@ router.post(
   })
 );
 
-// Admin login with password (ADMIN_PASSWORD env var, defaults to hamza2026)
+// Admin login with password (checks DB updated password first, then ADMIN_PASSWORD env var)
 router.post(
   "/admin/login",
   asyncHandler(async (req, res) => {
@@ -68,7 +76,8 @@ router.post(
       throw new AppError(400, "الرجاء إدخال كلمة مرور الإدارة");
     }
 
-    if (password !== env.adminPassword) {
+    const isValid = await verifyAdminPassword(password);
+    if (!isValid) {
       throw new AppError(401, "كلمة المرور غير صحيحة");
     }
 
@@ -81,6 +90,125 @@ router.post(
     res.json({
       success: true,
       token,
+    });
+  })
+);
+
+// Admin security info (recovery email)
+router.get(
+  "/admin/security",
+  requireAdminPanelAuth,
+  asyncHandler(async (_req, res) => {
+    const recoveryEmail = await getAdminRecoveryEmail();
+    res.json({ recoveryEmail });
+  })
+);
+
+// Update admin password (and optional recovery email)
+router.post(
+  "/admin/change-password",
+  requireAdminPanelAuth,
+  asyncHandler(async (req, res) => {
+    const currentPassword = String(req.body?.currentPassword || "").trim();
+    const newPassword = String(req.body?.newPassword || "").trim();
+    const recoveryEmail =
+      typeof req.body?.recoveryEmail === "string" ? req.body.recoveryEmail.trim().toLowerCase() : "";
+
+    if (!currentPassword) {
+      throw new AppError(400, "يرجى إدخال كلمة المرور الحالية");
+    }
+    const validCurrent = await verifyAdminPassword(currentPassword);
+    if (!validCurrent) {
+      throw new AppError(401, "كلمة المرور الحالية غير صحيحة");
+    }
+    if (newPassword.length < 6) {
+      throw new AppError(400, "يجب أن تتكون كلمة المرور الجديدة من 6 أحرف على الأقل");
+    }
+
+    await updateAdminPassword(newPassword);
+
+    if (recoveryEmail) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recoveryEmail)) {
+        throw new AppError(400, "يرجى إدخال بريد إلكتروني صحيح للاستعادة");
+      }
+      await setAdminRecoveryEmail(recoveryEmail);
+    }
+
+    res.json({
+      success: true,
+      message: "تم تحديث كلمة مرور الإدارة بنجاح.",
+      recoveryEmail: await getAdminRecoveryEmail(),
+    });
+  })
+);
+
+// Admin forgot password - send OTP to authorized admin email
+router.post(
+  "/admin/forgot-password",
+  asyncHandler(async (req, res) => {
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    if (!email || !email.includes("@")) {
+      throw new AppError(400, "يرجى إدخال بريد إلكتروني صحيح");
+    }
+
+    const authorized = await getAuthorizedAdminEmails();
+    if (authorized.length === 0) {
+      throw new AppError(
+        400,
+        "لم يتم ضبط بريد استعادة للإدارة بعد. أدخل بريد الاستعادة من إعدادات الأمان داخل لوحة الإدارة أو أضف ADMIN_EMAIL في إعدادات الخادم."
+      );
+    }
+    if (!authorized.includes(email)) {
+      throw new AppError(403, "هذا البريد الإلكتروني غير مخوّل لاستعادة كلمة مرور الإدارة");
+    }
+
+    await sendPasswordResetOtp(email, "مدير MatchZone");
+    res.json({
+      success: true,
+      message: "تم إرسال رمز التحقق إلى بريد الإدارة بنجاح.",
+    });
+  })
+);
+
+// Admin reset password via OTP
+router.post(
+  "/admin/reset-password",
+  asyncHandler(async (req, res) => {
+    const email = String(req.body?.email || "").trim().toLowerCase();
+    const code = String(req.body?.code || "").trim();
+    const newPassword = String(req.body?.newPassword || "").trim();
+
+    if (!email || !email.includes("@")) {
+      throw new AppError(400, "يرجى إدخال بريد إلكتروني صحيح");
+    }
+    const authorized = await getAuthorizedAdminEmails();
+    if (authorized.length === 0 || !authorized.includes(email)) {
+      throw new AppError(403, "هذا البريد الإلكتروني غير مخوّل لاستعادة كلمة مرور الإدارة");
+    }
+    if (code.length !== 6) {
+      throw new AppError(400, "يرجى إدخال رمز التحقق المكون من 6 أرقام");
+    }
+    if (newPassword.length < 6) {
+      throw new AppError(400, "يجب أن تتكون كلمة المرور الجديدة من 6 أحرف على الأقل");
+    }
+
+    const validOtp = await verifyOtpAsync(email, code);
+    if (!validOtp) {
+      throw new AppError(400, "رمز التحقق غير صحيح أو انتهت صلاحيته.");
+    }
+
+    await updateAdminPassword(newPassword);
+
+    const token = jwt.sign(
+      { role: "admin", isAdminPanel: true },
+      env.jwtSecret,
+      { expiresIn: "7d" }
+    );
+
+    res.json({
+      success: true,
+      token,
+      message: "تم إعادة تعيين كلمة مرور الإدارة بنجاح.",
     });
   })
 );

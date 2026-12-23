@@ -22,7 +22,11 @@ import {
   Users,
 } from 'lucide-react';
 import {
+  adminChangePassword,
+  adminForgotPassword,
+  adminGetSecurity,
   adminLogin,
+  adminResetPassword,
   clearAdminToken,
   getAdminToken,
   loadAdminAnalytics,
@@ -32,8 +36,9 @@ import {
 } from '@/lib/api';
 import { AdminStreamsPage } from './AdminStreamsPage';
 
-type AdminTab = 'overview' | 'accounts' | 'streams';
+type AdminTab = 'overview' | 'accounts' | 'streams' | 'security';
 type AccountFilter = 'all' | 'gmail' | 'email';
+type GateMode = 'login' | 'forgot_email' | 'forgot_otp';
 
 function formatRelativeTimeAr(isoString: string): string {
   const ts = new Date(isoString).getTime();
@@ -140,6 +145,27 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
   const [showPassword, setShowPassword] = useState(false);
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginSuccess, setLoginSuccess] = useState<string | null>(null);
+
+  // Admin Forgot Password states
+  const [gateMode, setGateMode] = useState<GateMode>('login');
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotCode, setForgotCode] = useState('');
+  const [forgotNewPassword, setForgotNewPassword] = useState('');
+  const [forgotConfirmPassword, setForgotConfirmPassword] = useState('');
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [forgotCooldown, setForgotCooldown] = useState(0);
+
+  // Admin Update Password (authenticated security tab)
+  const [currentAdminPass, setCurrentAdminPass] = useState('');
+  const [newAdminPass, setNewAdminPass] = useState('');
+  const [confirmAdminPass, setConfirmAdminPass] = useState('');
+  const [recoveryEmail, setRecoveryEmail] = useState('');
+  const [showCurrentPass, setShowCurrentPass] = useState(false);
+  const [showNewPass, setShowNewPass] = useState(false);
+  const [passSaving, setPassSaving] = useState(false);
+  const [passError, setPassError] = useState<string | null>(null);
+  const [passSuccess, setPassSuccess] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<AdminTab>(initialTab);
   const [data, setData] = useState<AdminAnalyticsOverview | null>(null);
@@ -185,12 +211,31 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
   }, [adminToken, fetchOverview]);
 
   useEffect(() => {
-    if (!adminToken || !autoRefresh || activeTab === 'streams') return undefined;
+    if (!adminToken || !autoRefresh || activeTab === 'streams' || activeTab === 'security') return undefined;
     const timer = setInterval(() => {
       void fetchOverview(adminToken);
     }, 30_000);
     return () => clearInterval(timer);
   }, [adminToken, autoRefresh, activeTab, fetchOverview]);
+
+  useEffect(() => {
+    if (forgotCooldown <= 0) return undefined;
+    const timer = setInterval(() => {
+      setForgotCooldown((prev) => Math.max(0, prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [forgotCooldown]);
+
+  useEffect(() => {
+    if (!adminToken || activeTab !== 'security') return;
+    adminGetSecurity(adminToken)
+      .then((res) => {
+        if (res.recoveryEmail) {
+          setRecoveryEmail((prev) => prev || res.recoveryEmail);
+        }
+      })
+      .catch(() => {});
+  }, [adminToken, activeTab]);
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -200,6 +245,7 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
     }
     setLoginLoading(true);
     setLoginError(null);
+    setLoginSuccess(null);
     try {
       const res = await adminLogin(password.trim());
       saveAdminToken(res.token);
@@ -209,6 +255,122 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
       setLoginError(err?.message || 'كلمة المرور غير صحيحة');
     } finally {
       setLoginLoading(false);
+    }
+  };
+
+  const handleForgotEmailSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = forgotEmail.trim().toLowerCase();
+    if (!trimmed || !trimmed.includes('@')) {
+      setLoginError('يرجى إدخال بريد إلكتروني صحيح');
+      return;
+    }
+    setLoginLoading(true);
+    setLoginError(null);
+    setLoginSuccess(null);
+    try {
+      const res = await adminForgotPassword(trimmed);
+      setForgotCooldown(60);
+      setGateMode('forgot_otp');
+      setLoginSuccess(res.message || 'تم إرسال رمز التحقق إلى بريد الإدارة بنجاح.');
+    } catch (err: any) {
+      setLoginError(err?.message || 'تعذر إرسال رمز التحقق');
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleResendForgotCode = async () => {
+    if (forgotCooldown > 0 || !forgotEmail.trim()) return;
+    setLoginLoading(true);
+    setLoginError(null);
+    setLoginSuccess(null);
+    try {
+      const res = await adminForgotPassword(forgotEmail.trim().toLowerCase());
+      setForgotCooldown(60);
+      setLoginSuccess(res.message || 'تم إعادة إرسال رمز التحقق بنجاح.');
+    } catch (err: any) {
+      setLoginError(err?.message || 'تعذر إعادة إرسال الرمز');
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleForgotResetSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (forgotCode.trim().length !== 6) {
+      setLoginError('يرجى إدخال رمز التحقق المكون من 6 أرقام');
+      return;
+    }
+    if (forgotNewPassword.trim().length < 6) {
+      setLoginError('يجب أن تتكون كلمة المرور الجديدة من 6 أحرف على الأقل');
+      return;
+    }
+    if (forgotNewPassword.trim() !== forgotConfirmPassword.trim()) {
+      setLoginError('كلمتا المرور غير متطابقتين');
+      return;
+    }
+    setLoginLoading(true);
+    setLoginError(null);
+    setLoginSuccess(null);
+    try {
+      const res = await adminResetPassword({
+        email: forgotEmail.trim().toLowerCase(),
+        code: forgotCode.trim(),
+        newPassword: forgotNewPassword.trim(),
+      });
+      saveAdminToken(res.token);
+      setAdminToken(res.token);
+      setGateMode('login');
+      setForgotEmail('');
+      setForgotCode('');
+      setForgotNewPassword('');
+      setForgotConfirmPassword('');
+      setLoginSuccess(null);
+    } catch (err: any) {
+      setLoginError(err?.message || 'تعذر إعادة تعيين كلمة المرور');
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleUpdatePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!adminToken) return;
+    setPassError(null);
+    setPassSuccess(null);
+
+    if (!currentAdminPass.trim()) {
+      setPassError('يرجى إدخال كلمة المرور الحالية');
+      return;
+    }
+    if (newAdminPass.trim().length < 6) {
+      setPassError('يجب أن تتكون كلمة المرور الجديدة من 6 أحرف على الأقل');
+      return;
+    }
+    if (newAdminPass.trim() !== confirmAdminPass.trim()) {
+      setPassError('كلمتا المرور غير متطابقتين');
+      return;
+    }
+
+    setPassSaving(true);
+    try {
+      const res = await adminChangePassword(adminToken, {
+        currentPassword: currentAdminPass.trim(),
+        newPassword: newAdminPass.trim(),
+        recoveryEmail: recoveryEmail.trim() || undefined,
+      });
+      setPassSuccess(res.message || 'تم تحديث كلمة مرور الإدارة بنجاح.');
+      setCurrentAdminPass('');
+      setNewAdminPass('');
+      setConfirmAdminPass('');
+      if (res.recoveryEmail) {
+        setRecoveryEmail(res.recoveryEmail);
+      }
+    } catch (err: any) {
+      setPassError(err?.message || 'تعذر تحديث كلمة المرور');
+    } finally {
+      setPassSaving(false);
     }
   };
 
@@ -246,47 +408,207 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
             <ShieldCheck size={30} />
           </div>
           <span className="eyebrow">MatchZone Admin</span>
-          <h1 className="mz-admin-gate-title">لوحة تحكم الإدارة</h1>
+          <h1 className="mz-admin-gate-title">
+            {gateMode === 'forgot_email'
+              ? 'استعادة كلمة مرور الإدارة'
+              : gateMode === 'forgot_otp'
+              ? 'تعيين كلمة مرور جديدة'
+              : 'لوحة تحكم الإدارة'}
+          </h1>
           <p className="mz-admin-gate-subtitle">
-            أدخل كلمة مرور الإدارة لمتابعة إحصائيات الزوار، الدول، الأجهزة (الهاتف والحاسوب)، وحسابات Gmail المسجلة في الموقع.
+            {gateMode === 'forgot_email'
+              ? 'أدخل البريد الإلكتروني الخاص بالإدارة لإرسال رمز التحقق المكون من 6 أرقام.'
+              : gateMode === 'forgot_otp'
+              ? `أدخل رمز التحقق المرسل إلى ${forgotEmail} وكلمة المرور الجديدة.`
+              : 'أدخل كلمة مرور الإدارة لمتابعة إحصائيات الزوار، الدول، الأجهزة (الهاتف والحاسوب)، وحسابات Gmail المسجلة في الموقع.'}
           </p>
 
           {loginError && <div className="mz-admin-alert is-error">{loginError}</div>}
+          {loginSuccess && <div className="mz-admin-alert is-success">{loginSuccess}</div>}
 
-          <form onSubmit={handleLoginSubmit} className="mz-admin-gate-form">
-            <label className="mz-admin-label" htmlFor="admin-pass-input">
-              كلمة مرور الإدارة
-            </label>
-            <div className="mz-admin-pass-field">
-              <KeyRound size={16} className="mz-admin-pass-icon" />
-              <input
-                id="admin-pass-input"
-                type={showPassword ? 'text' : 'password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="أدخل كلمة المرور..."
-                autoFocus
-                className="mz-admin-input"
-              />
+          {gateMode === 'login' && (
+            <form onSubmit={handleLoginSubmit} className="mz-admin-gate-form">
+              <label className="mz-admin-label" htmlFor="admin-pass-input">
+                كلمة مرور الإدارة
+              </label>
+              <div className="mz-admin-pass-field">
+                <KeyRound size={16} className="mz-admin-pass-icon" />
+                <input
+                  id="admin-pass-input"
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="أدخل كلمة المرور..."
+                  autoFocus
+                  className="mz-admin-input"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="mz-admin-eye-btn"
+                  aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+
+              <button
+                type="submit"
+                className="btn btn-primary mz-admin-submit-btn"
+                disabled={loginLoading}
+              >
+                {loginLoading ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
+                <span>دخول إلى لوحة الإدارة</span>
+              </button>
+
               <button
                 type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                className="mz-admin-eye-btn"
-                aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                className="mz-admin-link-btn"
+                onClick={() => {
+                  setGateMode('forgot_email');
+                  setLoginError(null);
+                  setLoginSuccess(null);
+                }}
               >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                نسيت كلمة المرور؟
               </button>
-            </div>
+            </form>
+          )}
 
-            <button
-              type="submit"
-              className="btn btn-primary mz-admin-submit-btn"
-              disabled={loginLoading}
-            >
-              {loginLoading ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
-              <span>دخول إلى لوحة الإدارة</span>
-            </button>
-          </form>
+          {gateMode === 'forgot_email' && (
+            <form onSubmit={handleForgotEmailSubmit} className="mz-admin-gate-form">
+              <label className="mz-admin-label" htmlFor="admin-forgot-email">
+                البريد الإلكتروني للإدارة
+              </label>
+              <div className="mz-admin-pass-field">
+                <Mail size={16} className="mz-admin-pass-icon" />
+                <input
+                  id="admin-forgot-email"
+                  type="email"
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  placeholder="admin@gmail.com"
+                  autoFocus
+                  className="mz-admin-input"
+                  style={{ paddingLeft: 14 }}
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="btn btn-primary mz-admin-submit-btn"
+                disabled={loginLoading}
+              >
+                {loginLoading ? <Loader2 size={16} className="animate-spin" /> : <Mail size={16} />}
+                <span>إرسال رمز التحقق</span>
+              </button>
+
+              <button
+                type="button"
+                className="mz-admin-link-btn"
+                onClick={() => {
+                  setGateMode('login');
+                  setLoginError(null);
+                  setLoginSuccess(null);
+                }}
+              >
+                العودة إلى تسجيل الدخول
+              </button>
+            </form>
+          )}
+
+          {gateMode === 'forgot_otp' && (
+            <form onSubmit={handleForgotResetSubmit} className="mz-admin-gate-form">
+              <label className="mz-admin-label" htmlFor="admin-forgot-otp">
+                رمز التحقق (6 أرقام)
+              </label>
+              <div className="mz-admin-pass-field">
+                <KeyRound size={16} className="mz-admin-pass-icon" />
+                <input
+                  id="admin-forgot-otp"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  value={forgotCode}
+                  onChange={(e) => setForgotCode(e.target.value.replace(/\D/g, ''))}
+                  placeholder="000000"
+                  autoFocus
+                  className="mz-admin-input"
+                  style={{ paddingLeft: 14, letterSpacing: '4px', fontWeight: 700 }}
+                />
+              </div>
+
+              <label className="mz-admin-label" htmlFor="admin-forgot-new-pass">
+                كلمة المرور الجديدة
+              </label>
+              <div className="mz-admin-pass-field">
+                <KeyRound size={16} className="mz-admin-pass-icon" />
+                <input
+                  id="admin-forgot-new-pass"
+                  type={showForgotPassword ? 'text' : 'password'}
+                  value={forgotNewPassword}
+                  onChange={(e) => setForgotNewPassword(e.target.value)}
+                  placeholder="6 أحرف على الأقل..."
+                  className="mz-admin-input"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowForgotPassword((prev) => !prev)}
+                  className="mz-admin-eye-btn"
+                  aria-label={showForgotPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                >
+                  {showForgotPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+
+              <label className="mz-admin-label" htmlFor="admin-forgot-confirm-pass">
+                تأكيد كلمة المرور الجديدة
+              </label>
+              <div className="mz-admin-pass-field">
+                <KeyRound size={16} className="mz-admin-pass-icon" />
+                <input
+                  id="admin-forgot-confirm-pass"
+                  type={showForgotPassword ? 'text' : 'password'}
+                  value={forgotConfirmPassword}
+                  onChange={(e) => setForgotConfirmPassword(e.target.value)}
+                  placeholder="أعد كتابة كلمة المرور..."
+                  className="mz-admin-input"
+                  style={{ paddingLeft: 14 }}
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="btn btn-primary mz-admin-submit-btn"
+                disabled={loginLoading}
+              >
+                {loginLoading ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
+                <span>تعيين كلمة المرور والدخول</span>
+              </button>
+
+              <div className="mz-admin-gate-links-row">
+                <button
+                  type="button"
+                  className="mz-admin-link-btn"
+                  disabled={forgotCooldown > 0 || loginLoading}
+                  onClick={handleResendForgotCode}
+                >
+                  {forgotCooldown > 0 ? `إعادة الإرسال بعد ${forgotCooldown}ث` : 'إعادة إرسال الرمز'}
+                </button>
+                <button
+                  type="button"
+                  className="mz-admin-link-btn"
+                  onClick={() => {
+                    setGateMode('login');
+                    setLoginError(null);
+                    setLoginSuccess(null);
+                  }}
+                >
+                  العودة لتسجيل الدخول
+                </button>
+              </div>
+            </form>
+          )}
         </div>
       </div>
     );
@@ -349,6 +671,16 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
 
           <button
             type="button"
+            onClick={() => setActiveTab('security')}
+            className={`btn btn-secondary mz-admin-action-btn ${activeTab === 'security' ? 'is-active' : ''}`}
+            title="تحديث كلمة مرور الإدارة"
+          >
+            <KeyRound size={14} />
+            <span>كلمة المرور</span>
+          </button>
+
+          <button
+            type="button"
             onClick={handleLogout}
             className="btn btn-secondary mz-admin-logout-btn"
             title="تسجيل الخروج من الإدارة"
@@ -387,6 +719,15 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
         >
           <Radio size={16} />
           <span>إدارة البث المباشر</span>
+        </button>
+
+        <button
+          type="button"
+          className={`mz-admin-tab ${activeTab === 'security' ? 'is-active' : ''}`}
+          onClick={() => setActiveTab('security')}
+        >
+          <KeyRound size={16} />
+          <span>تحديث كلمة المرور</span>
         </button>
       </nav>
 
@@ -926,6 +1267,119 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
       {activeTab === 'streams' && (
         <div className="mz-admin-section">
           <AdminStreamsPage embedded />
+        </div>
+      )}
+
+      {/* ============================================================
+          TAB 4: UPDATE ADMIN PASSWORD & RECOVERY EMAIL
+         ============================================================ */}
+      {activeTab === 'security' && (
+        <div className="mz-admin-section">
+          <div className="mz-admin-security-card">
+            <div className="mz-admin-security-head">
+              <div className="mz-admin-kpi-icon is-emerald">
+                <KeyRound size={20} />
+              </div>
+              <div>
+                <h2 className="mz-admin-security-title">تحديث كلمة مرور الإدارة والأمان</h2>
+                <p className="mz-admin-security-desc">
+                  قم بتغيير كلمة مرور لوحة الإدارة وتحديد البريد الإلكتروني المستخدم في استعادة كلمة المرور عند نسيانها.
+                </p>
+              </div>
+            </div>
+
+            {passError && <div className="mz-admin-alert is-error">{passError}</div>}
+            {passSuccess && <div className="mz-admin-alert is-success">{passSuccess}</div>}
+
+            <form onSubmit={handleUpdatePasswordSubmit} className="mz-admin-gate-form">
+              <label className="mz-admin-label" htmlFor="admin-current-pass">
+                كلمة المرور الحالية
+              </label>
+              <div className="mz-admin-pass-field">
+                <KeyRound size={16} className="mz-admin-pass-icon" />
+                <input
+                  id="admin-current-pass"
+                  type={showCurrentPass ? 'text' : 'password'}
+                  value={currentAdminPass}
+                  onChange={(e) => setCurrentAdminPass(e.target.value)}
+                  placeholder="أدخل كلمة المرور الحالية..."
+                  className="mz-admin-input"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCurrentPass((prev) => !prev)}
+                  className="mz-admin-eye-btn"
+                  aria-label={showCurrentPass ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                >
+                  {showCurrentPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+
+              <label className="mz-admin-label" htmlFor="admin-new-pass">
+                كلمة المرور الجديدة
+              </label>
+              <div className="mz-admin-pass-field">
+                <KeyRound size={16} className="mz-admin-pass-icon" />
+                <input
+                  id="admin-new-pass"
+                  type={showNewPass ? 'text' : 'password'}
+                  value={newAdminPass}
+                  onChange={(e) => setNewAdminPass(e.target.value)}
+                  placeholder="6 أحرف على الأقل..."
+                  className="mz-admin-input"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPass((prev) => !prev)}
+                  className="mz-admin-eye-btn"
+                  aria-label={showNewPass ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                >
+                  {showNewPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+
+              <label className="mz-admin-label" htmlFor="admin-confirm-pass">
+                تأكيد كلمة المرور الجديدة
+              </label>
+              <div className="mz-admin-pass-field">
+                <KeyRound size={16} className="mz-admin-pass-icon" />
+                <input
+                  id="admin-confirm-pass"
+                  type={showNewPass ? 'text' : 'password'}
+                  value={confirmAdminPass}
+                  onChange={(e) => setConfirmAdminPass(e.target.value)}
+                  placeholder="أعد إدخال كلمة المرور الجديدة..."
+                  className="mz-admin-input"
+                  style={{ paddingLeft: 14 }}
+                />
+              </div>
+
+              <label className="mz-admin-label" htmlFor="admin-recovery-email">
+                بريد استعادة كلمة المرور (اختياري)
+              </label>
+              <div className="mz-admin-pass-field">
+                <Mail size={16} className="mz-admin-pass-icon" />
+                <input
+                  id="admin-recovery-email"
+                  type="email"
+                  value={recoveryEmail}
+                  onChange={(e) => setRecoveryEmail(e.target.value)}
+                  placeholder="example@gmail.com"
+                  className="mz-admin-input"
+                  style={{ paddingLeft: 14 }}
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="btn btn-primary mz-admin-submit-btn"
+                disabled={passSaving}
+              >
+                {passSaving ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
+                <span>حفظ كلمة المرور الجديدة</span>
+              </button>
+            </form>
+          </div>
         </div>
       )}
     </div>

@@ -1,6 +1,7 @@
 import dns from "node:dns";
 import nodemailer from "nodemailer";
 import { env } from "../config/env";
+import { execute, isDatabaseConnected, queryRows } from "../database/mysql";
 import { logger } from "../lib/logger";
 import { AppError } from "../utils/app-error";
 
@@ -17,6 +18,28 @@ interface VerificationEntry {
 
 // In-memory verification codes store with 10-minute TTL
 const verificationStore = new Map<string, VerificationEntry>();
+
+async function storeOtpEntry(email: string, code: string, expiresAt: number): Promise<void> {
+  const normalizedEmail = email.trim().toLowerCase();
+  verificationStore.set(normalizedEmail, {
+    code,
+    email: normalizedEmail,
+    expiresAt,
+  });
+
+  if (isDatabaseConnected) {
+    try {
+      await execute(
+        `INSERT INTO otp_codes (email, code, expires_at)
+         VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE code = VALUES(code), expires_at = VALUES(expires_at)`,
+        [normalizedEmail, code, expiresAt]
+      );
+    } catch (err: any) {
+      logger.warn({ email: normalizedEmail, err: err?.message || err }, "[EmailService] Failed to persist OTP in DB");
+    }
+  }
+}
 
 // Clean up expired codes every 5 minutes
 setInterval(() => {
@@ -152,11 +175,7 @@ export async function sendVerificationOtp(
   const code = String(Math.floor(100000 + Math.random() * 900000));
   const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
 
-  verificationStore.set(normalizedEmail, {
-    code,
-    email: normalizedEmail,
-    expiresAt,
-  });
+  await storeOtpEntry(normalizedEmail, code, expiresAt);
 
   logger.info({ email: normalizedEmail, code }, "[EmailService] Generated verification code");
 
@@ -205,11 +224,7 @@ export async function sendPasswordResetOtp(
   const code = String(Math.floor(100000 + Math.random() * 900000));
   const expiresAt = Date.now() + 10 * 60 * 1000; // 10 minutes
 
-  verificationStore.set(normalizedEmail, {
-    code,
-    email: normalizedEmail,
-    expiresAt,
-  });
+  await storeOtpEntry(normalizedEmail, code, expiresAt);
 
   logger.info({ email: normalizedEmail, code }, "[EmailService] Generated password reset code");
 
@@ -264,6 +279,44 @@ export function verifyOtp(email: string, code: string): boolean {
   if (entry.code.trim() === code.trim()) {
     verificationStore.delete(normalizedEmail);
     return true;
+  }
+
+  return false;
+}
+
+export async function verifyOtpAsync(email: string, code: string): Promise<boolean> {
+  const normalizedEmail = email.trim().toLowerCase();
+  if (verifyOtp(normalizedEmail, code)) {
+    if (isDatabaseConnected) {
+      await execute("DELETE FROM otp_codes WHERE email = ?", [normalizedEmail]).catch(() => {});
+    }
+    return true;
+  }
+
+  if (!isDatabaseConnected) {
+    return false;
+  }
+
+  try {
+    const rows = await queryRows<any>(
+      "SELECT code, expires_at FROM otp_codes WHERE email = ? LIMIT 1",
+      [normalizedEmail]
+    );
+    const row = rows?.[0];
+    if (!row) return false;
+
+    const expiresAt = Number(row.expires_at);
+    if (Date.now() > expiresAt) {
+      await execute("DELETE FROM otp_codes WHERE email = ?", [normalizedEmail]).catch(() => {});
+      return false;
+    }
+
+    if (String(row.code).trim() === code.trim()) {
+      await execute("DELETE FROM otp_codes WHERE email = ?", [normalizedEmail]).catch(() => {});
+      return true;
+    }
+  } catch (err: any) {
+    logger.warn({ email: normalizedEmail, err: err?.message || err }, "[EmailService] Failed DB OTP check");
   }
 
   return false;
