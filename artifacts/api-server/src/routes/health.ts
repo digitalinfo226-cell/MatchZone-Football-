@@ -30,12 +30,9 @@ router.get("/healthz/db", asyncHandler(async (_req, res) => {
   let pingOk = false;
   let pingError: string | null = null;
   let currentDb: string | null = null;
-  let databases: string[] = [];
   try {
     const [dbRows] = await pool.query<any[]>("SELECT DATABASE() AS db");
     currentDb = dbRows?.[0]?.db ?? null;
-    const [showRows] = await pool.query<any[]>("SHOW DATABASES");
-    databases = Array.isArray(showRows) ? showRows.map((r) => String(Object.values(r)[0])) : [];
     pingOk = true;
   } catch (err: any) {
     pingError = err?.message || String(err);
@@ -45,7 +42,6 @@ router.get("/healthz/db", asyncHandler(async (_req, res) => {
     initialized: isDatabaseConnected,
     host: dbHost,
     currentDb,
-    databases,
     initError: lastDatabaseError,
     pingError,
   });

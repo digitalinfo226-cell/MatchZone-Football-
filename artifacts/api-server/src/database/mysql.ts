@@ -5,6 +5,17 @@ import mysql, {
 import { env } from "../config/env";
 
 const databaseUrl = new URL(env.databaseUrl);
+const rawDatabaseName = databaseUrl.pathname.replace(/^\/+/, "");
+const SYSTEM_DATABASES = new Set([
+  "sys",
+  "mysql",
+  "information_schema",
+  "performance_schema",
+]);
+const resolvedDatabaseName =
+  !rawDatabaseName || SYSTEM_DATABASES.has(rawDatabaseName.toLowerCase())
+    ? "test"
+    : rawDatabaseName;
 const isServerlessEnv = Boolean(process.env.VERCEL || process.env.FUNCTION_TARGET || process.env.K_SERVICE);
 const isRemoteDb = !["localhost", "127.0.0.1"].includes(databaseUrl.hostname);
 const sslParam = (
@@ -24,7 +35,7 @@ export const pool = mysql.createPool({
   port: Number(databaseUrl.port || 3306),
   user: decodeURIComponent(databaseUrl.username),
   password: decodeURIComponent(databaseUrl.password),
-  database: databaseUrl.pathname.replace(/^\/+/, "") || "test",
+  database: resolvedDatabaseName,
   waitForConnections: true,
   connectionLimit: isServerlessEnv ? 3 : 10,
   connectTimeout: 8000,
