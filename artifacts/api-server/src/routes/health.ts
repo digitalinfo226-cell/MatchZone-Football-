@@ -28,19 +28,19 @@ router.get("/healthz/db", asyncHandler(async (_req, res) => {
     await initializeDatabase();
   }
   let pingOk = false;
-  let pingError: string | null = lastDatabaseError;
+  let pingError: string | null = null;
   try {
     await pool.query("SELECT 1");
     pingOk = true;
-    pingError = null;
   } catch (err: any) {
-    pingError = err?.message || lastDatabaseError || String(err);
+    pingError = err?.message || String(err);
   }
   res.json({
     connected: pingOk,
     initialized: isDatabaseConnected,
     host: dbHost,
-    error: pingError,
+    initError: lastDatabaseError,
+    pingError,
   });
 }));
 
