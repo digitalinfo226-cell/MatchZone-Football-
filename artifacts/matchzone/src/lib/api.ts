@@ -151,10 +151,29 @@ function getToken() {
   return window.localStorage.getItem(TOKEN_KEY);
 }
 
+export function normalizeAvatarUrl(url?: string | null): string | null {
+  if (!url) return url ?? null;
+  if (!/googleusercontent\.com|ggpht\.com/i.test(url)) return url;
+  if (/=s\d+(?:-[a-z0-9-]+)*/i.test(url)) {
+    return url.replace(/=s\d+(?:-[a-z0-9-]+)*/i, '=s512-c');
+  }
+  if (/([?&])sz=\d+/i.test(url)) {
+    return url.replace(/([?&])sz=\d+/i, '$1sz=512');
+  }
+  return url;
+}
+
+function normalizeUserAvatar(user: ApiUser): ApiUser {
+  return {
+    ...user,
+    avatarUrl: normalizeAvatarUrl(user.avatarUrl),
+  };
+}
+
 export function getStoredUser(): ApiUser | null {
   try {
     const value = window.localStorage.getItem(USER_KEY);
-    return value ? (JSON.parse(value) as ApiUser) : null;
+    return value ? normalizeUserAvatar(JSON.parse(value) as ApiUser) : null;
   } catch {
     return null;
   }
@@ -167,7 +186,7 @@ export function clearStoredAuth() {
 
 export function saveAuth(token: string, user: ApiUser) {
   window.localStorage.setItem(TOKEN_KEY, token);
-  window.localStorage.setItem(USER_KEY, JSON.stringify(user));
+  window.localStorage.setItem(USER_KEY, JSON.stringify(normalizeUserAvatar(user)));
 }
 
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {

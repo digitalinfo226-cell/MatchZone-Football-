@@ -56,13 +56,25 @@ function getClientTimezone(req: Request): string | undefined {
   return typeof tz === "string" && tz.trim() ? tz.trim() : undefined;
 }
 
+function upgradeGoogleAvatarUrl(url: string | null | undefined): string | null {
+  if (!url) return url ?? null;
+  if (!/googleusercontent\.com|ggpht\.com/i.test(url)) return url;
+  if (/=s\d+(?:-[a-z0-9-]+)*/i.test(url)) {
+    return url.replace(/=s\d+(?:-[a-z0-9-]+)*/i, "=s512-c");
+  }
+  if (/([?&])sz=\d+/i.test(url)) {
+    return url.replace(/([?&])sz=\d+/i, "$1sz=512");
+  }
+  return url;
+}
+
 function serializeUser(user: NonNullable<Awaited<ReturnType<typeof findUserById>>>) {
   return {
     id: user.id,
     email: user.email,
     displayName: user.display_name,
     role: user.role,
-    avatarUrl: user.avatar_url,
+    avatarUrl: upgradeGoogleAvatarUrl(user.avatar_url),
     createdAt: user.created_at,
     updatedAt: user.updated_at,
   };
@@ -241,7 +253,7 @@ export async function googleAuth(req: Request, res: Response) {
         if (payload.email) {
           email = payload.email.toLowerCase();
           displayName = payload.name || displayName || email.split('@')[0];
-          avatarUrl = payload.picture || avatarUrl;
+          avatarUrl = upgradeGoogleAvatarUrl(payload.picture) || avatarUrl;
         }
       } else {
         const parts = credential.split('.');
@@ -250,7 +262,7 @@ export async function googleAuth(req: Request, res: Response) {
           if (payload.email) {
             email = payload.email.toLowerCase();
             displayName = payload.name || displayName || email.split('@')[0];
-            avatarUrl = payload.picture || avatarUrl;
+            avatarUrl = upgradeGoogleAvatarUrl(payload.picture) || avatarUrl;
           }
         }
       }
@@ -278,9 +290,15 @@ export async function googleAuth(req: Request, res: Response) {
     }
   }
 
-  if (avatarUrl || displayName) {
+  const normalizedGoogleAvatar = upgradeGoogleAvatarUrl(avatarUrl);
+  const nextAvatarUrl =
+    user.avatar_url && user.avatar_url.startsWith("data:")
+      ? user.avatar_url
+      : normalizedGoogleAvatar || upgradeGoogleAvatarUrl(user.avatar_url);
+
+  if (nextAvatarUrl || displayName) {
     await updateUser(user.id, {
-      avatarUrl: avatarUrl || user.avatar_url,
+      avatarUrl: nextAvatarUrl,
       displayName: displayName || user.display_name,
     });
     user = (await findUserById(user.id)) ?? user;

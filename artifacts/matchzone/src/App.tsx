@@ -43,6 +43,7 @@ import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import type { Match, Competition } from '@/lib/mock-data';
 import { useAuth, useMatchZoneData } from '@/lib/app-state';
+import { normalizeAvatarUrl } from '@/lib/api';
 import {
   AppShell,
   Button,
@@ -4834,7 +4835,7 @@ function LoginPage({ register }: { register?: boolean }) {
               await signInWithGoogle({
                 email: profile.email,
                 displayName: profile.name,
-                avatarUrl: profile.picture,
+                avatarUrl: normalizeAvatarUrl(profile.picture) ?? undefined,
               });
               window.history.replaceState(null, '', window.location.pathname);
               setLocation('/');
@@ -4875,7 +4876,7 @@ function LoginPage({ register }: { register?: boolean }) {
                   await signInWithGoogle({
                     email: profile.email,
                     displayName: profile.name,
-                    avatarUrl: profile.picture,
+                    avatarUrl: normalizeAvatarUrl(profile.picture) ?? undefined,
                   });
                   setLocation('/');
                 }
@@ -5547,15 +5548,17 @@ function ProfilePage() {
       const img = new Image();
       img.onload = () => {
         const canvas = document.createElement('canvas');
-        canvas.width = 240;
-        canvas.height = 240;
+        canvas.width = 512;
+        canvas.height = 512;
         const ctx = canvas.getContext('2d');
         if (ctx) {
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
           const minSide = Math.min(img.width, img.height);
           const sx = (img.width - minSide) / 2;
           const sy = (img.height - minSide) / 2;
-          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, 240, 240);
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
+          ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, 512, 512);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
           setAvatarUrl(dataUrl);
           setToast('تم اختيار الصورة! انقر على "حفظ التغييرات" لتثبيتها');
         }
@@ -5613,7 +5616,7 @@ function ProfilePage() {
             >
               {avatarUrl ? (
                 <img
-                  src={avatarUrl}
+                  src={normalizeAvatarUrl(avatarUrl) ?? avatarUrl}
                   alt={displayName || 'المستخدم'}
                   referrerPolicy="no-referrer"
                   className="profile-avatar-img"
@@ -5726,8 +5729,9 @@ function ProfilePage() {
             <div className="profile-preview-body">
               {avatarUrl ? (
                 <img
-                  src={avatarUrl}
+                  src={normalizeAvatarUrl(avatarUrl) ?? avatarUrl}
                   alt={displayName || 'صورة الحساب'}
+                  referrerPolicy="no-referrer"
                   className="profile-preview-image"
                 />
               ) : (
