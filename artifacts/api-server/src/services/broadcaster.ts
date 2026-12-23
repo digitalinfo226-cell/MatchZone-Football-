@@ -70,7 +70,10 @@ export function resolveMatchBroadcaster(params: {
 
   // Moroccan Botola Pro & Throne Cup
   if (
+    idStr === "200" ||
+    idStr === "201" ||
     comp.includes("botola") ||
+    comp.includes("البطولة الوطنية") ||
     comp.includes("المغربي") ||
     comp.includes("العرش") ||
     comp.includes("throne") ||
@@ -79,17 +82,28 @@ export function resolveMatchBroadcaster(params: {
     return "الرياضية Arryadia HD";
   }
 
-  // Algerian National Team & Algerian Ligue 1
+  // Algerian National Team, Algerian Ligue 1 & Algerian Cup
   const isAlgeria =
     home.includes("algeria") || away.includes("algeria") ||
     home.includes("algérie") || away.includes("algérie") ||
-    home.includes("الجزائر") || away.includes("الجزائر");
+    home.includes("الجزائر") || away.includes("الجزائر") ||
+    home.includes("بلوزداد") || away.includes("بلوزداد") ||
+    home.includes("القبائل") || away.includes("القبائل") ||
+    home.includes("سطيف") || away.includes("سطيف") ||
+    home.includes("قسنطينة") || away.includes("قسنطينة") ||
+    home.includes("اتحاد العاصمة") || away.includes("اتحاد العاصمة");
 
-  if (isAlgeria && (comp.includes("friendly") || comp.includes("ودية") || comp.includes("جزائر") || comp.includes("algeria"))) {
-    return "الجزائرية السادسة TV6 HD";
+  if (
+    idStr === "186" ||
+    idStr === "187" ||
+    comp.includes("alger") ||
+    comp.includes("الجزائر") ||
+    (isAlgeria && !comp.includes("champions") && !comp.includes("caf") && !comp.includes("أبطال"))
+  ) {
+    return "الجزائرية السادسة TV6 HD / القناة الأولى";
   }
 
-  // Egyptian National Team & Egyptian League
+  // Egyptian National Team, Egyptian Premier League & Egypt Cup
   const isEgypt =
     home.includes("egypt") || away.includes("egypt") ||
     home.includes("مصر") || away.includes("مصر") ||
@@ -99,17 +113,56 @@ export function resolveMatchBroadcaster(params: {
     home.includes("ahly") || away.includes("ahly") ||
     home.includes("zamalek") || away.includes("zamalek");
 
-  if (isEgypt && (comp.includes("friendly") || comp.includes("ودية") || comp.includes("مصر") || comp.includes("egypt"))) {
+  if (
+    idStr === "233" ||
+    idStr === "234" ||
+    comp.includes("egypt") ||
+    comp.includes("المصري") ||
+    comp.includes("دوري نايل") ||
+    comp.includes("كأس مصر") ||
+    (isEgypt && !comp.includes("champions") && !comp.includes("caf") && !comp.includes("أبطال"))
+  ) {
     return "ON Time Sports 1 HD";
   }
 
-  // Tunisian National Team & Tunisian League
+  // Tunisian National Team, Tunisian Ligue 1 & Tunisian Cup
   const isTunisia =
     home.includes("tunisia") || away.includes("tunisia") ||
-    home.includes("تونس") || away.includes("تونس");
+    home.includes("تونس") || away.includes("تونس") ||
+    home.includes("الترجي") || away.includes("الترجي") ||
+    home.includes("الصفاقسي") || away.includes("الصفاقسي") ||
+    home.includes("النجم الساحلي") || away.includes("النجم الساحلي");
 
-  if (isTunisia && (comp.includes("friendly") || comp.includes("ودية") || comp.includes("تونس") || comp.includes("tunisia"))) {
+  if (
+    idStr === "202" ||
+    idStr === "204" ||
+    comp.includes("tunis") ||
+    comp.includes("تونس") ||
+    comp.includes("التونسية") ||
+    (isTunisia && !comp.includes("champions") && !comp.includes("caf") && !comp.includes("أبطال"))
+  ) {
     return "الوطنية التونسية 1 HD";
+  }
+
+  // Qatar Stars League & Amir Cup
+  if (idStr === "305" || idStr === "306" || comp.includes("qatar") || comp.includes("قطر")) {
+    return "الكأس 1 HD";
+  }
+
+  // UAE Pro League & President Cup
+  if (idStr === "301" || idStr === "302" || comp.includes("uae") || comp.includes("adnoc") || comp.includes("أدنوك") || comp.includes("إمارات")) {
+    return "أبوظبي الرياضية 1 HD";
+  }
+
+  // Jordan, Iraq, Kuwait Leagues
+  if (idStr === "297" || comp.includes("jordan") || comp.includes("الأردني")) {
+    return "الأردن الرياضية HD";
+  }
+  if (idStr === "542" || comp.includes("iraq") || comp.includes("العراقي")) {
+    return "الرابعة الرياضية 1 HD / العراقية الرياضية";
+  }
+  if (idStr === "316" || comp.includes("kuwait") || comp.includes("الكويتي")) {
+    return "الكويت الرياضية HD";
   }
 
   // Saudi Roshn League & King's Cup & Saudi Team

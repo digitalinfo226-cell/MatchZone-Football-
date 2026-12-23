@@ -14,9 +14,10 @@ const CACHE_10M = 10 * 60 * 1000;
 const CACHE_20M = 20 * 60 * 1000;
 
 const ESPN_SLUG_BY_ID: Record<string, string> = {
-  // Big 5 Leagues
+  // Big 5 Leagues & 2nd Tiers
   '39': 'eng.1',
   '2021': 'eng.1',
+  '40': 'eng.2',
   '140': 'esp.1',
   '2014': 'esp.1',
   '141': 'esp.2',
@@ -77,6 +78,13 @@ const ESPN_SLUG_BY_ID: Record<string, string> = {
   '197': 'gre.1',
   '71': 'bra.1',
   '128': 'arg.1',
+  '253': 'usa.1',
+  '13': 'conmebol.libertadores',
+  '29': 'fifa.worldq.caf',
+  '30': 'fifa.worldq.afc',
+  '32': 'fifa.worldq.uefa',
+  '34': 'fifa.worldq.conmebol',
+  '10': 'fifa.friendly',
 };
 
 export function resolveClientEspnSlug(
@@ -131,6 +139,9 @@ export function resolveClientEspnSlug(
   if (q.includes('europa') || q.includes('الدوري الأوروبي')) return 'uefa.europa';
   if (q.includes('nations league') || q.includes('الأمم الأوروبية')) return 'uefa.nations';
   if (q.includes('saudi') || q.includes('روشن') || q.includes('السعودي')) return 'ksa.1';
+  if (q.includes('libertadores') || q.includes('ليبرتادوريس')) return 'conmebol.libertadores';
+  if (q.includes('mls') || q.includes('major league soccer') || q.includes('الأمريكي')) return 'usa.1';
+  if (q.includes('efl championship') || q.includes('التشامبيونشيب') || q.includes('دوري البطولة الإنجليزية')) return 'eng.2';
   if (q.includes('world cup') || q.includes('كأس العالم')) return 'fifa.world';
   if (q.includes('afcon') || q.includes('أمم إفريقيا') || q.includes('أمم أفريقيا')) return 'caf.nations';
   if (q.includes('euro') || q.includes('أمم أوروبا')) return 'uefa.euro';
@@ -261,6 +272,41 @@ const ARABIC_TO_EN_CLUB_HINTS: Record<string, string> = {
   'الجيش الملكي': 'AS FAR',
   'نهضة بركان': 'RS Berkane',
   'الترجي التونسي': 'Esperance Tunis',
+  'النادي الإفريقي': 'Club Africain',
+  'النجم الساحلي': 'Etoile du Sahel',
+  'الصفاقسي': 'CS Sfaxien',
+  'مولودية الجزائر': 'MC Alger',
+  'شباب بلوزداد': 'CR Belouizdad',
+  'اتحاد العاصمة': 'USM Alger',
+  'شبيبة القبائل': 'JS Kabylie',
+  'بيراميدز': 'Pyramids',
+  'المصري': 'Al Masry',
+  'الإسماعيلي': 'Ismaily',
+  'الاتحاد السكندري': 'Al Ittihad',
+  'السد': 'Al Sadd',
+  'الدحيل': 'Al Duhail',
+  'الريان': 'Al Rayyan',
+  'العين': 'Al Ain',
+  'شباب الأهلي': 'Shabab Al Ahli',
+  'الوصل': 'Al Wasl',
+  'الجزيرة': 'Al Jazira',
+  'بورتو': 'FC Porto',
+  'بنفيكا': 'Benfica',
+  'سبورتينغ لشبونة': 'Sporting CP',
+  'أياكس': 'Ajax',
+  'آيندهوفن': 'PSV',
+  'فينورد': 'Feyenoord',
+  'غلطة سراي': 'Galatasaray',
+  'فنربخشة': 'Fenerbahce',
+  'بشكتاش': 'Besiktas',
+  'طرابزون سبور': 'Trabzonspor',
+  'سلتيك': 'Celtic',
+  'رينجرز': 'Rangers',
+  'كلوب بروج': 'Club Brugge',
+  'أندرلخت': 'Anderlecht',
+  'إنتر ميامي': 'Inter Miami',
+  'بوكا جونيورز': 'Boca Juniors',
+  'ريفر بليت': 'River Plate',
   'فلامنغو': 'Flamengo',
   'بالميراس': 'Palmeiras',
   'فلومينينسي': 'Fluminense',
@@ -639,6 +685,10 @@ function resolveEventCompetitionMeta(ev: any): { id: string; name: string; count
   if (q.includes('algeria') || q.includes('alg.1')) return { id: '186', name: 'Algerian Ligue 1', country: 'Algeria' };
   if (q.includes('king cup') || q.includes('kings cup')) return { id: '308', name: 'King Cup', country: 'Saudi Arabia' };
   if (q.includes('throne cup')) return { id: '201', name: 'Moroccan Throne Cup', country: 'Morocco' };
+  if (q.includes('libertadores') || q.includes('conmebol.libertadores')) return { id: '13', name: 'CONMEBOL Libertadores', country: 'South America' };
+  if (q.includes('major league soccer') || q.includes('usa.1')) return { id: '253', name: 'Major League Soccer', country: 'USA' };
+  if (q.includes('efl championship') || q.includes('eng.2')) return { id: '40', name: 'EFL Championship', country: 'England' };
+  if (q.includes('laliga 2') || q.includes('esp.2')) return { id: '141', name: 'LaLiga 2', country: 'Spain' };
   if (q.includes('premier league') || q.includes('eng.1')) return { id: '39', name: 'Premier League', country: 'England' };
   if (q.includes('laliga') || q.includes('la liga') || q.includes('esp.1')) return { id: '140', name: 'La Liga', country: 'Spain' };
   if (q.includes('serie a') || q.includes('ita.1')) return { id: '135', name: 'Serie A', country: 'Italy' };
@@ -1088,6 +1138,21 @@ function parseEspnClock(clock: any): { elapsed: number; extra: number | null } {
   return { elapsed, extra };
 }
 
+function extractEspnScorerName(obj: any): string | null {
+  const athlete = obj?.participants?.[0]?.athlete || obj?.athletesInvolved?.[0];
+  const direct = athlete?.displayName || athlete?.fullName || athlete?.shortName;
+  if (direct && String(direct).trim()) return String(direct).trim();
+
+  const rawText = String(obj?.text || obj?.shortText || '').trim();
+  if (!rawText) return null;
+  // Formats like "Goal! Team 1, Team2 0. Player Name (Team) ..." or "Player Name (45')"
+  const goalMatch = rawText.match(/Goal!\s*[^.]*\.\s*([^(.\n]{2,50}?)\s*\(/i);
+  if (goalMatch?.[1]) return goalMatch[1].trim();
+  const parenMatch = rawText.match(/^([^(0-9\n]{2,40}?)\s*\(\d+'/);
+  if (parenMatch?.[1]) return parenMatch[1].trim();
+  return null;
+}
+
 function parseEventsFromEspnSummary(summary: any): ApiMatchEvent[] {
   if (!summary) return [];
 
@@ -1105,15 +1170,16 @@ function parseEventsFromEspnSummary(summary: any): ApiMatchEvent[] {
 
   const events: ApiMatchEvent[] = [];
   const seenGoalKeys = new Set<string>();
+  const goalIndexByMinuteTeam = new Map<string, number>();
 
   for (const d of rawDetails) {
     if (!d.scoringPlay && !d.penaltyKick && !d.ownGoal) continue;
     const { elapsed, extra } = parseEspnClock(d.clock);
     const tId = String(d.team?.id || '');
     const teamInfo = teamLogoMap.get(tId);
-    const athlete = d.participants?.[0]?.athlete;
-    const playerName = athlete?.displayName || athlete?.shortName || 'هدف';
-    const assistAthlete = d.participants?.[1]?.athlete;
+    const athlete = d.participants?.[0]?.athlete || d.athletesInvolved?.[0];
+    const playerName = extractEspnScorerName(d) || 'هدف';
+    const assistAthlete = d.participants?.[1]?.athlete || d.athletesInvolved?.[1];
     const assistName = assistAthlete?.displayName || assistAthlete?.shortName || null;
 
     let detail = 'Goal';
@@ -1123,6 +1189,9 @@ function parseEventsFromEspnSummary(summary: any): ApiMatchEvent[] {
     const goalKey = `${elapsed}+${extra || 0}-${tId}-${playerName.toLowerCase()}`;
     if (seenGoalKeys.has(goalKey)) continue;
     seenGoalKeys.add(goalKey);
+
+    const minTeamKey = `${elapsed}+${extra || 0}-${tId}`;
+    goalIndexByMinuteTeam.set(minTeamKey, events.length);
 
     events.push({
       time: { elapsed, extra },
@@ -1157,13 +1226,25 @@ function parseEventsFromEspnSummary(summary: any): ApiMatchEvent[] {
     const { elapsed, extra } = parseEspnClock(k.clock);
     const tId = String(k.team?.id || '');
     const teamInfo = teamLogoMap.get(tId);
-    const athlete = k.participants?.[0]?.athlete;
-    const playerName = athlete?.displayName || athlete?.shortName || k.shortText || null;
+    const athlete = k.participants?.[0]?.athlete || k.athletesInvolved?.[0];
+    const playerName = extractEspnScorerName(k);
 
     if (isGoal) {
+      const minTeamKey = `${elapsed}+${extra || 0}-${tId}`;
+      const existingIdx = goalIndexByMinuteTeam.get(minTeamKey);
+      if (existingIdx !== undefined) {
+        if (playerName && events[existingIdx].player?.name === 'هدف') {
+          events[existingIdx].player = {
+            id: parseInt(athlete?.id || '0', 10) || null,
+            name: playerName,
+          };
+        }
+        continue;
+      }
       const goalKey = `${elapsed}+${extra || 0}-${tId}-${(playerName || '').toLowerCase()}`;
       if (seenGoalKeys.has(goalKey)) continue;
       seenGoalKeys.add(goalKey);
+      goalIndexByMinuteTeam.set(minTeamKey, events.length);
     }
 
     let type = 'Goal';

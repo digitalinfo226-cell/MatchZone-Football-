@@ -43,9 +43,13 @@ const KOOORA_COMP_IDS = new Map<number, { id: string; slug: string }>([
 
 const koooraMatchLinksById = new Map<number, { slug: string; id: string }>();
 const koooraMatchLinksByTeams = new Map<string, { slug: string; id: string }>();
+const yallakoraMatchLinksById = new Map<number, string>();
+const yallakoraMatchLinksByTeams = new Map<string, string>();
+const menaEventsCache = new Map<string, { data: any[]; timestamp: number }>();
 const yallakoraStandingsCache = new Map<number, { data: MenaStandingEntry[]; timestamp: number }>();
 const koooraContextStandingsCache = new Map<string, { data: MenaStandingEntry[]; timestamp: number }>();
 const STANDINGS_TTL_MS = 10 * 60 * 1000;
+const MENA_EVENTS_TTL_MS = 25 * 1000;
 
 function normalizeArabicLookupKey(name?: string): string {
   return (name || "")
@@ -166,6 +170,18 @@ const COMPETITION_RULES: Array<{
       logo: "https://media.api-sports.io/football/leagues/233.png",
     },
   },
+  // Tunisian Cup
+  {
+    match: (raw, en) =>
+      en.includes("tunisian cup") ||
+      raw.includes("كأس تونس"),
+    meta: {
+      id: 204,
+      name: "كأس تونس",
+      country: "Tunisia",
+      logo: "https://media.api-sports.io/football/leagues/204.png",
+    },
+  },
   // Tunisian League
   {
     match: (raw, en) =>
@@ -178,6 +194,18 @@ const COMPETITION_RULES: Array<{
       name: "الرابطة التونسية المحترفة الأولى",
       country: "Tunisia",
       logo: "https://media.api-sports.io/football/leagues/202.png",
+    },
+  },
+  // Algerian Cup
+  {
+    match: (raw, en) =>
+      en.includes("algerian cup") ||
+      raw.includes("كأس الجزائر"),
+    meta: {
+      id: 187,
+      name: "كأس الجزائر",
+      country: "Algeria",
+      logo: "https://media.api-sports.io/football/leagues/187.png",
     },
   },
   // Moroccan Throne Cup
@@ -237,6 +265,19 @@ const COMPETITION_RULES: Array<{
       logo: "https://media.api-sports.io/football/leagues/301.png",
     },
   },
+  // Qatar Amir Cup
+  {
+    match: (raw, en) =>
+      en.includes("amir cup") ||
+      en.includes("emir cup") ||
+      raw.includes("كأس أمير قطر"),
+    meta: {
+      id: 306,
+      name: "كأس أمير قطر",
+      country: "Qatar",
+      logo: "https://media.api-sports.io/football/leagues/306.png",
+    },
+  },
   // Qatar Stars League
   {
     match: (raw, en) =>
@@ -248,6 +289,106 @@ const COMPETITION_RULES: Array<{
       name: "دوري نجوم قطر",
       country: "Qatar",
       logo: "https://media.api-sports.io/football/leagues/305.png",
+    },
+  },
+  // UAE President Cup
+  {
+    match: (raw, en) =>
+      en.includes("president") ||
+      raw.includes("كأس رئيس الدولة"),
+    meta: {
+      id: 302,
+      name: "كأس رئيس الدولة الإماراتي",
+      country: "United Arab Emirates",
+      logo: "https://media.api-sports.io/football/leagues/302.png",
+    },
+  },
+  // Jordanian Pro League
+  {
+    match: (raw, en) =>
+      en.includes("jordan") ||
+      raw.includes("الدوري الأردني") ||
+      raw.includes("المحترفين الأردني"),
+    meta: {
+      id: 297,
+      name: "دوري المحترفين الأردني",
+      country: "Jordan",
+      logo: "https://media.api-sports.io/football/leagues/297.png",
+    },
+  },
+  // Iraq Stars League
+  {
+    match: (raw, en) =>
+      en.includes("iraq") ||
+      raw.includes("الدوري العراقي") ||
+      raw.includes("دوري نجوم العراق"),
+    meta: {
+      id: 542,
+      name: "دوري نجوم العراق",
+      country: "Iraq",
+      logo: "https://media.api-sports.io/football/leagues/542.png",
+    },
+  },
+  // Kuwait Premier League
+  {
+    match: (raw, en) =>
+      en.includes("kuwait") ||
+      raw.includes("الدوري الكويتي"),
+    meta: {
+      id: 316,
+      name: "الدوري الكويتي الممتاز",
+      country: "Kuwait",
+      logo: "https://media.api-sports.io/football/leagues/316.png",
+    },
+  },
+  // MLS
+  {
+    match: (raw, en) =>
+      en.includes("mls") ||
+      en.includes("major league soccer") ||
+      raw.includes("الدوري الأمريكي"),
+    meta: {
+      id: 253,
+      name: "الدوري الأمريكي (MLS)",
+      country: "USA",
+      logo: "https://media.api-sports.io/football/leagues/253.png",
+    },
+  },
+  // Copa Libertadores
+  {
+    match: (raw, en) =>
+      en.includes("libertadores") ||
+      raw.includes("ليبرتادوريس"),
+    meta: {
+      id: 13,
+      name: "كوبا ليبرتادوريس",
+      country: "South America",
+      logo: "https://media.api-sports.io/football/leagues/13.png",
+    },
+  },
+  // EFL Championship & LaLiga 2
+  {
+    match: (raw, en) =>
+      en.includes("championship") ||
+      raw.includes("دوري البطولة الإنجليزية") ||
+      raw.includes("التشامبيونشيب"),
+    meta: {
+      id: 40,
+      name: "دوري البطولة الإنجليزية (تشامبيونشيب)",
+      country: "England",
+      logo: "https://media.api-sports.io/football/leagues/40.png",
+    },
+  },
+  {
+    match: (raw, en) =>
+      en.includes("laliga2") ||
+      en.includes("la-liga-2") ||
+      raw.includes("الدوري الإسباني الدرجة الثانية"),
+    meta: {
+      id: 141,
+      name: "الدوري الإسباني الدرجة الثانية",
+      country: "Spain",
+      logo: "https://a.espncdn.com/i/leaguelogos/soccer/500/107.png",
     },
   },
   // Portuguese Primeira Liga
@@ -549,19 +690,16 @@ function isRejectedMenaCompetition(raw: string, en: string): boolean {
     txt.includes("u-2") ||
     txt.includes("u1") ||
     txt.includes("u2") ||
-    txt.includes("ودية") ||
-    txt.includes("friendly") ||
-    txt.includes("friendlies") ||
+    txt.includes("ودية") && !txt.includes("دولية") ||
+    (txt.includes("friendly") && !txt.includes("international")) ||
+    (txt.includes("friendlies") && !txt.includes("international")) ||
     txt.includes("المحترفين المصري") || // Egyptian 2nd division ("دوري المحترفين المصري")
     txt.includes("القسم الثاني") ||
-    txt.includes("الدرجة الثانية") ||
-    txt.includes("championship") ||
+    txt.includes("scottish championship") ||
     txt.includes("league one") ||
     txt.includes("league two") ||
     txt.includes("serie b") ||
-    txt.includes("segunda") ||
     txt.includes("ligue 2") ||
-    txt.includes("efl trophy") ||
     txt.includes("فوتسال") ||
     txt.includes("شاطئية")
   );
@@ -847,7 +985,21 @@ export async function getYallakoraFixturesByDate(dateStr: string): Promise<ApiFo
           },
         };
 
+        const ykMatchHref = block.match(/<a[^>]*href="([^"]*\/match\/\d+[^"#]*)/i)?.[1] || "";
+
         recordFixture(fixture);
+        if (ykMatchHref) {
+          const cleanHref = ykMatchHref.startsWith("http")
+            ? ykMatchHref
+            : `https://www.yallakora.com${ykMatchHref.startsWith("/") ? ykMatchHref : `/${ykMatchHref}`}`;
+          yallakoraMatchLinksById.set(syntheticId, cleanHref);
+          const hk = normalizeArabicLookupKey(homeName);
+          const ak = normalizeArabicLookupKey(awayName);
+          if (hk && ak) {
+            yallakoraMatchLinksByTeams.set(`${hk}|${ak}`, cleanHref);
+            yallakoraMatchLinksByTeams.set(`${ak}|${hk}`, cleanHref);
+          }
+        }
         fixtures.push(fixture);
       }
     }
@@ -1345,4 +1497,216 @@ export async function getKoooraMatchStandingsContext(
     logger.warn({ err: err?.message, matchId }, "Kooora match context standings fetch failed");
     return [];
   }
+}
+
+function findTeamPairMatch<T>(
+  map: Map<string, T>,
+  homeName?: string,
+  awayName?: string
+): T | undefined {
+  if (!homeName || !awayName) return undefined;
+  const hk = normalizeArabicLookupKey(homeName);
+  const ak = normalizeArabicLookupKey(awayName);
+  if (!hk || !ak) return undefined;
+  const direct = map.get(`${hk}|${ak}`);
+  if (direct) return direct;
+  for (const [pairKey, val] of map.entries()) {
+    const [kA, kB] = pairKey.split("|");
+    if (
+      kA && kB &&
+      ((hk.includes(kA) || kA.includes(hk)) && (ak.includes(kB) || kB.includes(ak)))
+    ) {
+      return val;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Extracts real goal scorers (Arabic & international names) from Kooora / Yallakora
+ * match pages for Arab & domestic leagues where ESPN does not provide goal timelines.
+ */
+export async function getMenaMatchEvents(
+  matchId?: number | string,
+  opts?: { home?: string; away?: string; date?: string }
+): Promise<any[]> {
+  const numId = typeof matchId === "number" ? matchId : parseInt(String(matchId || ""), 10);
+  const validId = !Number.isNaN(numId) ? numId : undefined;
+  const dateKey = opts?.date ? String(opts.date).slice(0, 10) : new Date().toISOString().slice(0, 10);
+  const cacheKey = `${validId || ""}::${normalizeArabicLookupKey(opts?.home)}::${normalizeArabicLookupKey(opts?.away)}::${dateKey}`;
+
+  const cached = menaEventsCache.get(cacheKey);
+  if (cached && Date.now() - cached.timestamp < MENA_EVENTS_TTL_MS) {
+    return cached.data;
+  }
+
+  // Ensure match links are warmed up for the match date
+  if (
+    (validId && !koooraMatchLinksById.has(validId) && !yallakoraMatchLinksById.has(validId)) ||
+    (koooraMatchLinksByTeams.size === 0 && yallakoraMatchLinksByTeams.size === 0)
+  ) {
+    const todayStr = new Date().toISOString().slice(0, 10);
+    await Promise.all([
+      getMenaAndScheduleFixtures(dateKey).catch(() => []),
+      dateKey !== todayStr ? getMenaAndScheduleFixtures(todayStr).catch(() => []) : Promise.resolve([]),
+    ]);
+  }
+
+  const events: any[] = [];
+
+  // 1. Try Kooora match __NEXT_DATA__ scorers
+  const kLink =
+    (validId ? koooraMatchLinksById.get(validId) : undefined) ||
+    findTeamPairMatch(koooraMatchLinksByTeams, opts?.home, opts?.away);
+
+  if (kLink) {
+    try {
+      const kUrl = `https://www.kooora.com/%D9%83%D8%B1%D8%A9-%D8%A7%D9%84%D9%82%D8%AF%D9%85/%D9%85%D8%A8%D8%A7%D8%B1%D8%A7%D8%A9/${encodeURIComponent(kLink.slug)}/${kLink.id}`;
+      const res = await fetch(kUrl, {
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+          Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+        },
+        signal: AbortSignal.timeout(6500),
+      });
+      if (res.ok) {
+        const html = await res.text();
+        const nextMatch = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i);
+        if (nextMatch?.[1]) {
+          const parsed = JSON.parse(nextMatch[1]);
+          const m = parsed?.props?.pageProps?.data?.match;
+          if (m?.scorers) {
+            const teamAName = String(m?.teamA?.name || opts?.home || "الفريق المضيف").trim();
+            const teamBName = String(m?.teamB?.name || opts?.away || "الفريق الضيف").trim();
+            const teamALogo = normalizeImageUrl(m?.teamA?.image?.url);
+            const teamBLogo = normalizeImageUrl(m?.teamB?.image?.url);
+            const teamAId = 90000000 + stableHashNumber(teamAName, 9000000);
+            const teamBId = 90000000 + stableHashNumber(teamBName, 9000000);
+
+            const pushSideScorers = (sideList: any[], sideTeam: { id: number; name: string; logo: string }) => {
+              if (!Array.isArray(sideList)) return;
+              for (const entry of sideList) {
+                const playerName = String(entry?.player?.name || "").trim();
+                if (!playerName) continue;
+                const evList = Array.isArray(entry?.events) && entry.events.length > 0
+                  ? entry.events
+                  : [{ type: "GOAL", period: { minute: 0, extra: 0 } }];
+                for (const ev of evList) {
+                  const rawType = String(ev?.type || "GOAL").toUpperCase();
+                  const detail = rawType.includes("OWN")
+                    ? "Own Goal"
+                    : rawType.includes("PEN")
+                      ? "Penalty"
+                      : "Goal";
+                  events.push({
+                    time: {
+                      elapsed: Number(ev?.period?.minute || 0),
+                      extra: ev?.period?.extra ? Number(ev.period.extra) : null,
+                    },
+                    team: sideTeam,
+                    player: { id: null, name: playerName },
+                    assist: { id: null, name: null },
+                    type: "Goal",
+                    detail,
+                    comments: null,
+                  });
+                }
+              }
+            };
+
+            pushSideScorers(m.scorers.teamA, { id: teamAId, name: teamAName, logo: teamALogo });
+            pushSideScorers(m.scorers.teamB, { id: teamBId, name: teamBName, logo: teamBLogo });
+          }
+        }
+      }
+    } catch (err: any) {
+      logger.warn({ err: err?.message, matchId }, "Kooora match scorers fetch failed");
+    }
+  }
+
+  // 2. Fallback to Yallakora match page scorers HTML (.teamA.playerScorers & .teamB.playerScorers)
+  if (events.length === 0) {
+    const yUrl =
+      (validId ? yallakoraMatchLinksById.get(validId) : undefined) ||
+      findTeamPairMatch(yallakoraMatchLinksByTeams, opts?.home, opts?.away);
+
+    if (yUrl) {
+      try {
+        const res = await fetch(yUrl, {
+          headers: {
+            "User-Agent":
+              "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          },
+          signal: AbortSignal.timeout(6500),
+        });
+        if (res.ok) {
+          const html = await res.text();
+          const teamAName = decodeHtmlEntities(
+            html.match(/<div class="team teamA[^"]*">[\s\S]*?<p>([\s\S]*?)<\/p>/i)?.[1] ||
+              opts?.home ||
+              "الفريق المضيف"
+          );
+          const teamBName = decodeHtmlEntities(
+            html.match(/<div class="team teamB[^"]*">[\s\S]*?<p>([\s\S]*?)<\/p>/i)?.[1] ||
+              opts?.away ||
+              "الفريق الضيف"
+          );
+          const teamAId = 80000000 + stableHashNumber(teamAName, 9000000);
+          const teamBId = 80000000 + stableHashNumber(teamBName, 9000000);
+
+          const extractYKSide = (sideClass: "teamA" | "teamB", teamObj: { id: number; name: string; logo: string }) => {
+            const sec = html.match(
+              new RegExp(`<div class="team ${sideClass} playerScorers">([\\s\\S]*?)<\\/div>\\s*(?:<div class="resultDiv|<div class="team|<section|<\\/div>\\s*<div class="match)`, "i")
+            )?.[1];
+            if (!sec) return;
+            const goalBlocks = [...sec.matchAll(/<div class="goal[^"]*">([\s\S]*?)<\/div>/gi)];
+            for (const gb of goalBlocks) {
+              const blockHtml = gb[1];
+              const pName = decodeHtmlEntities(
+                blockHtml.match(/<span class="playerName">([\s\S]*?)<\/span>/i)?.[1] || ""
+              );
+              if (!pName) continue;
+              const rawTime = decodeHtmlEntities(
+                blockHtml.match(/<span class="time">([\s\S]*?)<\/span>/i)?.[1] || ""
+              );
+              const plusMatch = rawTime.match(/(\d+)\s*\+\s*(\d+)/);
+              const elapsed = plusMatch
+                ? parseInt(plusMatch[1], 10)
+                : parseInt(rawTime.replace(/\D/g, ""), 10) || 0;
+              const extra = plusMatch ? parseInt(plusMatch[2], 10) : null;
+              const isPen = /ضربة جزاء|ركلة جزاء|pen/i.test(blockHtml);
+              const isOwn = /بالخطأ|عكسي|own/i.test(blockHtml);
+
+              events.push({
+                time: { elapsed, extra },
+                team: teamObj,
+                player: { id: null, name: pName },
+                assist: { id: null, name: null },
+                type: "Goal",
+                detail: isOwn ? "Own Goal" : isPen ? "Penalty" : "Goal",
+                comments: null,
+              });
+            }
+          };
+
+          extractYKSide("teamA", { id: teamAId, name: teamAName, logo: "" });
+          extractYKSide("teamB", { id: teamBId, name: teamBName, logo: "" });
+        }
+      } catch (err: any) {
+        logger.warn({ err: err?.message, matchId }, "Yallakora match scorers fetch failed");
+      }
+    }
+  }
+
+  events.sort(
+    (a, b) =>
+      (a.time?.elapsed || 0) * 100 +
+      (a.time?.extra || 0) -
+      ((b.time?.elapsed || 0) * 100 + (b.time?.extra || 0))
+  );
+
+  menaEventsCache.set(cacheKey, { data: events, timestamp: Date.now() });
+  return events;
 }

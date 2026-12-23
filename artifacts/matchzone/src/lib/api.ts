@@ -1176,22 +1176,28 @@ export async function loadRealMatchEvents(
   matchId: string | number,
   opts?: { homeName?: string; awayName?: string; rawDate?: string }
 ): Promise<ApiMatchEvent[]> {
-  // 1. Try direct browser ESPN events first (live 20s cache, bypasses Railway IP blocks & Matchora ID mismatches)
-  try {
-    const directEvents = await fetchMatchEventsDirectFromEspn({
-      matchId,
-      homeName: opts?.homeName,
-      awayName: opts?.awayName,
-      rawDate: opts?.rawDate,
-    });
-    if (directEvents && directEvents.length > 0) {
-      return directEvents;
+  const numId = Number(matchId);
+  const isMenaId = !Number.isNaN(numId) && numId >= 800_000_000;
+
+  // 1. For European / ESPN matches, try direct browser ESPN events first
+  let directEvents: ApiMatchEvent[] = [];
+  if (!isMenaId) {
+    try {
+      directEvents = await fetchMatchEventsDirectFromEspn({
+        matchId,
+        homeName: opts?.homeName,
+        awayName: opts?.awayName,
+        rawDate: opts?.rawDate,
+      });
+      if (directEvents && directEvents.some((ev) => (ev.type || '').toLowerCase().includes('goal'))) {
+        return directEvents;
+      }
+    } catch {
+      // Fallback to backend
     }
-  } catch {
-    // Fallback to backend
   }
 
-  // 2. Fallback to backend API
+  // 2. Query backend (Kooora/Yallakora scorers for Arab & domestic leagues + ESPN + API-Football)
   try {
     const params = new URLSearchParams();
     if (opts?.homeName) params.set('home', opts.homeName);
@@ -1199,10 +1205,14 @@ export async function loadRealMatchEvents(
     if (opts?.rawDate) params.set('date', opts.rawDate);
     const qs = params.toString() ? `?${params.toString()}` : '';
     const { events } = await request<{ events: ApiMatchEvent[] }>(`/football/matches/${matchId}/events${qs}`);
-    return events || [];
+    if (events && events.length > 0) {
+      return events;
+    }
   } catch {
-    return [];
+    // ignore
   }
+
+  return directEvents || [];
 }
 
 export async function loadRealMatchLineups(matchId: string | number): Promise<ApiMatchLineup[]> {
@@ -1502,6 +1512,7 @@ export interface MatchChannelItem {
   name: string;
   lang?: string;
   quality?: string;
+  type?: 'embed' | 'hls';
   embedUrl: string;
 }
 

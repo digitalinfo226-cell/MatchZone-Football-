@@ -59,12 +59,16 @@ export interface RealEvent {
 
 const LEAGUES = [
   { slug: "eng.1", id: 1, name: "Premier League", country: "England" },
+  { slug: "eng.2", id: 40, name: "EFL Championship", country: "England" },
   { slug: "esp.1", id: 2, name: "La Liga", country: "Spain" },
+  { slug: "esp.2", id: 141, name: "LaLiga 2", country: "Spain" },
   { slug: "uefa.champions", id: 3, name: "UEFA Champions League", country: "Europe" },
   { slug: "ita.1", id: 4, name: "Serie A", country: "Italy" },
   { slug: "ger.1", id: 5, name: "Bundesliga", country: "Germany" },
   { slug: "fra.1", id: 6, name: "Ligue 1", country: "France" },
   { slug: "uefa.europa", id: 7, name: "UEFA Europa League", country: "Europe" },
+  { slug: "usa.1", id: 253, name: "Major League Soccer", country: "USA" },
+  { slug: "conmebol.libertadores", id: 13, name: "CONMEBOL Libertadores", country: "South America" },
   // Big 5 Domestic Cups
   { slug: "esp.copa_del_rey", id: 143, name: "Copa del Rey", country: "Spain" },
   { slug: "eng.fa", id: 45, name: "FA Cup", country: "England" },
@@ -362,9 +366,16 @@ const ESPN_SLUGS_BY_ID: Record<string, string> = {
   "2": "uefa.champions",
   "3": "uefa.europa",
   "848": "uefa.europa.conf",
-  // Spanish LaLiga 2
+  // Additional Major Leagues & Cups
+  "40": "eng.2",
   "141": "esp.2",
   "1006093784": "esp.2",
+  "253": "usa.1",
+  "13": "conmebol.libertadores",
+  "29": "fifa.worldq.caf",
+  "30": "fifa.worldq.afc",
+  "32": "fifa.worldq.uefa",
+  "34": "fifa.worldq.conmebol",
   // Global FIFA Club Tournaments
   "1168": "fifa.intercontinental_cup",
   "15": "fifa.cwc",
@@ -379,7 +390,6 @@ const ESPN_SLUGS_BY_ID: Record<string, string> = {
   "27": "concacaf.nations.league",
   "1269": "concacaf.nations.league",
   "9": "conmebol.america",
-  "13": "conmebol.libertadores",
   "18": "afc.asian.cup",
   "10": "fifa.friendly",
   "667": "fifa.friendly",
@@ -1921,9 +1931,18 @@ export async function getEspnMatchEvents(
 
       const tId = String(d.team?.id || "");
       const teamInfo = teamLogoMap.get(tId);
-      const athlete = d.participants?.[0]?.athlete;
-      const playerName = athlete?.displayName || athlete?.shortName || "هدف";
-      const assistAthlete = d.participants?.[1]?.athlete;
+      const athlete = d.participants?.[0]?.athlete || d.athletesInvolved?.[0];
+      const rawDetailText = String(d.text || d.shortText || "").trim();
+      const textGoalMatch =
+        rawDetailText.match(/Goal!\s*[^.]*\.\s*([^(.\n]{2,50}?)\s*\(/i) ||
+        rawDetailText.match(/^([^(0-9\n]{2,40}?)\s*\(\d+'/);
+      const playerName =
+        athlete?.displayName ||
+        athlete?.fullName ||
+        athlete?.shortName ||
+        textGoalMatch?.[1]?.trim() ||
+        "هدف";
+      const assistAthlete = d.participants?.[1]?.athlete || d.athletesInvolved?.[1];
       const assistName = assistAthlete?.displayName || assistAthlete?.shortName || null;
 
       let detail = "Goal";

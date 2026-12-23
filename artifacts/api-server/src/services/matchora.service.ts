@@ -168,6 +168,8 @@ export function isValidMatchoraEmbedUrl(url: any): boolean {
       host.endsWith(".matchora.to") ||
       host === "matchora.pro" ||
       host.endsWith(".matchora.pro") ||
+      host === "matchora.st" ||
+      host.endsWith(".matchora.st") ||
       host === "matchora.com" ||
       host.endsWith(".matchora.com") ||
       host === "matchora.me" ||

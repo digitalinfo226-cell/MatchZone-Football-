@@ -42,6 +42,7 @@ import {
   getMenaAndScheduleFixtures,
   getMenaLiveFixtures,
   getMenaFixtureById,
+  getMenaMatchEvents,
   getKoooraMatchStandingsContext,
 } from "../services/mena-schedule.service";
 import { SUPPORTED_COMPETITIONS, ACTIVE_COMPETITION_IDS } from "../config/competitions.config";
@@ -77,7 +78,9 @@ function handleFootballError(err: any, res: Response) {
 export const MAJOR_LEAGUE_IDS = new Set([
   // Big 5:
   39,   // Premier League
+  40,   // EFL Championship
   140,  // La Liga
+  141,  // LaLiga 2
   135,  // Serie A
   78,   // Bundesliga
   61,   // Ligue 1
@@ -110,9 +113,11 @@ export const MAJOR_LEAGUE_IDS = new Set([
   179,  // Scottish Premiership
   197,  // Greek Super League
 
-  // Major Americas Leagues:
+  // Major Americas & Continental Club Competitions:
   71,   // Brazilian Serie A
   128,  // Argentine Liga Profesional
+  253,  // MLS
+  13,   // CONMEBOL Libertadores
 
   // Arab & North African Major Leagues & Cups:
   307,  // Saudi Pro League
@@ -123,9 +128,19 @@ export const MAJOR_LEAGUE_IDS = new Set([
   233,  // Egyptian Premier League
   234,  // Egypt Cup
   202,  // Tunisian Ligue 1
+  204,  // Tunisian Cup
   186,  // Algerian Ligue 1
+  187,  // Algerian Cup
   301,  // UAE Pro League
+  302,  // UAE President Cup
   305,  // Qatar Stars League
+  306,  // Qatar Amir Cup
+  297,  // Jordanian Pro League
+  542,  // Iraq Stars League
+  316,  // Kuwait Premier League
+  12,   // CAF Champions League
+  20,   // CAF Confederation Cup
+  18,   // AFC Champions League Two
 
   // Global Club Competitions (FIFA):
   1168, // FIFA Intercontinental Cup
@@ -1882,11 +1897,26 @@ router.get(
         return;
       }
 
+      const home = typeof req.query.home === "string" ? req.query.home : undefined;
+      const away = typeof req.query.away === "string" ? req.query.away : undefined;
+      const date = typeof req.query.date === "string" ? req.query.date : undefined;
+      const numId = parseInt(id, 10);
+
+      // 0. For MENA fixtures (Botola, Egypt, Tunisia, Algeria, Saudi, etc.), check Kooora/Yallakora scorers first
+      if (!isNaN(numId) && numId >= 800_000_000) {
+        try {
+          const menaEvents = await getMenaMatchEvents(numId, { home, away, date });
+          if (menaEvents && menaEvents.length > 0) {
+            res.json({ events: menaEvents });
+            return;
+          }
+        } catch (menaErr: any) {
+          logger.warn({ err: menaErr?.message, id }, "MENA events failed");
+        }
+      }
+
       // 1. Try ESPN events
       try {
-        const home = typeof req.query.home === "string" ? req.query.home : undefined;
-        const away = typeof req.query.away === "string" ? req.query.away : undefined;
-        const date = typeof req.query.date === "string" ? req.query.date : undefined;
         const events = await getEspnMatchEvents(id, { home, away, date });
         if (events && events.length > 0) {
           res.json({ events });
@@ -1896,8 +1926,20 @@ router.get(
         logger.warn({ err: espnErr?.message, id }, "ESPN events failed");
       }
 
-      // 2. Try API-Football if key configured
-      const numId = parseInt(id, 10);
+      // 2. Fallback to Kooora/Yallakora scorers by team names
+      if (home && away) {
+        try {
+          const menaEvents = await getMenaMatchEvents(id, { home, away, date });
+          if (menaEvents && menaEvents.length > 0) {
+            res.json({ events: menaEvents });
+            return;
+          }
+        } catch (menaErr: any) {
+          logger.warn({ err: menaErr?.message, id }, "MENA fallback events failed");
+        }
+      }
+
+      // 3. Try API-Football if key configured
       if (!isNaN(numId) && env.apiFootballKey && env.apiFootballKey !== "your_api_football_key_here") {
         try {
           const events = await getFixtureEvents(numId);

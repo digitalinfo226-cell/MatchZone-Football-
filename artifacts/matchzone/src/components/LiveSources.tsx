@@ -174,7 +174,7 @@ export function LiveSources({
       const newSource: LiveSource = {
         id: `channel-${ch.id}`,
         name: ch.name,
-        type: 'embed',
+        type: ch.type || 'embed',
         embedUrl: finalEmbedUrl,
         status: 'active',
         quality: ch.quality || 'HD',
@@ -236,7 +236,7 @@ export function LiveSources({
         const fallbackSource: LiveSource = {
           id: `channel-${nextChannel.id}`,
           name: nextChannel.name,
-          type: 'embed',
+          type: nextChannel.type || 'embed',
           embedUrl: nextChannel.embedUrl,
           status: 'active',
           quality: nextChannel.quality || 'HD',

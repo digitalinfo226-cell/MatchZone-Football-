@@ -19,7 +19,350 @@ export interface MatchChannelItem {
   name: string;
   lang?: string;
   quality?: string;
+  type?: "embed" | "hls";
   embedUrl: string;
+}
+
+function getRegionalLocalChannels(ctx: {
+  homeTeam?: string;
+  awayTeam?: string;
+  competition?: string;
+}): MatchChannelItem[] {
+  const comp = (ctx.competition || "").toLowerCase();
+  const teams = `${ctx.homeTeam || ""} ${ctx.awayTeam || ""}`.toLowerCase();
+  const combined = `${comp} ${teams}`;
+
+  // 1. Morocco (Botola Pro, Throne Cup, Moroccan Clubs & National Team)
+  if (
+    comp.includes("botola") ||
+    comp.includes("البطولة الوطنية") ||
+    comp.includes("المغربي") ||
+    comp.includes("العرش") ||
+    comp.includes("throne") ||
+    /\b(raja|wydad|berkane|far rabat|fus rabat|hassania|ittihad tanger|mas fes|moghreb|olympic safi|kawkab|difaa|youssoufia|maghreb|zemamra|touarga|codm|meknes)\b/i.test(teams) ||
+    /(الرجاء|الوداد|الجيش الملكي|نهضة بركان|الفتح الرباطي|حسنية أكادير|اتحاد طنجة|المغرب الفاسي|أولمبيك آسفي|الدفاع الحسني|المغرب التطواني|نهضة الزمامرة|اتحاد تواركة|النادي المكناسي|شباب المحمدية|مولودية وجدة|سريع وادي زم|الكوكب المراكشي|وداد تمارة|المنتخب المغربي|المغرب)/i.test(combined)
+  ) {
+    return [
+      {
+        id: "local-ma-arryadia",
+        name: "الرياضية المغربية (Arryadia Live HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://snrt.player.easybroadcast.io/events/73_arryadia_k2tgcj0",
+      },
+      {
+        id: "local-ma-aloula",
+        name: "الأولى المغربية (Al Aoula HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://snrt.player.easybroadcast.io/events/73_aloula_w1dqfwm",
+      },
+      {
+        id: "local-ma-tamazight",
+        name: "تمازيغت المغربية (Tamazight TV HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://snrt.player.easybroadcast.io/events/73_tamazight_tccybxt",
+      },
+    ];
+  }
+
+  // 2. Tunisia (Tunisian Ligue 1, Tunisian Cup, Tunisian Clubs)
+  if (
+    comp.includes("tunis") ||
+    comp.includes("التونسية") ||
+    comp.includes("تونسي") ||
+    comp.includes("كأس تونس") ||
+    /\b(esperance|africain|etoile|sahel|sfaxien|monastir|stade tunisien|bizertin|beja|metlaoui|ben guerdane|tataouine|zarzis|marsa|soliman)\b/i.test(teams) ||
+    /(الترجي|الإفريقي|الافريقي|النجم الساحلي|الصفاقسي|الاتحاد المنستيري|الملعب التونسي|البنزرتي|الأولمبي الباجي|نجم المتلوي|بن قردان|تطاوين|ترجي جرجيس|تونس)/i.test(combined)
+  ) {
+    return [
+      {
+        id: "local-tn-watania-sport",
+        name: "الوطنية التونسية الرياضية (Watania Sport HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://matchora.st/embed/channel/851472",
+      },
+      {
+        id: "local-tn-watania-1",
+        name: "الوطنية 1 التونسية (El Watania 1 HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "hls",
+        embedUrl: "https://sw1.tanitweb.net/TunisiaTV/_definst_/watania1/playlist.m3u8?DVR",
+      },
+      {
+        id: "local-tn-watania-2",
+        name: "الوطنية 2 التونسية (El Watania 2 HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "hls",
+        embedUrl: "https://sw1.tanitweb.net/TunisiaTV/_definst_/watania2/playlist.m3u8?DVR",
+      },
+      {
+        id: "local-tn-diwan-1",
+        name: "ديوان سبورت 1 (Diwan Sport 1 HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://matchora.st/embed/channel/1955269",
+      },
+      {
+        id: "local-tn-diwan-2",
+        name: "ديوان سبورت 2 (Diwan Sport 2 HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://matchora.st/embed/channel/1955268",
+      },
+    ];
+  }
+
+  // 3. Egypt (Egyptian Premier League, Egypt Cup, Egyptian Clubs)
+  if (
+    comp.includes("egypt") ||
+    comp.includes("المصري") ||
+    comp.includes("دوري نايل") ||
+    comp.includes("كأس مصر") ||
+    /\b(ahly|zamalek|pyramids|masry|ismaily|enppi|smouha|ceramica|pharco|talaea|gouna|ghazl|mahalla|haras|petrojet|zed)\b/i.test(teams) ||
+    /(الأهلي المصري|الزمالك|بيراميدز|المصري|الإسماعيلي|إنبي|انبي|سموحة|سيراميكا|فيوتشر|مودرن|البنك الأهلي|فاركو|طلائع الجيش|الجونة|غزل المحلة|حرس الحدود|بتروجيت|الاتحاد السكندري|المقاولون|مصر)/i.test(combined)
+  ) {
+    return [
+      {
+        id: "local-eg-onsport-1",
+        name: "أون تايم سبورتس 1 (ON Sport 1 HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://matchora.st/embed/channel/591562",
+      },
+      {
+        id: "local-eg-onsport-2",
+        name: "أون تايم سبورتس 2 (ON Sports 2 HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://matchora.st/embed/channel/591561",
+      },
+      {
+        id: "local-eg-onsport-max",
+        name: "أون سبورت ماكس (ON Sport MAX HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://matchora.st/embed/channel/2053146",
+      },
+      {
+        id: "local-eg-nile-sport",
+        name: "النيل للرياضة (Nile Sport HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://matchora.st/embed/channel/591565",
+      },
+      {
+        id: "local-eg-mbc-masr-2",
+        name: "MBC مصر 2 (MBC Masr 2 HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "hls",
+        embedUrl: "https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-masr-2/754931856515075b0aabf0e583495c68/index.m3u8",
+      },
+    ];
+  }
+
+  // 4. Algeria (Algerian Ligue 1, Algerian Cup, Algerian Clubs)
+  if (
+    comp.includes("alger") ||
+    comp.includes("الجزائر") ||
+    comp.includes("الجزائرية") ||
+    comp.includes("كأس الجزائر") ||
+    /\b(mc alger|belouizdad|usm alger|kabylie|setif|constantine|oran|paradou|chlef|khenchela|saoura|biskra|magra)\b/i.test(teams) ||
+    /(مولودية الجزائر|شباب بلوزداد|اتحاد العاصمة|شبيبة القبائل|وفاق سطيف|شباب قسنطينة|مولودية وهران|نادي بارادو|أولمبي الشلف|جمعية الشلف|اتحاد خنشلة|شبيبة الساورة|اتحاد بسكرة|نجم مقرة|ترجي مستغانم|أولمبي أقبو|الجزائر)/i.test(combined)
+  ) {
+    return [
+      {
+        id: "local-dz-bein-1",
+        name: "القناة الناقلة العربية (beIN Sports 1 HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://matchora.st/embed/channel/1660413",
+      },
+      {
+        id: "local-dz-al24",
+        name: "البث الجزائري المباشر (AL24 Algeria HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "hls",
+        embedUrl: "https://cdn.live.easybroadcast.io/abr_corp/66_al24_u4yga6h/corp/66_al24_u4yga6h_240p/chunks.m3u8",
+      },
+      {
+        id: "local-dz-cna",
+        name: "القناة الجزائرية (CNA Direct)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "hls",
+        embedUrl: "https://live.creacast.com/cna/stream/playlist.m3u8",
+      },
+    ];
+  }
+
+  // 5. Saudi Arabia (Saudi Pro League, King Cup, Super Cup)
+  if (
+    comp.includes("roshn") ||
+    comp.includes("saudi") ||
+    comp.includes("سعودي") ||
+    comp.includes("خادم الحرمين")
+  ) {
+    return [
+      {
+        id: "local-sa-thmanyah-1",
+        name: "ثمانية الرياضية 1 (Thmanyah 1 HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://matchora.st/embed/channel/2179738",
+      },
+      {
+        id: "local-sa-thmanyah-2",
+        name: "ثمانية الرياضية 2 (Thmanyah 2 HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://matchora.st/embed/channel/2179734",
+      },
+      {
+        id: "local-sa-ksa-1",
+        name: "الرياضية السعودية 1 (KSA Sport 1 HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://matchora.st/embed/channel/121042",
+      },
+      {
+        id: "local-sa-ksa-2",
+        name: "الرياضية السعودية 2 (KSA Sport 2 HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://matchora.st/embed/channel/121043",
+      },
+    ];
+  }
+
+  // 6. Qatar (Qatar Stars League, Amir Cup)
+  if (comp.includes("qatar") || comp.includes("قطر") || comp.includes("نجوم قطر")) {
+    return [
+      {
+        id: "local-qa-kass-1",
+        name: "الكأس 1 (Al Kass 1 HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://matchora.st/embed/channel/1964810",
+      },
+      {
+        id: "local-qa-kass-2",
+        name: "الكأس 2 (Al Kass 2 HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://matchora.st/embed/channel/1964809",
+      },
+      {
+        id: "local-qa-kass-sport-1",
+        name: "الكأس الرياضية 1 (Al Kass Sport 1 HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://matchora.st/embed/channel/6578",
+      },
+    ];
+  }
+
+  // 7. UAE (UAE Pro League, President's Cup)
+  if (comp.includes("uae") || comp.includes("adnoc") || comp.includes("أدنوك") || comp.includes("إمارات")) {
+    return [
+      {
+        id: "local-ae-ad-1",
+        name: "أبوظبي الرياضية 1 (Abu Dhabi Sports 1 HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://matchora.st/embed/channel/993336",
+      },
+      {
+        id: "local-ae-ad-2",
+        name: "أبوظبي الرياضية 2 (Abu Dhabi Sports 2 HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://matchora.st/embed/channel/7830",
+      },
+      {
+        id: "local-ae-dubai-1",
+        name: "دبي الرياضية 1 (Dubai Sports 1 HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://matchora.st/embed/channel/8086",
+      },
+    ];
+  }
+
+  // 8. Jordan, Iraq, Kuwait
+  if (comp.includes("jordan") || comp.includes("الأردني")) {
+    return [
+      {
+        id: "local-jo-sport",
+        name: "الأردن الرياضية (Jordan Sport HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://matchora.st/embed/channel/591575",
+      },
+    ];
+  }
+  if (comp.includes("iraq") || comp.includes("العراقي")) {
+    return [
+      {
+        id: "local-iq-rabiaa-1",
+        name: "الرابعة الرياضية 1 (Al Rabiaa Sport 1 HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://matchora.st/embed/channel/1649564",
+      },
+      {
+        id: "local-iq-iraqia",
+        name: "العراقية الرياضية (Iraqia Sport HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://matchora.st/embed/channel/8116",
+      },
+    ];
+  }
+  if (comp.includes("kuwait") || comp.includes("الكويتي")) {
+    return [
+      {
+        id: "local-kw-sport",
+        name: "الكويت الرياضية (Kuwait Sport HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://matchora.st/embed/channel/591568",
+      },
+    ];
+  }
+
+  return [];
 }
 
 export interface LiveSourcesResponse {
@@ -235,11 +578,44 @@ export async function getLiveSourcesForMatch(
           name: c.name,
           lang: c.lang,
           quality: c.quality || "HD",
+          type: "embed" as const,
           embedUrl: c.embed_url || `https://matchora.pro/embed/channel/${c.id}`,
         }));
     }
   } catch {
     // Ignore error
+  }
+
+  // Merge regional local TV channels (Morocco, Algeria, Tunisia, Egypt, Gulf) so domestic matches always have real channels
+  const regionalChannels = getRegionalLocalChannels({
+    homeTeam,
+    awayTeam,
+    competition,
+  });
+  if (regionalChannels.length > 0) {
+    const seenChannelUrls = new Set(matchChannels.map((c) => c.embedUrl));
+    for (const rc of regionalChannels) {
+      if (!seenChannelUrls.has(rc.embedUrl)) {
+        seenChannelUrls.add(rc.embedUrl);
+        matchChannels.push(rc);
+      }
+    }
+    if (finalSources.length === 0) {
+      const primary = regionalChannels[0];
+      finalSources = [
+        {
+          id: primary.id,
+          name: primary.name,
+          type: primary.type || "embed",
+          embedUrl: primary.embedUrl,
+          status: "active",
+          quality: primary.quality || "HD",
+          channel: primary.name,
+          lang: "Arabic",
+          isArabic: true,
+        },
+      ];
+    }
   }
 
   // Enrich top stream with authentic match commentator if missing

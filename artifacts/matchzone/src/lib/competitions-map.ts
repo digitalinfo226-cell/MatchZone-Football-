@@ -371,6 +371,50 @@ export const VERIFIED_COMPETITION_LOGOS: Record<string, string> = {
   'كأس آسيا': 'https://media.api-sports.io/football/leagues/16.png',
   'concacaf champions cup': 'https://media.api-sports.io/football/leagues/16.png',
   '16': 'https://media.api-sports.io/football/leagues/16.png',
+
+  // Additional Arab Cups & Leagues
+  'egypt cup': 'https://media.api-sports.io/football/leagues/234.png',
+  'كأس مصر': 'https://media.api-sports.io/football/leagues/234.png',
+  '234': 'https://media.api-sports.io/football/leagues/234.png',
+  'algerian cup': 'https://media.api-sports.io/football/leagues/187.png',
+  'كأس الجزائر': 'https://media.api-sports.io/football/leagues/187.png',
+  '187': 'https://media.api-sports.io/football/leagues/187.png',
+  'tunisian cup': 'https://media.api-sports.io/football/leagues/204.png',
+  'كأس تونس': 'https://media.api-sports.io/football/leagues/204.png',
+  '204': 'https://media.api-sports.io/football/leagues/204.png',
+  'amir cup': 'https://media.api-sports.io/football/leagues/306.png',
+  'كأس أمير قطر': 'https://media.api-sports.io/football/leagues/306.png',
+  '306': 'https://media.api-sports.io/football/leagues/306.png',
+  'uae president cup': 'https://media.api-sports.io/football/leagues/302.png',
+  'كأس رئيس الدولة الإماراتي': 'https://media.api-sports.io/football/leagues/302.png',
+  '302': 'https://media.api-sports.io/football/leagues/302.png',
+  'jordanian pro league': 'https://media.api-sports.io/football/leagues/297.png',
+  'دوري المحترفين الأردني': 'https://media.api-sports.io/football/leagues/297.png',
+  '297': 'https://media.api-sports.io/football/leagues/297.png',
+  'iraq stars league': 'https://media.api-sports.io/football/leagues/542.png',
+  'دوري نجوم العراق': 'https://media.api-sports.io/football/leagues/542.png',
+  '542': 'https://media.api-sports.io/football/leagues/542.png',
+  'kuwait premier league': 'https://media.api-sports.io/football/leagues/316.png',
+  'الدوري الكويتي الممتاز': 'https://media.api-sports.io/football/leagues/316.png',
+  '316': 'https://media.api-sports.io/football/leagues/316.png',
+
+  // Americas, 2nd Tiers & World Cup Qualifiers
+  'major league soccer': 'https://media.api-sports.io/football/leagues/253.png',
+  'mls': 'https://media.api-sports.io/football/leagues/253.png',
+  'usa.1': 'https://media.api-sports.io/football/leagues/253.png',
+  '253': 'https://media.api-sports.io/football/leagues/253.png',
+  'conmebol libertadores': 'https://media.api-sports.io/football/leagues/13.png',
+  'copa libertadores': 'https://media.api-sports.io/football/leagues/13.png',
+  'conmebol.libertadores': 'https://media.api-sports.io/football/leagues/13.png',
+  '13': 'https://media.api-sports.io/football/leagues/13.png',
+  'efl championship': 'https://media.api-sports.io/football/leagues/40.png',
+  'championship': 'https://media.api-sports.io/football/leagues/40.png',
+  'eng.2': 'https://media.api-sports.io/football/leagues/40.png',
+  '40': 'https://media.api-sports.io/football/leagues/40.png',
+  '29': 'https://media.api-sports.io/football/leagues/29.png',
+  '30': 'https://media.api-sports.io/football/leagues/30.png',
+  '32': 'https://media.api-sports.io/football/leagues/32.png',
+  '34': 'https://media.api-sports.io/football/leagues/34.png',
 };
 
 // Verified Arabic mappings for major international and club competitions
@@ -545,6 +589,22 @@ const VERIFIED_ARABIC_COMPETITIONS: Record<string, { arabicName: string; default
   'الدوري التركي': { arabicName: 'الدوري التركي الممتاز', defaultCountry: 'تركيا' },
   'turkish cup': { arabicName: 'كأس تركيا', defaultCountry: 'تركيا' },
   'كأس تركيا': { arabicName: 'كأس تركيا', defaultCountry: 'تركيا' },
+  'algerian cup': { arabicName: 'كأس الجزائر', defaultCountry: 'الجزائر' },
+  'tunisian cup': { arabicName: 'كأس تونس', defaultCountry: 'تونس' },
+  'amir cup': { arabicName: 'كأس أمير قطر', defaultCountry: 'قطر' },
+  'jordanian pro league': { arabicName: 'دوري المحترفين الأردني', defaultCountry: 'الأردن' },
+  'iraq stars league': { arabicName: 'دوري نجوم العراق', defaultCountry: 'العراق' },
+  'kuwait premier league': { arabicName: 'الدوري الكويتي الممتاز', defaultCountry: 'الكويت' },
+  'major league soccer': { arabicName: 'الدوري الأمريكي (MLS)', defaultCountry: 'الولايات المتحدة' },
+  'mls': { arabicName: 'الدوري الأمريكي (MLS)', defaultCountry: 'الولايات المتحدة' },
+  'conmebol libertadores': { arabicName: 'كوبا ليبرتادوريس', defaultCountry: 'أمريكا الجنوبية' },
+  'copa libertadores': { arabicName: 'كوبا ليبرتادوريس', defaultCountry: 'أمريكا الجنوبية' },
+  'efl championship': { arabicName: 'دوري البطولة الإنجليزية (تشامبيونشيب)', defaultCountry: 'إنجلترا' },
+  'championship': { arabicName: 'دوري البطولة الإنجليزية (تشامبيونشيب)', defaultCountry: 'إنجلترا' },
+  'world cup qualification africa': { arabicName: 'تصفيات كأس العالم - إفريقيا', defaultCountry: 'إفريقيا' },
+  'world cup qualification europe': { arabicName: 'تصفيات كأس العالم - أوروبا', defaultCountry: 'أوروبا' },
+  'world cup qualification asia': { arabicName: 'تصفيات كأس العالم - آسيا', defaultCountry: 'آسيا' },
+  'world cup qualification south america': { arabicName: 'تصفيات كأس العالم - أمريكا الجنوبية', defaultCountry: 'أمريكا الجنوبية' },
   'belgian pro league': { arabicName: 'الدوري البلجيكي الممتاز', defaultCountry: 'بلجيكا' },
   'jupiler pro league': { arabicName: 'الدوري البلجيكي الممتاز', defaultCountry: 'بلجيكا' },
   'الدوري البلجيكي': { arabicName: 'الدوري البلجيكي الممتاز', defaultCountry: 'بلجيكا' },
@@ -1296,7 +1356,10 @@ export function resolveMatchBroadcaster(params: {
 
   // Moroccan Botola Pro & Throne Cup
   if (
+    idStr === '200' ||
+    idStr === '201' ||
     comp.includes('botola') ||
+    comp.includes('البطولة الوطنية') ||
     comp.includes('المغربي') ||
     comp.includes('العرش') ||
     comp.includes('throne') ||
@@ -1305,17 +1368,28 @@ export function resolveMatchBroadcaster(params: {
     return 'الرياضية Arryadia HD';
   }
 
-  // Algerian National Team & Algerian Ligue 1
+  // Algerian National Team, Algerian Ligue 1 & Algerian Cup
   const isAlgeria =
     home.includes('algeria') || away.includes('algeria') ||
     home.includes('algérie') || away.includes('algérie') ||
-    home.includes('الجزائر') || away.includes('الجزائر');
+    home.includes('الجزائر') || away.includes('الجزائر') ||
+    home.includes('بلوزداد') || away.includes('بلوزداد') ||
+    home.includes('القبائل') || away.includes('القبائل') ||
+    home.includes('سطيف') || away.includes('سطيف') ||
+    home.includes('قسنطينة') || away.includes('قسنطينة') ||
+    home.includes('اتحاد العاصمة') || away.includes('اتحاد العاصمة');
 
-  if (isAlgeria && (comp.includes('friendly') || comp.includes('ودية') || comp.includes('جزائر') || comp.includes('algeria'))) {
-    return 'الجزائرية السادسة TV6 HD';
+  if (
+    idStr === '186' ||
+    idStr === '187' ||
+    comp.includes('alger') ||
+    comp.includes('الجزائر') ||
+    (isAlgeria && !comp.includes('champions') && !comp.includes('caf') && !comp.includes('أبطال'))
+  ) {
+    return 'الجزائرية السادسة TV6 HD / القناة الأولى';
   }
 
-  // Egyptian National Team & Egyptian League
+  // Egyptian National Team, Egyptian League & Egypt Cup
   const isEgypt =
     home.includes('egypt') || away.includes('egypt') ||
     home.includes('مصر') || away.includes('مصر') ||
@@ -1325,17 +1399,56 @@ export function resolveMatchBroadcaster(params: {
     home.includes('ahly') || away.includes('ahly') ||
     home.includes('zamalek') || away.includes('zamalek');
 
-  if (isEgypt && (comp.includes('friendly') || comp.includes('ودية') || comp.includes('مصر') || comp.includes('egypt'))) {
+  if (
+    idStr === '233' ||
+    idStr === '234' ||
+    comp.includes('egypt') ||
+    comp.includes('المصري') ||
+    comp.includes('دوري نايل') ||
+    comp.includes('كأس مصر') ||
+    (isEgypt && !comp.includes('champions') && !comp.includes('caf') && !comp.includes('أبطال'))
+  ) {
     return 'ON Time Sports 1 HD';
   }
 
-  // Tunisian National Team & Tunisian League
+  // Tunisian National Team, Tunisian League & Tunisian Cup
   const isTunisia =
     home.includes('tunisia') || away.includes('tunisia') ||
-    home.includes('تونس') || away.includes('تونس');
+    home.includes('تونس') || away.includes('تونس') ||
+    home.includes('الترجي') || away.includes('الترجي') ||
+    home.includes('الصفاقسي') || away.includes('الصفاقسي') ||
+    home.includes('النجم الساحلي') || away.includes('النجم الساحلي');
 
-  if (isTunisia && (comp.includes('friendly') || comp.includes('ودية') || comp.includes('تونس') || comp.includes('tunisia'))) {
+  if (
+    idStr === '202' ||
+    idStr === '204' ||
+    comp.includes('tunis') ||
+    comp.includes('تونس') ||
+    comp.includes('التونسية') ||
+    (isTunisia && !comp.includes('champions') && !comp.includes('caf') && !comp.includes('أبطال'))
+  ) {
     return 'الوطنية التونسية 1 HD';
+  }
+
+  // Qatar Stars League & Amir Cup
+  if (idStr === '305' || idStr === '306' || comp.includes('qatar') || comp.includes('قطر')) {
+    return 'الكأس 1 HD';
+  }
+
+  // UAE Pro League & President Cup
+  if (idStr === '301' || idStr === '302' || comp.includes('uae') || comp.includes('adnoc') || comp.includes('أدنوك') || comp.includes('إمارات')) {
+    return 'أبوظبي الرياضية 1 HD';
+  }
+
+  // Jordan, Iraq, Kuwait Leagues
+  if (idStr === '297' || comp.includes('jordan') || comp.includes('الأردني')) {
+    return 'الأردن الرياضية HD';
+  }
+  if (idStr === '542' || comp.includes('iraq') || comp.includes('العراقي')) {
+    return 'الرابعة الرياضية 1 HD / العراقية الرياضية';
+  }
+  if (idStr === '316' || comp.includes('kuwait') || comp.includes('الكويتي')) {
+    return 'الكويت الرياضية HD';
   }
 
   // Saudi Roshn League & King's Cup & Saudi Team
@@ -1632,15 +1745,14 @@ export function isSupportedScheduleCompetition(params: {
   const rawCountry = (params.country || '').toLowerCase().trim();
   const idStr = params.id != null ? String(params.id).trim() : '';
 
-  // Reject women's, youth, friendlies, and lower-division competitions
+  // Reject women's, youth, and lower non-supported divisions
   if (
     rawName.includes('women') || rawName.includes('woman') || rawName.includes('femenil') ||
     rawName.includes('féminin') || rawName.includes('feminin') || rawName.includes('frauen') ||
     rawName.includes('ladies') || rawName.includes('uwcl') || rawName.includes('youth') ||
     /\bu-?1[5-9]\b|\bu-?2[0-3]\b/i.test(rawName) ||
-    rawName.includes('friendly') || rawName.includes('friendlies') ||
     rawName.includes('efl trophy') || rawName.includes('league one') || rawName.includes('league two') ||
-    rawName.includes('championship') || rawName.includes('segunda') || rawName.includes('serie b') ||
+    rawName.includes('scottish championship') || rawName.includes('serie b') ||
     rawName.includes('ligue 2') || rawName.includes('2. bundesliga')
   ) {
     return false;

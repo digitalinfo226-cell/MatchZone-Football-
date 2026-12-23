@@ -1275,6 +1275,9 @@ function normalizeGoalTeamName(name?: string): string {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
     .replace(/\b(fc|cf|sc|ac|as|rc|cd|ud|sd|ca|fk|sk|afc|ssc|ogc|osc)\b/g, ' ')
     .replace(/[^a-z0-9\u0600-\u06FF]+/g, ' ')
     .replace(/\s+/g, ' ')
@@ -1287,7 +1290,12 @@ function teamCandidatesMatch(eventTeamNorms: string[], sideNorms: string[]): boo
     for (const sideN of sideNorms) {
       if (!sideN) continue;
       if (evN === sideN) return true;
-      if (evN.length >= 4 && sideN.length >= 4 && (evN.includes(sideN) || sideN.includes(evN))) {
+      if (evN.length >= 3 && sideN.length >= 3 && (evN.includes(sideN) || sideN.includes(evN))) {
+        return true;
+      }
+      const evTokens = evN.split(' ').filter((t) => t.length >= 3);
+      const sideTokens = sideN.split(' ').filter((t) => t.length >= 3);
+      if (evTokens.some((t) => sideTokens.includes(t))) {
         return true;
       }
     }
@@ -1301,6 +1309,8 @@ export function parseMatchGoalScorers(events: any[], match: any): MatchGoalScore
 
   const homeIdStr = String(match.home || '').trim();
   const awayIdStr = String(match.away || '').trim();
+  const homeLogoUrl = String(match.homeLogo || '').trim();
+  const awayLogoUrl = String(match.awayLogo || '').trim();
 
   const homeCandidates = [
     normalizeGoalTeamName(match.rawHomeName),
@@ -1318,6 +1328,51 @@ export function parseMatchGoalScorers(events: any[], match: any): MatchGoalScore
   const seenAway = new Set<string>();
 
   if (Array.isArray(events) && events.length > 0) {
+    // Track distinct event team IDs in case one team matches cleanly and the other can be inferred
+    const goalTeamIds = Array.from(
+      new Set(
+        events
+          .filter((e) => {
+            const t = (e.type || '').toLowerCase();
+            const d = (e.detail || '').toLowerCase();
+            return t.includes('goal') || d.includes('goal');
+          })
+          .map((e) => String(e.team?.id || e.team?.name || '').trim())
+          .filter(Boolean)
+      )
+    );
+
+    let resolvedHomeTeamKey: string | null = null;
+    let resolvedAwayTeamKey: string | null = null;
+
+    for (const ev of events) {
+      const type = (ev.type || '').toLowerCase();
+      const detail = (ev.detail || '').toLowerCase();
+      if (!type.includes('goal') && !detail.includes('goal')) continue;
+      if (detail.includes('missed') || detail.includes('saved')) continue;
+
+      const tKey = String(ev.team?.id || ev.team?.name || '').trim();
+      const tIdStr = String(ev.team?.id || '').trim();
+      const tLogoStr = String(ev.team?.logo || '').trim();
+      const rawEvTeam = ev.team?.name || '';
+      const evTeamCandidates = [
+        normalizeGoalTeamName(rawEvTeam),
+        normalizeGoalTeamName(getArabicTeamName(rawEvTeam)),
+      ].filter(Boolean);
+
+      const matchesHome =
+        Boolean(homeIdStr && tIdStr && tIdStr === homeIdStr) ||
+        Boolean(homeLogoUrl && tLogoStr && homeLogoUrl === tLogoStr) ||
+        teamCandidatesMatch(evTeamCandidates, homeCandidates);
+      const matchesAway =
+        Boolean(awayIdStr && tIdStr && tIdStr === awayIdStr) ||
+        Boolean(awayLogoUrl && tLogoStr && awayLogoUrl === tLogoStr) ||
+        teamCandidatesMatch(evTeamCandidates, awayCandidates);
+
+      if (matchesHome && !matchesAway && tKey) resolvedHomeTeamKey = tKey;
+      if (matchesAway && !matchesHome && tKey) resolvedAwayTeamKey = tKey;
+    }
+
     for (const ev of events) {
       const type = (ev.type || '').toLowerCase();
       const detail = (ev.detail || '').toLowerCase();
@@ -1332,7 +1387,9 @@ export function parseMatchGoalScorers(events: any[], match: any): MatchGoalScore
       const extra = ev.time?.extra;
       const minute = `${elapsed}${extra ? `+${extra}` : ''}'`;
 
+      const tKey = String(ev.team?.id || ev.team?.name || '').trim();
       const tIdStr = String(ev.team?.id || '').trim();
+      const tLogoStr = String(ev.team?.logo || '').trim();
       const rawEvTeam = ev.team?.name || '';
       const evTeamCandidates = [
         normalizeGoalTeamName(rawEvTeam),
@@ -1341,14 +1398,22 @@ export function parseMatchGoalScorers(events: any[], match: any): MatchGoalScore
 
       const matchesHomeById = Boolean(homeIdStr && tIdStr && tIdStr === homeIdStr);
       const matchesAwayById = Boolean(awayIdStr && tIdStr && tIdStr === awayIdStr);
-      const matchesHomeByName = teamCandidatesMatch(evTeamCandidates, homeCandidates);
-      const matchesAwayByName = teamCandidatesMatch(evTeamCandidates, awayCandidates);
+      const matchesHomeByName =
+        teamCandidatesMatch(evTeamCandidates, homeCandidates) ||
+        Boolean(homeLogoUrl && tLogoStr && homeLogoUrl === tLogoStr);
+      const matchesAwayByName =
+        teamCandidatesMatch(evTeamCandidates, awayCandidates) ||
+        Boolean(awayLogoUrl && tLogoStr && awayLogoUrl === tLogoStr);
 
       let isHome: boolean | null = null;
       if (matchesHomeById && !matchesAwayById) isHome = true;
       else if (matchesAwayById && !matchesHomeById) isHome = false;
       else if (matchesHomeByName && !matchesAwayByName) isHome = true;
       else if (matchesAwayByName && !matchesHomeByName) isHome = false;
+      else if (goalTeamIds.length === 2) {
+        if (resolvedHomeTeamKey && tKey !== resolvedHomeTeamKey) isHome = false;
+        else if (resolvedAwayTeamKey && tKey !== resolvedAwayTeamKey) isHome = true;
+      }
 
       if (isHome === null) continue;
 
