@@ -32,7 +32,7 @@ function getRegionalLocalChannels(ctx: {
   const teams = `${ctx.homeTeam || ""} ${ctx.awayTeam || ""}`.toLowerCase();
   const combined = `${comp} ${teams}`;
 
-  // 1. Morocco (Botola Pro, Throne Cup, Moroccan Clubs & National Team)
+  // 1. Morocco (Botola Pro, Throne Cup, Moroccan Clubs & National Team) — Sports channels only
   if (
     comp.includes("botola") ||
     comp.includes("البطولة الوطنية") ||
@@ -51,26 +51,10 @@ function getRegionalLocalChannels(ctx: {
         type: "embed",
         embedUrl: "https://snrt.player.easybroadcast.io/events/73_arryadia_k2tgcj0",
       },
-      {
-        id: "local-ma-aloula",
-        name: "الأولى المغربية (Al Aoula HD)",
-        lang: "Arabic",
-        quality: "HD",
-        type: "embed",
-        embedUrl: "https://snrt.player.easybroadcast.io/events/73_aloula_w1dqfwm",
-      },
-      {
-        id: "local-ma-tamazight",
-        name: "تمازيغت المغربية (Tamazight TV HD)",
-        lang: "Arabic",
-        quality: "HD",
-        type: "embed",
-        embedUrl: "https://snrt.player.easybroadcast.io/events/73_tamazight_tccybxt",
-      },
     ];
   }
 
-  // 2. Tunisia (Tunisian Ligue 1, Tunisian Cup, Tunisian Clubs)
+  // 2. Tunisia (Tunisian Ligue 1, Tunisian Cup, Tunisian Clubs) — Dedicated Sports channels only
   if (
     comp.includes("tunis") ||
     comp.includes("التونسية") ||
@@ -80,30 +64,6 @@ function getRegionalLocalChannels(ctx: {
     /(الترجي|الإفريقي|الافريقي|النجم الساحلي|الصفاقسي|الاتحاد المنستيري|الملعب التونسي|البنزرتي|الأولمبي الباجي|نجم المتلوي|بن قردان|تطاوين|ترجي جرجيس|تونس)/i.test(combined)
   ) {
     return [
-      {
-        id: "local-tn-watania-sport",
-        name: "الوطنية التونسية الرياضية (Watania Sport HD)",
-        lang: "Arabic",
-        quality: "HD",
-        type: "embed",
-        embedUrl: "https://matchora.st/embed/channel/851472",
-      },
-      {
-        id: "local-tn-watania-1",
-        name: "الوطنية 1 التونسية (El Watania 1 HD)",
-        lang: "Arabic",
-        quality: "HD",
-        type: "hls",
-        embedUrl: "https://sw1.tanitweb.net/TunisiaTV/_definst_/watania1/playlist.m3u8?DVR",
-      },
-      {
-        id: "local-tn-watania-2",
-        name: "الوطنية 2 التونسية (El Watania 2 HD)",
-        lang: "Arabic",
-        quality: "HD",
-        type: "hls",
-        embedUrl: "https://sw1.tanitweb.net/TunisiaTV/_definst_/watania2/playlist.m3u8?DVR",
-      },
       {
         id: "local-tn-diwan-1",
         name: "ديوان سبورت 1 (Diwan Sport 1 HD)",
@@ -120,10 +80,18 @@ function getRegionalLocalChannels(ctx: {
         type: "embed",
         embedUrl: "https://matchora.st/embed/channel/1955268",
       },
+      {
+        id: "local-tn-watania-sport",
+        name: "الوطنية التونسية الرياضية (Watania Sport HD)",
+        lang: "Arabic",
+        quality: "HD",
+        type: "embed",
+        embedUrl: "https://matchora.st/embed/channel/851472",
+      },
     ];
   }
 
-  // 3. Egypt (Egyptian Premier League, Egypt Cup, Egyptian Clubs)
+  // 3. Egypt (Egyptian Premier League, Egypt Cup, Egyptian Clubs) — Dedicated Sports channels only
   if (
     comp.includes("egypt") ||
     comp.includes("المصري") ||
@@ -165,18 +133,10 @@ function getRegionalLocalChannels(ctx: {
         type: "embed",
         embedUrl: "https://matchora.st/embed/channel/591565",
       },
-      {
-        id: "local-eg-mbc-masr-2",
-        name: "MBC مصر 2 (MBC Masr 2 HD)",
-        lang: "Arabic",
-        quality: "HD",
-        type: "hls",
-        embedUrl: "https://shd-gcp-live.edgenextcdn.net/live/bitmovin-mbc-masr-2/754931856515075b0aabf0e583495c68/index.m3u8",
-      },
     ];
   }
 
-  // 4. Algeria (Algerian Ligue 1, Algerian Cup, Algerian Clubs)
+  // 4. Algeria (Algerian Ligue 1, Algerian Cup, Algerian Clubs) — Sports channels only
   if (
     comp.includes("alger") ||
     comp.includes("الجزائر") ||
@@ -193,22 +153,6 @@ function getRegionalLocalChannels(ctx: {
         quality: "HD",
         type: "embed",
         embedUrl: "https://matchora.st/embed/channel/1660413",
-      },
-      {
-        id: "local-dz-al24",
-        name: "البث الجزائري المباشر (AL24 Algeria HD)",
-        lang: "Arabic",
-        quality: "HD",
-        type: "hls",
-        embedUrl: "https://cdn.live.easybroadcast.io/abr_corp/66_al24_u4yga6h/corp/66_al24_u4yga6h_240p/chunks.m3u8",
-      },
-      {
-        id: "local-dz-cna",
-        name: "القناة الجزائرية (CNA Direct)",
-        lang: "Arabic",
-        quality: "HD",
-        type: "hls",
-        embedUrl: "https://live.creacast.com/cna/stream/playlist.m3u8",
       },
     ];
   }
