@@ -182,6 +182,22 @@ const schemaStatements = [
     expires_at BIGINT NOT NULL,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS match_archives (
+    match_id VARCHAR(64) NOT NULL PRIMARY KEY,
+    match_date VARCHAR(20) NOT NULL,
+    league_id INT NULL,
+    home_name VARCHAR(200) NOT NULL DEFAULT '',
+    away_name VARCHAR(200) NOT NULL DEFAULT '',
+    home_key VARCHAR(200) NOT NULL DEFAULT '',
+    away_key VARCHAR(200) NOT NULL DEFAULT '',
+    fixture_json MEDIUMTEXT NULL,
+    events_json MEDIUMTEXT NULL,
+    statistics_json MEDIUMTEXT NULL,
+    lineups_json MEDIUMTEXT NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_match_archives_date (match_date),
+    INDEX idx_match_archives_teams (home_key, away_key, match_date)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 ];
 
 export let isDatabaseConnected = false;

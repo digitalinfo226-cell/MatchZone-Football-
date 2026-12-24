@@ -6,7 +6,7 @@ import type {
   ApiFootballStatistic,
 } from "./api-football.service";
 import { getMatchoraFixtureById } from "./matchora.service";
-import { getMenaStandingsByLeague } from "./mena-schedule.service";
+import { getMenaStandingsByLeague, getMenaFixtureById } from "./mena-schedule.service";
 import { resolveTeamBadge } from "./team-logos";
 
 export interface RealMatch {
@@ -86,6 +86,20 @@ const LEAGUES = [
   // Global FIFA Club Competitions
   { slug: "fifa.intercontinental_cup", id: 1168, name: "FIFA Intercontinental Cup", country: "World" },
   { slug: "fifa.cwc", id: 15, name: "FIFA Club World Cup", country: "World" },
+  // Expanded Global & Continental Leagues
+  { slug: "mex.1", id: 262, name: "Liga MX", country: "Mexico" },
+  { slug: "conmebol.sudamericana", id: 11, name: "CONMEBOL Sudamericana", country: "South America" },
+  { slug: "concacaf.champions", id: 16, name: "CONCACAF Champions Cup", country: "North America" },
+  { slug: "concacaf.gold", id: 22, name: "CONCACAF Gold Cup", country: "North America" },
+  { slug: "concacaf.nations.league", id: 400, name: "CONCACAF Nations League", country: "North America" },
+  { slug: "sui.1", id: 207, name: "Swiss Super League", country: "Switzerland" },
+  { slug: "aut.1", id: 218, name: "Austrian Bundesliga", country: "Austria" },
+  { slug: "den.1", id: 119, name: "Danish Superliga", country: "Denmark" },
+  { slug: "nor.1", id: 103, name: "Norwegian Eliteserien", country: "Norway" },
+  { slug: "swe.1", id: 113, name: "Swedish Allsvenskan", country: "Sweden" },
+  { slug: "jpn.1", id: 98, name: "J1 League", country: "Japan" },
+  { slug: "kor.1", id: 292, name: "K League 1", country: "South Korea" },
+  { slug: "aus.1", id: 188, name: "A-League Men", country: "Australia" },
 ];
 
 let cachedMatches: RealMatch[] = [];
@@ -386,11 +400,27 @@ const ESPN_SLUGS_BY_ID: Record<string, string> = {
   "5": "uefa.nations",
   "7": "uefa.nations",
   "536": "concacaf.nations.league",
-  "17": "concacaf.nations.league",
+  "400": "concacaf.nations.league",
+  "17": "afc.champions",
   "27": "concacaf.nations.league",
   "1269": "concacaf.nations.league",
   "9": "conmebol.america",
-  "18": "afc.asian.cup",
+  "24": "afc.asian.cup",
+  "18": "afc.champions",
+  "16": "concacaf.champions",
+  "22": "concacaf.gold",
+  "11": "conmebol.sudamericana",
+  "262": "mex.1",
+  "207": "sui.1",
+  "218": "aut.1",
+  "119": "den.1",
+  "103": "nor.1",
+  "113": "swe.1",
+  "98": "jpn.1",
+  "292": "kor.1",
+  "188": "aus.1",
+  "28": "fifa.arab",
+  "480": "fifa.olympics",
   "10": "fifa.friendly",
   "667": "fifa.friendly",
   "200": "mar.1",
@@ -604,8 +634,50 @@ export function resolveEspnSlug(competitionId: string | number, competitionName?
   if (query.includes("europa") || query.includes("الدوري الأوروبي") || query.includes("الاوروبي")) {
     return "uefa.europa";
   }
+  if (query.includes("concacaf champions") || query.includes("أبطال الكونكاكاف")) {
+    return "concacaf.champions";
+  }
+  if (query.includes("gold cup") || query.includes("الكونكاكاف الذهبية")) {
+    return "concacaf.gold";
+  }
   if (query.includes("concacaf") || query.includes("كونكاكاف")) {
     return "concacaf.nations.league";
+  }
+  if (query.includes("sudamericana") || query.includes("سودأمريكانا")) {
+    return "conmebol.sudamericana";
+  }
+  if (query.includes("liga mx") || query.includes("المكسيكي") || idStr === "262") {
+    return "mex.1";
+  }
+  if (query.includes("swiss") || query.includes("السويسري") || idStr === "207") {
+    return "sui.1";
+  }
+  if (query.includes("austrian") || query.includes("النمساوي") || idStr === "218") {
+    return "aut.1";
+  }
+  if (query.includes("danish") || query.includes("superliga") || query.includes("الدنماركي") || idStr === "119") {
+    return "den.1";
+  }
+  if (query.includes("norwegian") || query.includes("eliteserien") || query.includes("النرويجي") || idStr === "103") {
+    return "nor.1";
+  }
+  if (query.includes("swedish") || query.includes("allsvenskan") || query.includes("السويدي") || idStr === "113") {
+    return "swe.1";
+  }
+  if (query.includes("j1 league") || query.includes("الياباني") || idStr === "98") {
+    return "jpn.1";
+  }
+  if (query.includes("k league") || query.includes("الكوري") || idStr === "292") {
+    return "kor.1";
+  }
+  if (query.includes("a-league") || query.includes("الأسترالي") || idStr === "188") {
+    return "aus.1";
+  }
+  if (query.includes("arab cup") || query.includes("كأس العرب") || idStr === "28") {
+    return "fifa.arab";
+  }
+  if (query.includes("olympic") || query.includes("الأولمبياد") || idStr === "480") {
+    return "fifa.olympics";
   }
   if (query.includes("nations league") || query.includes("الأمم الأوروبية") || query.includes("الامم الاوروبية")) {
     return "uefa.nations";
@@ -1826,65 +1898,96 @@ export async function getEspnMatchSummary(
   opts?: { home?: string; away?: string; date?: string }
 ): Promise<any | null> {
   const strId = String(matchId);
-  const cached = espnSummaryCache.get(strId);
+  const cacheKey = `${strId}::${opts?.home || ""}::${opts?.away || ""}::${opts?.date || ""}`;
+  const cached = espnSummaryCache.get(cacheKey) || espnSummaryCache.get(strId);
   if (cached && Date.now() < cached.expiresAt) {
     return cached.data;
   }
 
-  // 1. Direct fetch with matchId (only valid for large ESPN IDs or if ESPN returns matching teams)
-  try {
-    const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/all/summary?event=${encodeURIComponent(strId)}`;
-    const res = await fetch(url, { headers: { "User-Agent": "MatchZone/1.0" } });
-    if (res.ok) {
-      const data = (await res.json()) as any;
-      if (data && (data.header || data.boxscore || data.rosters || data.keyEvents)) {
-        espnSummaryCache.set(strId, {
-          data,
-          expiresAt: Date.now() + 20 * 1000,
-        });
-        return data;
+  // 1. Direct fetch with matchId (valid for native ESPN event IDs)
+  const numIdCheck = parseInt(strId, 10);
+  if (isNaN(numIdCheck) || numIdCheck < 700_000_000) {
+    try {
+      const url = `https://site.api.espn.com/apis/site/v2/sports/soccer/all/summary?event=${encodeURIComponent(strId)}`;
+      const res = await fetch(url, { headers: { "User-Agent": "MatchZone/1.0" } });
+      if (res.ok) {
+        const data = (await res.json()) as any;
+        if (data && (data.header || data.boxscore || data.rosters || data.keyEvents)) {
+          const ttl = { data, expiresAt: Date.now() + 20 * 1000 };
+          espnSummaryCache.set(strId, ttl);
+          espnSummaryCache.set(cacheKey, ttl);
+          return data;
+        }
       }
-    }
-  } catch {}
+    } catch {}
+  }
 
-  // 2. Fallback: lookup by Matchora fixture or provided home/away team names
+  // 2. Fallback: lookup by Matchora / MENA fixture or provided home/away team names across nearby dates [0, -1, 1, -2]
   try {
-    let homeName = (opts?.home || "").toLowerCase().trim();
-    let awayName = (opts?.away || "").toLowerCase().trim();
+    let rawHome = (opts?.home || "").trim();
+    let rawAway = (opts?.away || "").trim();
     let dateStr = opts?.date ? opts.date.slice(0, 10) : new Date().toISOString().slice(0, 10);
 
     const numId = parseInt(strId, 10);
-    if ((!homeName || !awayName) && !isNaN(numId)) {
-      const fixture = await getMatchoraFixtureById(numId);
+    if ((!rawHome || !rawAway) && !isNaN(numId)) {
+      const fixture = (await getMatchoraFixtureById(numId)) || (await getMenaFixtureById(numId));
       if (fixture) {
-        homeName = (fixture.teams?.home?.name || "").toLowerCase().trim();
-        awayName = (fixture.teams?.away?.name || "").toLowerCase().trim();
+        rawHome = (fixture.teams?.home?.name || "").trim();
+        rawAway = (fixture.teams?.away?.name || "").trim();
         dateStr = fixture.fixture?.date ? fixture.fixture.date.slice(0, 10) : dateStr;
       }
     }
 
-    if (homeName && awayName) {
-      const espnFixtures = await getEspnFixturesByDate(dateStr);
-      for (const ef of espnFixtures) {
-        const efHome = (ef.teams?.home?.name || "").toLowerCase().trim();
-        const efAway = (ef.teams?.away?.name || "").toLowerCase().trim();
-        const matched =
-          ((homeName.includes(efHome) || efHome.includes(homeName)) &&
-            (awayName.includes(efAway) || efAway.includes(awayName))) ||
-          ((homeName.includes(efAway) || efAway.includes(homeName)) &&
-            (awayName.includes(efHome) || efHome.includes(awayName)));
-        if (matched) {
-          const espnId = ef.fixture.id;
-          const url2 = `https://site.api.espn.com/apis/site/v2/sports/soccer/all/summary?event=${espnId}`;
-          const res2 = await fetch(url2, { headers: { "User-Agent": "MatchZone/1.0" } });
-          if (res2.ok) {
-            const data2 = (await res2.json()) as any;
-            if (data2 && (data2.header || data2.boxscore || data2.rosters || data2.keyEvents)) {
-              espnSummaryCache.set(strId, {
-                data: data2,
-                expiresAt: Date.now() + 20 * 1000,
-              });
-              return data2;
+    if (rawHome && rawAway) {
+      const homeCandidates = Array.from(
+        new Set(
+          [rawHome, resolveTeamEnglishSearchName(rawHome)]
+            .map((s) => s.toLowerCase().trim())
+            .filter(Boolean)
+        )
+      );
+      const awayCandidates = Array.from(
+        new Set(
+          [rawAway, resolveTeamEnglishSearchName(rawAway)]
+            .map((s) => s.toLowerCase().trim())
+            .filter(Boolean)
+        )
+      );
+
+      const shiftYmd = (base: string, delta: number) => {
+        const d = new Date(`${base}T12:00:00Z`);
+        if (isNaN(d.getTime())) return base;
+        d.setUTCDate(d.getUTCDate() + delta);
+        return d.toISOString().slice(0, 10);
+      };
+
+      const datesToSearch = Array.from(
+        new Set([dateStr, shiftYmd(dateStr, -1), shiftYmd(dateStr, 1), shiftYmd(dateStr, -2)])
+      );
+
+      const matchesTeam = (candidates: string[], target: string) =>
+        Boolean(target) && candidates.some((c) => target.includes(c) || c.includes(target));
+
+      for (const dStr of datesToSearch) {
+        const espnFixtures = await getEspnFixturesByDate(dStr);
+        for (const ef of espnFixtures) {
+          const efHome = (ef.teams?.home?.name || "").toLowerCase().trim();
+          const efAway = (ef.teams?.away?.name || "").toLowerCase().trim();
+          const matched =
+            (matchesTeam(homeCandidates, efHome) && matchesTeam(awayCandidates, efAway)) ||
+            (matchesTeam(homeCandidates, efAway) && matchesTeam(awayCandidates, efHome));
+          if (matched) {
+            const espnId = ef.fixture.id;
+            const url2 = `https://site.api.espn.com/apis/site/v2/sports/soccer/all/summary?event=${espnId}`;
+            const res2 = await fetch(url2, { headers: { "User-Agent": "MatchZone/1.0" } });
+            if (res2.ok) {
+              const data2 = (await res2.json()) as any;
+              if (data2 && (data2.header || data2.boxscore || data2.rosters || data2.keyEvents)) {
+                const ttl = { data: data2, expiresAt: Date.now() + 20 * 1000 };
+                espnSummaryCache.set(strId, ttl);
+                espnSummaryCache.set(cacheKey, ttl);
+                return data2;
+              }
             }
           }
         }
@@ -2039,8 +2142,11 @@ export async function getEspnMatchEvents(
   return events;
 }
 
-export async function getEspnMatchLineups(matchId: number | string): Promise<ApiFootballLineup[]> {
-  const summary = await getEspnMatchSummary(matchId);
+export async function getEspnMatchLineups(
+  matchId: number | string,
+  opts?: { home?: string; away?: string; date?: string }
+): Promise<ApiFootballLineup[]> {
+  const summary = await getEspnMatchSummary(matchId, opts);
   if (!summary || !summary.rosters || !summary.rosters.length) return [];
 
   const competitors = summary.header?.competitions?.[0]?.competitors || [];
@@ -2099,8 +2205,11 @@ export async function getEspnMatchLineups(matchId: number | string): Promise<Api
   });
 }
 
-export async function getEspnMatchStatistics(matchId: number | string): Promise<ApiFootballStatistic[]> {
-  const summary = await getEspnMatchSummary(matchId);
+export async function getEspnMatchStatistics(
+  matchId: number | string,
+  opts?: { home?: string; away?: string; date?: string }
+): Promise<ApiFootballStatistic[]> {
+  const summary = await getEspnMatchSummary(matchId, opts);
   if (!summary || !summary.boxscore || !summary.boxscore.teams || !summary.boxscore.teams.length) return [];
 
   const competitors = summary.header?.competitions?.[0]?.competitors || [];

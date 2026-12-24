@@ -673,6 +673,123 @@ const COMPETITION_RULES: Array<{
       logo: "https://media.api-sports.io/football/leagues/17.png",
     },
   },
+  {
+    match: (raw, en) => en.includes("sudamericana") || raw.includes("سودأمريكانا") || raw.includes("سود أمريكانا"),
+    meta: {
+      id: 11,
+      name: "كوبا سودأمريكانا",
+      country: "South America",
+      logo: "https://media.api-sports.io/football/leagues/11.png",
+    },
+  },
+  {
+    match: (raw, en) => en.includes("liga-mx") || en.includes("liga mx") || raw.includes("الدوري المكسيكي"),
+    meta: {
+      id: 262,
+      name: "الدوري المكسيكي (Liga MX)",
+      country: "Mexico",
+      logo: "https://media.api-sports.io/football/leagues/262.png",
+    },
+  },
+  {
+    match: (raw, en) => en.includes("concacaf-champions") || raw.includes("أبطال الكونكاكاف"),
+    meta: {
+      id: 16,
+      name: "كأس أبطال الكونكاكاف",
+      country: "North America",
+      logo: "https://media.api-sports.io/football/leagues/16.png",
+    },
+  },
+  {
+    match: (raw, en) => en.includes("gold-cup") || raw.includes("الكونكاكاف الذهبية"),
+    meta: {
+      id: 22,
+      name: "كأس الكونكاكاف الذهبية",
+      country: "North America",
+      logo: "https://media.api-sports.io/football/leagues/22.png",
+    },
+  },
+  {
+    match: (raw, en) => en.includes("arab-cup") || raw.includes("كأس العرب للمنتخبات"),
+    meta: {
+      id: 28,
+      name: "كأس العرب للمنتخبات",
+      country: "Arab World",
+      logo: "https://media.api-sports.io/football/leagues/28.png",
+    },
+  },
+  {
+    match: (raw, en) => en.includes("swiss") || raw.includes("الدوري السويسري"),
+    meta: {
+      id: 207,
+      name: "الدوري السويسري الممتاز",
+      country: "Switzerland",
+      logo: "https://media.api-sports.io/football/leagues/207.png",
+    },
+  },
+  {
+    match: (raw, en) => en.includes("austrian") || raw.includes("الدوري النمساوي"),
+    meta: {
+      id: 218,
+      name: "الدوري النمساوي الممتاز",
+      country: "Austria",
+      logo: "https://media.api-sports.io/football/leagues/218.png",
+    },
+  },
+  {
+    match: (raw, en) => en.includes("danish") || raw.includes("superliga") || raw.includes("الدوري الدنماركي"),
+    meta: {
+      id: 119,
+      name: "الدوري الدنماركي الممتاز",
+      country: "Denmark",
+      logo: "https://media.api-sports.io/football/leagues/119.png",
+    },
+  },
+  {
+    match: (raw, en) => en.includes("eliteserien") || en.includes("norwegian") || raw.includes("الدوري النرويجي"),
+    meta: {
+      id: 103,
+      name: "الدوري النرويجي الممتاز",
+      country: "Norway",
+      logo: "https://media.api-sports.io/football/leagues/103.png",
+    },
+  },
+  {
+    match: (raw, en) => en.includes("allsvenskan") || en.includes("swedish") || raw.includes("الدوري السويدي"),
+    meta: {
+      id: 113,
+      name: "الدوري السويدي الممتاز",
+      country: "Sweden",
+      logo: "https://media.api-sports.io/football/leagues/113.png",
+    },
+  },
+  {
+    match: (raw, en) => en.includes("j1-league") || en.includes("j1 league") || raw.includes("الدوري الياباني"),
+    meta: {
+      id: 98,
+      name: "الدوري الياباني الممتاز",
+      country: "Japan",
+      logo: "https://media.api-sports.io/football/leagues/98.png",
+    },
+  },
+  {
+    match: (raw, en) => en.includes("k-league") || en.includes("k league") || raw.includes("الدوري الكوري"),
+    meta: {
+      id: 292,
+      name: "الدوري الكوري الجنوبي",
+      country: "South Korea",
+      logo: "https://media.api-sports.io/football/leagues/292.png",
+    },
+  },
+  {
+    match: (raw, en) => en.includes("a-league") || raw.includes("الدوري الأسترالي"),
+    meta: {
+      id: 188,
+      name: "الدوري الأسترالي الممتاز",
+      country: "Australia",
+      logo: "https://media.api-sports.io/football/leagues/188.png",
+    },
+  },
 ];
 
 function isRejectedMenaCompetition(raw: string, en: string): boolean {

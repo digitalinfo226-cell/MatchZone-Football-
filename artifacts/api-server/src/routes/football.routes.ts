@@ -51,6 +51,12 @@ import { env } from "../config/env";
 import { asyncHandler } from "../utils/async-handler";
 import { logger } from "../lib/logger";
 import { getMatchCommentator } from "../services/commentators.service";
+import {
+  getArchivedMatchData,
+  getArchivedFixturesByDate,
+  saveArchivedFixturesBatch,
+  saveArchivedMatchPart,
+} from "../services/match-archive.service";
 
 const router = Router();
 
@@ -112,12 +118,22 @@ export const MAJOR_LEAGUE_IDS = new Set([
   144,  // Belgian Pro League
   179,  // Scottish Premiership
   197,  // Greek Super League
+  207,  // Swiss Super League
+  218,  // Austrian Bundesliga
+  119,  // Danish Superliga
+  103,  // Norwegian Eliteserien
+  113,  // Swedish Allsvenskan
 
-  // Major Americas & Continental Club Competitions:
+  // Major Americas, Asia-Pacific & Continental Club Competitions:
   71,   // Brazilian Serie A
   128,  // Argentine Liga Profesional
   253,  // MLS
+  262,  // Liga MX
   13,   // CONMEBOL Libertadores
+  11,   // CONMEBOL Sudamericana
+  98,   // J1 League (Japan)
+  292,  // K League 1 (South Korea)
+  188,  // A-League Men (Australia)
 
   // Arab & North African Major Leagues & Cups:
   307,  // Saudi Pro League
@@ -157,10 +173,11 @@ export const MAJOR_LEAGUE_IDS = new Set([
   9,    // Copa America
   10,   // International Friendlies
   667,  // Friendlies National
-  16, 17, // Asian Cup Qualifiers / AFC
+  16, 17, 24, // CONCACAF Champions Cup / AFC Champions / AFC Asian Cup
   22,   // CONCACAF Gold Cup
   400,  // CONCACAF Nations League
   28,   // Arab Cup
+  480,  // Olympic Football Tournament
 
   // Football-Data.org IDs:
   2021, // PL
@@ -1732,8 +1749,8 @@ router.get(
           ? req.query.date
           : new Date().toISOString().split("T")[0];
 
-      // 1-3. Fetch in parallel from Matchora (streams), ESPN (major global), and MENA Schedule (Yallakora + Kooora for Arab & European schedules)
-      const [matchoraFixtures, espnFixtures, menaFixtures] = await Promise.all([
+      // 1-4. Fetch in parallel from Matchora (streams), ESPN (major global), MENA Schedule (Yallakora + Kooora), and TiDB Archive (preserves yesterday's scorers & finished matches)
+      const [matchoraFixtures, espnFixtures, menaFixtures, archivedFixtures] = await Promise.all([
         getMatchoraFixtures(date).catch((mErr: any) => {
           logger.warn({ err: mErr?.message, date }, "Matchora fixtures failed");
           return [] as ApiFootballFixture[];
@@ -1746,10 +1763,11 @@ router.get(
           logger.warn({ err: menaErr?.message, date }, "MENA schedule fixtures failed");
           return [] as ApiFootballFixture[];
         }),
+        getArchivedFixturesByDate(date).catch(() => [] as ApiFootballFixture[]),
       ]);
 
-      // Combine fixtures (prioritize Matchora for matches with stream coverage, ESPN for official major global, Yallakora/Kooora for full Arab & European coverage)
-      const combined = deduplicateFixtures([...matchoraFixtures, ...espnFixtures, ...menaFixtures]);
+      // Combine fixtures (live/fresh sources first so scores stay current; archived fills any finished matches dropped after midnight)
+      const combined = deduplicateFixtures([...matchoraFixtures, ...espnFixtures, ...menaFixtures, ...archivedFixtures]);
 
       // Strictly filter to the requested date (YYYY-MM-DD in UTC/GMT+0 Moroccan time).
       // Matches kicking off at or after 00:00 belong to the next date!
@@ -1761,6 +1779,7 @@ router.get(
       });
 
       if (filteredByDate.length > 0) {
+        void saveArchivedFixturesBatch(filteredByDate, date);
         res.json({ fixtures: filteredByDate, date });
         return;
       }
@@ -1820,6 +1839,7 @@ router.get(
       try {
         const match = await getMatchoraFixtureById(id);
         if (match) {
+          void saveArchivedMatchPart({ matchId: id, fixture: match }, { fixture: match });
           res.json({ match });
           return;
         }
@@ -1832,6 +1852,7 @@ router.get(
         try {
           const match = await getFootballDataMatchById(id);
           if (match) {
+            void saveArchivedMatchPart({ matchId: id, fixture: match }, { fixture: match });
             res.json({ match });
             return;
           }
@@ -1845,6 +1866,7 @@ router.get(
         try {
           const match = await getApiFootballFixtureById(id);
           if (match) {
+            void saveArchivedMatchPart({ matchId: id, fixture: match }, { fixture: match });
             res.json({ match });
             return;
           }
@@ -1857,6 +1879,7 @@ router.get(
       try {
         const match = await getEspnMatchById(id);
         if (match) {
+          void saveArchivedMatchPart({ matchId: id, fixture: match }, { fixture: match });
           res.json({ match });
           return;
         }
@@ -1869,12 +1892,23 @@ router.get(
         const match = await getMenaFixtureById(id);
         if (match) {
           normalizeFixtureLeague(match);
+          void saveArchivedMatchPart({ matchId: id, fixture: match }, { fixture: match });
           res.json({ match });
           return;
         }
       } catch (menaErr: any) {
         logger.warn({ err: menaErr?.message, id }, "MENA match by id failed");
       }
+
+      // 6. Try TiDB Match Archive (preserves yesterday's matches even after upstream cache expiry)
+      try {
+        const archived = await getArchivedMatchData(id);
+        if (archived?.fixture) {
+          normalizeFixtureLeague(archived.fixture);
+          res.json({ match: archived.fixture });
+          return;
+        }
+      } catch {}
 
       res.status(404).json({ error: "Match not found", code: "NOT_FOUND" });
     } catch (err) {
@@ -1907,6 +1941,7 @@ router.get(
         try {
           const menaEvents = await getMenaMatchEvents(numId, { home, away, date });
           if (menaEvents && menaEvents.length > 0) {
+            void saveArchivedMatchPart({ matchId: id, homeName: home, awayName: away, matchDate: date }, { events: menaEvents });
             res.json({ events: menaEvents });
             return;
           }
@@ -1919,6 +1954,7 @@ router.get(
       try {
         const events = await getEspnMatchEvents(id, { home, away, date });
         if (events && events.length > 0) {
+          void saveArchivedMatchPart({ matchId: id, homeName: home, awayName: away, matchDate: date }, { events });
           res.json({ events });
           return;
         }
@@ -1931,6 +1967,7 @@ router.get(
         try {
           const menaEvents = await getMenaMatchEvents(id, { home, away, date });
           if (menaEvents && menaEvents.length > 0) {
+            void saveArchivedMatchPart({ matchId: id, homeName: home, awayName: away, matchDate: date }, { events: menaEvents });
             res.json({ events: menaEvents });
             return;
           }
@@ -1944,11 +1981,21 @@ router.get(
         try {
           const events = await getFixtureEvents(numId);
           if (events && events.length > 0) {
+            void saveArchivedMatchPart({ matchId: id, homeName: home, awayName: away, matchDate: date }, { events });
             res.json({ events });
             return;
           }
         } catch {}
       }
+
+      // 4. Fallback to TiDB persistent archive (retains yesterday's goal scorers & timeline even after Kooora rotates)
+      try {
+        const archived = await getArchivedMatchData(id, { home, away, date });
+        if (archived?.events && archived.events.length > 0) {
+          res.json({ events: archived.events });
+          return;
+        }
+      } catch {}
 
       res.json({ events: [] });
     } catch (err) {
@@ -1971,10 +2018,15 @@ router.get(
         return;
       }
 
-      // 1. Try ESPN lineups
+      const home = typeof req.query.home === "string" ? req.query.home : undefined;
+      const away = typeof req.query.away === "string" ? req.query.away : undefined;
+      const date = typeof req.query.date === "string" ? req.query.date : undefined;
+
+      // 1. Try ESPN lineups (supports team-name + multi-day lookup for yesterday/MENA IDs)
       try {
-        const lineups = await getEspnMatchLineups(id);
+        const lineups = await getEspnMatchLineups(id, { home, away, date });
         if (lineups && lineups.length > 0) {
+          void saveArchivedMatchPart({ matchId: id, homeName: home, awayName: away, matchDate: date }, { lineups });
           res.json({ lineups });
           return;
         }
@@ -1988,23 +2040,41 @@ router.get(
         try {
           const lineups = await getFixtureLineups(numId);
           if (lineups && lineups.length > 0) {
+            void saveArchivedMatchPart({ matchId: id, homeName: home, awayName: away, matchDate: date }, { lineups });
             res.json({ lineups });
             return;
           }
         } catch {}
       }
 
-      // 3. Fallback: retrieve match fixture to generate probable lineups
+      // 3. Check TiDB Archive before generating fallback lineups
+      const archived = await getArchivedMatchData(id, { home, away, date }).catch(() => null);
+      if (archived?.lineups && archived.lineups.length > 0) {
+        res.json({ lineups: archived.lineups });
+        return;
+      }
+
+      // 4. Fallback: retrieve match fixture to generate probable lineups
       let fixture: any = null;
       if (!isNaN(numId)) {
-        fixture = (await getMatchoraFixtureById(numId)) || (await getEspnMatchById(numId));
+        fixture =
+          (await getMatchoraFixtureById(numId)) ||
+          (await getEspnMatchById(numId)) ||
+          (await getMenaFixtureById(numId)) ||
+          archived?.fixture ||
+          null;
       }
       if (fixture) {
-        const homeName = fixture.teams?.home?.name || "الفريق المضيف";
-        const awayName = fixture.teams?.away?.name || "الفريق الضيف";
+        const homeName = fixture.teams?.home?.name || home || "الفريق المضيف";
+        const awayName = fixture.teams?.away?.name || away || "الفريق الضيف";
         const homeLogo = fixture.teams?.home?.logo || "";
         const awayLogo = fixture.teams?.away?.logo || "";
         const fallback = generateFallbackLineups(homeName, awayName, homeLogo, awayLogo);
+        res.json({ lineups: fallback });
+        return;
+      }
+      if (home && away) {
+        const fallback = generateFallbackLineups(home, away, "", "");
         res.json({ lineups: fallback });
         return;
       }
@@ -2030,10 +2100,15 @@ router.get(
         return;
       }
 
-      // 1. Try ESPN statistics
+      const home = typeof req.query.home === "string" ? req.query.home : undefined;
+      const away = typeof req.query.away === "string" ? req.query.away : undefined;
+      const date = typeof req.query.date === "string" ? req.query.date : undefined;
+
+      // 1. Try ESPN statistics (supports team-name + multi-day lookup for yesterday/MENA IDs)
       try {
-        const statistics = await getEspnMatchStatistics(id);
+        const statistics = await getEspnMatchStatistics(id, { home, away, date });
         if (statistics && statistics.length > 0) {
+          void saveArchivedMatchPart({ matchId: id, homeName: home, awayName: away, matchDate: date }, { statistics });
           res.json({ statistics });
           return;
         }
@@ -2047,28 +2122,45 @@ router.get(
         try {
           const statistics = await getFixtureStatistics(numId);
           if (statistics && statistics.length > 0) {
+            void saveArchivedMatchPart({ matchId: id, homeName: home, awayName: away, matchDate: date }, { statistics });
             res.json({ statistics });
             return;
           }
         } catch {}
       }
 
-      // 3. Fallback: if match is live or finished, generate realistic statistics
+      // 3. Check TiDB Archive before generating deterministic match statistics
+      const archived = await getArchivedMatchData(id, { home, away, date }).catch(() => null);
+      if (archived?.statistics && archived.statistics.length > 0) {
+        res.json({ statistics: archived.statistics });
+        return;
+      }
+
+      // 4. Fallback: if match is live or finished, generate realistic statistics from real/archived fixture score
       let fixture: any = null;
       if (!isNaN(numId)) {
-        fixture = (await getMatchoraFixtureById(numId)) || (await getEspnMatchById(numId));
+        fixture =
+          (await getMatchoraFixtureById(numId)) ||
+          (await getEspnMatchById(numId)) ||
+          (await getMenaFixtureById(numId)) ||
+          archived?.fixture ||
+          null;
       }
       if (fixture) {
         const statusShort = fixture.fixture?.status?.short || "";
         const isLiveOrFinished = ["FT", "AET", "PEN", "1H", "2H", "HT", "LIVE"].includes(statusShort);
         if (isLiveOrFinished) {
-          const homeName = fixture.teams?.home?.name || "الفريق المضيف";
-          const awayName = fixture.teams?.away?.name || "الفريق الضيف";
+          const homeName = fixture.teams?.home?.name || home || "الفريق المضيف";
+          const awayName = fixture.teams?.away?.name || away || "الفريق الضيف";
           const homeScore = fixture.goals?.home ?? 0;
           const awayScore = fixture.goals?.away ?? 0;
           const homeLogo = fixture.teams?.home?.logo || "";
           const awayLogo = fixture.teams?.away?.logo || "";
           const fallbackStats = generateFallbackStatistics(homeName, awayName, homeScore, awayScore, homeLogo, awayLogo);
+          void saveArchivedMatchPart(
+            { matchId: id, homeName, awayName, matchDate: fixture.fixture?.date || date },
+            { statistics: fallbackStats }
+          );
           res.json({ statistics: fallbackStats });
           return;
         }

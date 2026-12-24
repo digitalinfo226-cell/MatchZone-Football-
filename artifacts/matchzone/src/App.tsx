@@ -2646,17 +2646,27 @@ function TeamsPage() {
 /**
  * TASK 4: Real events timeline (goals, cards, substitutions) from API-Football
  */
-function RealMatchEventTimeline({ matchId }: { matchId: string }) {
+function RealMatchEventTimeline({
+  matchId,
+  homeName,
+  awayName,
+  rawDate,
+}: {
+  matchId: string;
+  homeName?: string;
+  awayName?: string;
+  rawDate?: string;
+}) {
   const [events, setEvents] = useState<ApiMatchEvent[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setLoading(true);
-    loadRealMatchEvents(matchId).then((data) => {
+    loadRealMatchEvents(matchId, { homeName, awayName, rawDate }).then((data) => {
       setEvents(data);
       setLoading(false);
     });
-  }, [matchId]);
+  }, [matchId, homeName, awayName, rawDate]);
 
   if (loading) return <LoadingSkeleton rows={2} />;
   if (!events.length) {
@@ -2742,17 +2752,27 @@ function RealMatchEventTimeline({ matchId }: { matchId: string }) {
 /**
  * TASK 4: Real lineups from API-Football
  */
-function RealMatchLineups({ matchId }: { matchId: string }) {
+function RealMatchLineups({
+  matchId,
+  homeName,
+  awayName,
+  rawDate,
+}: {
+  matchId: string;
+  homeName?: string;
+  awayName?: string;
+  rawDate?: string;
+}) {
   const [lineups, setLineups] = useState<ApiMatchLineup[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setLoading(true);
-    loadRealMatchLineups(matchId).then((data) => {
+    loadRealMatchLineups(matchId, { homeName, awayName, rawDate }).then((data) => {
       setLineups(data);
       setLoading(false);
     });
-  }, [matchId]);
+  }, [matchId, homeName, awayName, rawDate]);
 
   if (loading) return <LoadingSkeleton rows={4} />;
   if (!lineups.length) {
@@ -2849,17 +2869,27 @@ function RealMatchLineups({ matchId }: { matchId: string }) {
 /**
  * TASK 4: Real match statistics from API-Football
  */
-function RealMatchStatistics({ matchId }: { matchId: string }) {
+function RealMatchStatistics({
+  matchId,
+  homeName,
+  awayName,
+  rawDate,
+}: {
+  matchId: string;
+  homeName?: string;
+  awayName?: string;
+  rawDate?: string;
+}) {
   const [stats, setStats] = useState<ApiMatchStatistic[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setLoading(true);
-    loadRealMatchStatistics(matchId).then((data) => {
+    loadRealMatchStatistics(matchId, { homeName, awayName, rawDate }).then((data) => {
       setStats(data);
       setLoading(false);
     });
-  }, [matchId]);
+  }, [matchId, homeName, awayName, rawDate]);
 
   if (loading) return <LoadingSkeleton rows={3} />;
   if (!stats.length || stats.length < 2) {
@@ -4391,14 +4421,24 @@ function MatchDetailsPage() {
             <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Target size={16} /> شريط أحداث المباراة
             </h3>
-            <RealMatchEventTimeline matchId={match.id} />
+            <RealMatchEventTimeline
+              matchId={match.id}
+              homeName={match.homeName || match.home}
+              awayName={match.awayName || match.away}
+              rawDate={match.rawDate}
+            />
           </div>
         )}
 
         {activeTab === 'lineups' && (
           <div className="info-card" style={{ gridColumn: '1 / -1' }}>
             <h3>التشكيلات الرسمية المؤكدة</h3>
-            <RealMatchLineups matchId={match.id} />
+            <RealMatchLineups
+              matchId={match.id}
+              homeName={match.homeName || match.home}
+              awayName={match.awayName || match.away}
+              rawDate={match.rawDate}
+            />
           </div>
         )}
 
@@ -4420,7 +4460,12 @@ function MatchDetailsPage() {
                 competitionName={compInfo.competitionName}
               />
             ) : (
-              <RealMatchStatistics matchId={match.id} />
+              <RealMatchStatistics
+                matchId={match.id}
+                homeName={match.homeName || match.home}
+                awayName={match.awayName || match.away}
+                rawDate={match.rawDate}
+              />
             )}
           </div>
         )}

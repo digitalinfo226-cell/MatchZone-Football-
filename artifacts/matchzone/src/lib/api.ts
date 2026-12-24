@@ -1172,6 +1172,55 @@ export async function loadRealMatchDetails(matchId: string | number): Promise<Ap
   }
 }
 
+const MATCH_ARCHIVE_LS_KEY = 'mz_match_detail_archive_v1';
+
+interface LocalMatchDetailCache {
+  events?: ApiMatchEvent[];
+  lineups?: ApiMatchLineup[];
+  statistics?: ApiMatchStatistic[];
+  updatedAt: number;
+}
+
+function readLocalMatchArchive(matchId: string | number): LocalMatchDetailCache | null {
+  try {
+    const raw = localStorage.getItem(MATCH_ARCHIVE_LS_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<string, LocalMatchDetailCache>;
+    return parsed[String(matchId)] || null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalMatchArchive(
+  matchId: string | number,
+  patch: Partial<Omit<LocalMatchDetailCache, 'updatedAt'>>
+): void {
+  try {
+    const raw = localStorage.getItem(MATCH_ARCHIVE_LS_KEY);
+    const store: Record<string, LocalMatchDetailCache> = raw ? JSON.parse(raw) : {};
+    const key = String(matchId);
+    const prev = store[key] || { updatedAt: Date.now() };
+    store[key] = {
+      ...prev,
+      ...(patch.events && patch.events.length > 0 ? { events: patch.events } : {}),
+      ...(patch.lineups && patch.lineups.length > 0 ? { lineups: patch.lineups } : {}),
+      ...(patch.statistics && patch.statistics.length > 0 ? { statistics: patch.statistics } : {}),
+      updatedAt: Date.now(),
+    };
+    const entries = Object.entries(store);
+    if (entries.length > 60) {
+      entries.sort((a, b) => (b[1]?.updatedAt || 0) - (a[1]?.updatedAt || 0));
+      const trimmed = Object.fromEntries(entries.slice(0, 60));
+      localStorage.setItem(MATCH_ARCHIVE_LS_KEY, JSON.stringify(trimmed));
+      return;
+    }
+    localStorage.setItem(MATCH_ARCHIVE_LS_KEY, JSON.stringify(store));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
 export async function loadRealMatchEvents(
   matchId: string | number,
   opts?: { homeName?: string; awayName?: string; rawDate?: string }
@@ -1190,6 +1239,7 @@ export async function loadRealMatchEvents(
         rawDate: opts?.rawDate,
       });
       if (directEvents && directEvents.some((ev) => (ev.type || '').toLowerCase().includes('goal'))) {
+        writeLocalMatchArchive(matchId, { events: directEvents });
         return directEvents;
       }
     } catch {
@@ -1197,7 +1247,7 @@ export async function loadRealMatchEvents(
     }
   }
 
-  // 2. Query backend (Kooora/Yallakora scorers for Arab & domestic leagues + ESPN + API-Football)
+  // 2. Query backend (Kooora/Yallakora scorers + ESPN + API-Football + TiDB match_archives)
   try {
     const params = new URLSearchParams();
     if (opts?.homeName) params.set('home', opts.homeName);
@@ -1206,33 +1256,71 @@ export async function loadRealMatchEvents(
     const qs = params.toString() ? `?${params.toString()}` : '';
     const { events } = await request<{ events: ApiMatchEvent[] }>(`/football/matches/${matchId}/events${qs}`);
     if (events && events.length > 0) {
+      writeLocalMatchArchive(matchId, { events });
       return events;
     }
   } catch {
     // ignore
   }
 
-  return directEvents || [];
+  if (directEvents && directEvents.length > 0) {
+    writeLocalMatchArchive(matchId, { events: directEvents });
+    return directEvents;
+  }
+
+  return readLocalMatchArchive(matchId)?.events || [];
 }
 
-export async function loadRealMatchLineups(matchId: string | number): Promise<ApiMatchLineup[]> {
+export async function loadRealMatchLineups(
+  matchId: string | number,
+  opts?: { homeName?: string; awayName?: string; rawDate?: string }
+): Promise<ApiMatchLineup[]> {
   try {
-    const { lineups } = await request<{ lineups: ApiMatchLineup[] }>(`/football/matches/${matchId}/lineups`);
-    if (lineups && lineups.length > 0) return lineups;
+    const params = new URLSearchParams();
+    if (opts?.homeName) params.set('home', opts.homeName);
+    if (opts?.awayName) params.set('away', opts.awayName);
+    if (opts?.rawDate) params.set('date', opts.rawDate);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    const { lineups } = await request<{ lineups: ApiMatchLineup[] }>(`/football/matches/${matchId}/lineups${qs}`);
+    if (lineups && lineups.length > 0) {
+      writeLocalMatchArchive(matchId, { lineups });
+      return lineups;
+    }
   } catch {
     // fall through to direct ESPN
   }
-  return fetchMatchLineupsDirectFromEspn(matchId).catch(() => []);
+  const direct = await fetchMatchLineupsDirectFromEspn(matchId, opts).catch(() => []);
+  if (direct.length > 0) {
+    writeLocalMatchArchive(matchId, { lineups: direct });
+    return direct;
+  }
+  return readLocalMatchArchive(matchId)?.lineups || [];
 }
 
-export async function loadRealMatchStatistics(matchId: string | number): Promise<ApiMatchStatistic[]> {
+export async function loadRealMatchStatistics(
+  matchId: string | number,
+  opts?: { homeName?: string; awayName?: string; rawDate?: string }
+): Promise<ApiMatchStatistic[]> {
   try {
-    const { statistics } = await request<{ statistics: ApiMatchStatistic[] }>(`/football/matches/${matchId}/statistics`);
-    if (statistics && statistics.length > 0) return statistics;
+    const params = new URLSearchParams();
+    if (opts?.homeName) params.set('home', opts.homeName);
+    if (opts?.awayName) params.set('away', opts.awayName);
+    if (opts?.rawDate) params.set('date', opts.rawDate);
+    const qs = params.toString() ? `?${params.toString()}` : '';
+    const { statistics } = await request<{ statistics: ApiMatchStatistic[] }>(`/football/matches/${matchId}/statistics${qs}`);
+    if (statistics && statistics.length > 0) {
+      writeLocalMatchArchive(matchId, { statistics });
+      return statistics;
+    }
   } catch {
     // fall through to direct ESPN
   }
-  return fetchMatchStatisticsDirectFromEspn(matchId).catch(() => []);
+  const direct = await fetchMatchStatisticsDirectFromEspn(matchId, opts).catch(() => []);
+  if (direct.length > 0) {
+    writeLocalMatchArchive(matchId, { statistics: direct });
+    return direct;
+  }
+  return readLocalMatchArchive(matchId)?.statistics || [];
 }
 
 /**

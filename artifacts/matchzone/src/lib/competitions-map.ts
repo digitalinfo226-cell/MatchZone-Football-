@@ -367,9 +367,11 @@ export const VERIFIED_COMPETITION_LOGOS: Record<string, string> = {
   'كأس السوبر السعودي': 'https://media.api-sports.io/football/leagues/826.png',
   '826': 'https://media.api-sports.io/football/leagues/826.png',
 
-  'afc asian cup': 'https://media.api-sports.io/football/leagues/16.png',
-  'كأس آسيا': 'https://media.api-sports.io/football/leagues/16.png',
+  'afc asian cup': 'https://media.api-sports.io/football/leagues/7.png',
+  'كأس آسيا': 'https://media.api-sports.io/football/leagues/7.png',
+  '24': 'https://media.api-sports.io/football/leagues/7.png',
   'concacaf champions cup': 'https://media.api-sports.io/football/leagues/16.png',
+  'concacaf.champions': 'https://media.api-sports.io/football/leagues/16.png',
   '16': 'https://media.api-sports.io/football/leagues/16.png',
 
   // Additional Arab Cups & Leagues
@@ -415,6 +417,53 @@ export const VERIFIED_COMPETITION_LOGOS: Record<string, string> = {
   '30': 'https://media.api-sports.io/football/leagues/30.png',
   '32': 'https://media.api-sports.io/football/leagues/32.png',
   '34': 'https://media.api-sports.io/football/leagues/34.png',
+
+  // Expanded World & Continental Competitions
+  'liga mx': 'https://media.api-sports.io/football/leagues/262.png',
+  'mex.1': 'https://media.api-sports.io/football/leagues/262.png',
+  '262': 'https://media.api-sports.io/football/leagues/262.png',
+  'conmebol sudamericana': 'https://media.api-sports.io/football/leagues/11.png',
+  'copa sudamericana': 'https://media.api-sports.io/football/leagues/11.png',
+  'conmebol.sudamericana': 'https://media.api-sports.io/football/leagues/11.png',
+  '11': 'https://media.api-sports.io/football/leagues/11.png',
+  'concacaf gold cup': 'https://media.api-sports.io/football/leagues/22.png',
+  'concacaf.gold': 'https://media.api-sports.io/football/leagues/22.png',
+  '22': 'https://media.api-sports.io/football/leagues/22.png',
+  'fifa arab cup': 'https://media.api-sports.io/football/leagues/28.png',
+  'arab cup': 'https://media.api-sports.io/football/leagues/28.png',
+  'fifa.arab': 'https://media.api-sports.io/football/leagues/28.png',
+  '28': 'https://media.api-sports.io/football/leagues/28.png',
+  'olympic football tournament': 'https://media.api-sports.io/football/leagues/480.png',
+  'olympic football': 'https://media.api-sports.io/football/leagues/480.png',
+  'fifa.olympics': 'https://media.api-sports.io/football/leagues/480.png',
+  '480': 'https://media.api-sports.io/football/leagues/480.png',
+  'swiss super league': 'https://media.api-sports.io/football/leagues/207.png',
+  'sui.1': 'https://media.api-sports.io/football/leagues/207.png',
+  '207': 'https://media.api-sports.io/football/leagues/207.png',
+  'austrian bundesliga': 'https://media.api-sports.io/football/leagues/218.png',
+  'aut.1': 'https://media.api-sports.io/football/leagues/218.png',
+  '218': 'https://media.api-sports.io/football/leagues/218.png',
+  'danish superliga': 'https://media.api-sports.io/football/leagues/119.png',
+  'den.1': 'https://media.api-sports.io/football/leagues/119.png',
+  '119': 'https://media.api-sports.io/football/leagues/119.png',
+  'norwegian eliteserien': 'https://media.api-sports.io/football/leagues/103.png',
+  'eliteserien': 'https://media.api-sports.io/football/leagues/103.png',
+  'nor.1': 'https://media.api-sports.io/football/leagues/103.png',
+  '103': 'https://media.api-sports.io/football/leagues/103.png',
+  'swedish allsvenskan': 'https://media.api-sports.io/football/leagues/113.png',
+  'allsvenskan': 'https://media.api-sports.io/football/leagues/113.png',
+  'swe.1': 'https://media.api-sports.io/football/leagues/113.png',
+  '113': 'https://media.api-sports.io/football/leagues/113.png',
+  'j1 league': 'https://media.api-sports.io/football/leagues/98.png',
+  'jpn.1': 'https://media.api-sports.io/football/leagues/98.png',
+  '98': 'https://media.api-sports.io/football/leagues/98.png',
+  'k league 1': 'https://media.api-sports.io/football/leagues/292.png',
+  'kor.1': 'https://media.api-sports.io/football/leagues/292.png',
+  '292': 'https://media.api-sports.io/football/leagues/292.png',
+  'a-league men': 'https://media.api-sports.io/football/leagues/188.png',
+  'a-league': 'https://media.api-sports.io/football/leagues/188.png',
+  'aus.1': 'https://media.api-sports.io/football/leagues/188.png',
+  '188': 'https://media.api-sports.io/football/leagues/188.png',
 };
 
 // Verified Arabic mappings for major international and club competitions
@@ -617,6 +666,25 @@ const VERIFIED_ARABIC_COMPETITIONS: Record<string, { arabicName: string; default
   'liga profesional argentina': { arabicName: 'الدوري الأرجنتيني', defaultCountry: 'الأرجنتين' },
   'argentine liga profesional': { arabicName: 'الدوري الأرجنتيني', defaultCountry: 'الأرجنتين' },
   'الدوري الأرجنتيني': { arabicName: 'الدوري الأرجنتيني', defaultCountry: 'الأرجنتين' },
+  'liga mx': { arabicName: 'الدوري المكسيكي (Liga MX)', defaultCountry: 'المكسيك' },
+  'conmebol sudamericana': { arabicName: 'كوبا سودأمريكانا', defaultCountry: 'أمريكا الجنوبية' },
+  'copa sudamericana': { arabicName: 'كوبا سودأمريكانا', defaultCountry: 'أمريكا الجنوبية' },
+  'fifa arab cup': { arabicName: 'كأس العرب للمنتخبات', defaultCountry: 'العالم العربي' },
+  'arab cup': { arabicName: 'كأس العرب للمنتخبات', defaultCountry: 'العالم العربي' },
+  'olympic football tournament': { arabicName: 'الأولمبياد - كرة القدم', defaultCountry: 'دولي' },
+  'olympics men': { arabicName: 'الأولمبياد - كرة القدم', defaultCountry: 'دولي' },
+  'swiss super league': { arabicName: 'الدوري السويسري الممتاز', defaultCountry: 'سويسرا' },
+  'austrian bundesliga': { arabicName: 'الدوري النمساوي الممتاز', defaultCountry: 'النمسا' },
+  'danish superliga': { arabicName: 'الدوري الدنماركي الممتاز', defaultCountry: 'الدنمارك' },
+  'superliga': { arabicName: 'الدوري الدنماركي الممتاز', defaultCountry: 'الدنمارك' },
+  'norwegian eliteserien': { arabicName: 'الدوري النرويجي الممتاز', defaultCountry: 'النرويج' },
+  'eliteserien': { arabicName: 'الدوري النرويجي الممتاز', defaultCountry: 'النرويج' },
+  'swedish allsvenskan': { arabicName: 'الدوري السويدي الممتاز', defaultCountry: 'السويد' },
+  'allsvenskan': { arabicName: 'الدوري السويدي الممتاز', defaultCountry: 'السويد' },
+  'j1 league': { arabicName: 'الدوري الياباني الممتاز', defaultCountry: 'اليابان' },
+  'k league 1': { arabicName: 'الدوري الكوري الجنوبي', defaultCountry: 'كوريا الجنوبية' },
+  'a-league men': { arabicName: 'الدوري الأسترالي الممتاز', defaultCountry: 'أستراليا' },
+  'a-league': { arabicName: 'الدوري الأسترالي الممتاز', defaultCountry: 'أستراليا' },
 };
 
 // Verified Arabic country translations
@@ -660,6 +728,13 @@ const VERIFIED_ARABIC_COUNTRIES: Record<string, string> = {
   'mexico': 'المكسيك',
   'japan': 'اليابان',
   'south korea': 'كوريا الجنوبية',
+  'switzerland': 'سويسرا',
+  'austria': 'النمسا',
+  'denmark': 'الدنمارك',
+  'norway': 'النرويج',
+  'sweden': 'السويد',
+  'australia': 'أستراليا',
+  'arab world': 'العالم العربي',
 };
 
 /**
@@ -689,6 +764,15 @@ export function getCountryFlagUrl(country?: string): string | null {
   if (c.includes('كندا') || c.includes('canada')) return 'https://flagcdn.com/w40/ca.png';
   if (c.includes('الأرجنتين') || c.includes('argentina')) return 'https://flagcdn.com/w40/ar.png';
   if (c.includes('الولايات المتحدة') || c.includes('usa') || c.includes('united states')) return 'https://flagcdn.com/w40/us.png';
+  if (c.includes('المكسيك') || c.includes('mexico')) return 'https://flagcdn.com/w40/mx.png';
+  if (c.includes('سويسرا') || c.includes('switzerland')) return 'https://flagcdn.com/w40/ch.png';
+  if (c.includes('النمسا') || c.includes('austria')) return 'https://flagcdn.com/w40/at.png';
+  if (c.includes('الدنمارك') || c.includes('denmark')) return 'https://flagcdn.com/w40/dk.png';
+  if (c.includes('النرويج') || c.includes('norway')) return 'https://flagcdn.com/w40/no.png';
+  if (c.includes('السويد') || c.includes('sweden')) return 'https://flagcdn.com/w40/se.png';
+  if (c.includes('اليابان') || c.includes('japan')) return 'https://flagcdn.com/w40/jp.png';
+  if (c.includes('كوريا الجنوبية') || c.includes('south korea')) return 'https://flagcdn.com/w40/kr.png';
+  if (c.includes('أستراليا') || c.includes('australia')) return 'https://flagcdn.com/w40/au.png';
   return null;
 }
 
