@@ -424,22 +424,80 @@ function normalizeMatchTeamName(name: string): string {
   return s;
 }
 
+function toPhoneticSkeletonFrontend(raw: string): string {
+  let s = (raw || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\b(الرياضي|الرياضية|نادي|اتحاد|شباب|أمل|امل|مستقبل|fc|cf|sc|ac|as|afc|kv|kvc|rc|ud|sv|vk)\b/gi, ' ')
+    .replace(/(^|\s)ال/g, '$1')
+    .replace(/(^|\s)ب(?=[أإآا])/g, '$1');
+
+  const arMap: Record<string, string> = {
+    ا: 'a', أ: 'a', إ: 'a', آ: 'a', ى: 'a', ة: 'a',
+    ب: 'b', ت: 't', ث: 't', ط: 't',
+    ج: 'j', ح: 'h', ه: 'h', خ: 'kh',
+    د: 'd', ذ: 'z', ض: 'd', ظ: 'z',
+    ر: 'r', ز: 'z',
+    س: 's', ص: 's', ش: 'sh',
+    ع: 'a', غ: 'g',
+    ف: 'f', ق: 'k', ك: 'k',
+    ل: 'l', م: 'm', ن: 'n',
+    و: 'w', ي: 'y', ئ: 'y', ؤ: 'w',
+  };
+
+  let out = '';
+  for (const ch of s) out += arMap[ch] ?? ch;
+  return out
+    .replace(/ph/g, 'f')
+    .replace(/sh|ch/g, 's')
+    .replace(/th/g, 't')
+    .replace(/c(?=[eiy])/g, 's')
+    .replace(/[cqk]/g, 'k')
+    .replace(/[vp]/g, (m) => (m === 'v' ? 'f' : 'b'))
+    .replace(/[gj]/g, 'j')
+    .replace(/[^a-z0-9]/g, '')
+    .replace(/[aeiouyw]+/g, '')
+    .replace(/(.)\1+/g, '$1');
+}
+
+function frontendDiceSim(a: string, b: string): number {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  if (a.includes(b) || b.includes(a)) return 0.88;
+  const setA = new Set(a.split(''));
+  const setB = new Set(b.split(''));
+  let inter = 0;
+  for (const c of setA) if (setB.has(c)) inter++;
+  return (2 * inter) / (setA.size + setB.size);
+}
+
 function areMatchesSameFrontend(homeA?: string, awayA?: string, homeB?: string, awayB?: string): boolean {
   const hA = normalizeMatchTeamName(homeA || '');
   const aA = normalizeMatchTeamName(awayA || '');
   const hB = normalizeMatchTeamName(homeB || '');
   const aB = normalizeMatchTeamName(awayB || '');
 
-  if (!hA || !aA || !hB || !aB) return false;
+  if (hA && aA && hB && aB) {
+    const direct =
+      (hA === hB || hA.includes(hB) || hB.includes(hA)) &&
+      (aA === aB || aA.includes(aB) || aB.includes(aA));
+    const reversed =
+      (hA === aB || hA.includes(aB) || aB.includes(hA)) &&
+      (aA === hB || aA.includes(hB) || hB.includes(aA));
+    if (direct || reversed) return true;
+  }
 
-  const direct =
-    (hA === hB || hA.includes(hB) || hB.includes(hA)) &&
-    (aA === aB || aA.includes(aB) || aB.includes(aA));
-  const reversed =
-    (hA === aB || hA.includes(aB) || aB.includes(hA)) &&
-    (aA === hB || aA.includes(hB) || hB.includes(aA));
+  const skHA = toPhoneticSkeletonFrontend(homeA || '');
+  const skAA = toPhoneticSkeletonFrontend(awayA || '');
+  const skHB = toPhoneticSkeletonFrontend(homeB || '');
+  const skAB = toPhoneticSkeletonFrontend(awayB || '');
+  if (skHA.length >= 3 && skAA.length >= 3 && skHB.length >= 3 && skAB.length >= 3) {
+    if (frontendDiceSim(skHA, skHB) >= 0.78 && frontendDiceSim(skAA, skAB) >= 0.78) return true;
+    if (frontendDiceSim(skHA, skAB) >= 0.78 && frontendDiceSim(skAA, skHB) >= 0.78) return true;
+  }
 
-  return direct || reversed;
+  return false;
 }
 
 function deduplicateMatchesList(list: Match[]): Match[] {

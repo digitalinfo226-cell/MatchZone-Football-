@@ -643,6 +643,82 @@ export function isMajorCompetitionRaw(f: ApiFootballFixtureRaw): boolean {
     return true;
   }
 
+  if (
+    [262, 11, 24, 22, 400, 28, 480, 207, 218, 119, 103, 113, 98, 292, 188, 253, 13, 40, 141].includes(leagueId)
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+function toClientPhoneticSkeleton(raw: string): string {
+  let s = (raw || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\b(الرياضي|الرياضية|نادي|اتحاد|شباب|أمل|امل|مستقبل|fc|cf|sc|ac|as|afc|kv|kvc|rc|ud|sv|vk)\b/gi, ' ')
+    .replace(/(^|\s)ال/g, '$1')
+    .replace(/(^|\s)ب(?=[أإآا])/g, '$1');
+
+  const arMap: Record<string, string> = {
+    ا: 'a', أ: 'a', إ: 'a', آ: 'a', ى: 'a', ة: 'a',
+    ب: 'b', ت: 't', ث: 't', ط: 't',
+    ج: 'j', ح: 'h', ه: 'h', خ: 'kh',
+    د: 'd', ذ: 'z', ض: 'd', ظ: 'z',
+    ر: 'r', ز: 'z',
+    س: 's', ص: 's', ش: 'sh',
+    ع: 'a', غ: 'g',
+    ف: 'f', ق: 'k', ك: 'k',
+    ل: 'l', م: 'm', ن: 'n',
+    و: 'w', ي: 'y', ئ: 'y', ؤ: 'w',
+  };
+
+  let out = '';
+  for (const ch of s) out += arMap[ch] ?? ch;
+  return out
+    .replace(/ph/g, 'f')
+    .replace(/sh|ch/g, 's')
+    .replace(/th/g, 't')
+    .replace(/c(?=[eiy])/g, 's')
+    .replace(/[cqk]/g, 'k')
+    .replace(/[vp]/g, (m) => (m === 'v' ? 'f' : 'b'))
+    .replace(/[gj]/g, 'j')
+    .replace(/[^a-z0-9]/g, '')
+    .replace(/[aeiouyw]+/g, '')
+    .replace(/(.)\1+/g, '$1');
+}
+
+function clientPhoneticMatch(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  if (a === b || (a.length >= 4 && b.length >= 4 && (a.includes(b) || b.includes(a)))) return true;
+  const setA = new Set(a.split(''));
+  const setB = new Set(b.split(''));
+  let inter = 0;
+  for (const c of setA) if (setB.has(c)) inter++;
+  return (2 * inter) / (setA.size + setB.size) >= 0.78;
+}
+
+export function areClientMatchesSame(homeA?: string, awayA?: string, homeB?: string, awayB?: string): boolean {
+  const hA = normTeam(homeA || '');
+  const aA = normTeam(awayA || '');
+  const hB = normTeam(homeB || '');
+  const aB = normTeam(awayB || '');
+  if (hA && aA && hB && aB) {
+    const direct = (hA === hB || hA.includes(hB) || hB.includes(hA)) && (aA === aB || aA.includes(aB) || aB.includes(aA));
+    const rev = (hA === aB || hA.includes(aB) || aB.includes(hA)) && (aA === hB || aA.includes(hB) || hB.includes(aA));
+    if (direct || rev) return true;
+  }
+  const skHA = toClientPhoneticSkeleton(homeA || '');
+  const skAA = toClientPhoneticSkeleton(awayA || '');
+  const skHB = toClientPhoneticSkeleton(homeB || '');
+  const skAB = toClientPhoneticSkeleton(awayB || '');
+  if (skHA.length >= 3 && skAA.length >= 3 && skHB.length >= 3 && skAB.length >= 3) {
+    return (
+      (clientPhoneticMatch(skHA, skHB) && clientPhoneticMatch(skAA, skAB)) ||
+      (clientPhoneticMatch(skHA, skAB) && clientPhoneticMatch(skAA, skHB))
+    );
+  }
   return false;
 }
 
@@ -828,12 +904,12 @@ export async function loadRemoteData(): Promise<{
 
     const existingIdx = combinedRaw.findIndex((ex) => {
       if (ex.fixture?.id === fId) return true;
-      const exH = normTeam(ex.teams?.home?.name || '');
-      const exA = normTeam(ex.teams?.away?.name || '');
-      if (!h || !a || !exH || !exA) return false;
-      const direct = (h === exH || h.includes(exH) || exH.includes(h)) && (a === exA || a.includes(exA) || exA.includes(a));
-      const reversed = (h === exA || h.includes(exA) || exA.includes(h)) && (a === exH || a.includes(exH) || exH.includes(a));
-      return direct || reversed;
+      return areClientMatchesSame(
+        f.teams?.home?.name || '',
+        f.teams?.away?.name || '',
+        ex.teams?.home?.name || '',
+        ex.teams?.away?.name || ''
+      );
     });
 
     if (existingIdx === -1) {
@@ -1101,12 +1177,14 @@ export async function loadFixturesByDate(date: string): Promise<Match[]> {
       if (mDate !== date) continue;
 
       const h = normTeam(m.homeName || m.home);
-      const a = normTeam(m.awayName || m.away);
       const existing = merged.find((ex) => {
         if (String(ex.id) === String(m.id)) return true;
-        const exH = normTeam(ex.homeName || ex.home);
-        const exA = normTeam(ex.awayName || ex.away);
-        return Boolean(h && a && exH && exA && ((h === exH && a === exA) || (h === exA && a === exH)));
+        return areClientMatchesSame(
+          m.homeName || m.home,
+          m.awayName || m.away,
+          ex.homeName || ex.home,
+          ex.awayName || ex.away
+        );
       });
       if (!existing) {
         merged.push(m);

@@ -213,15 +213,25 @@ export function isMajorCompetition(f: ApiFootballFixture): boolean {
     /\bu-?1[5-9]\b/i.test(home) || /\bu-?2[0-3]\b/i.test(home) ||
     /\bu-?1[5-9]\b/i.test(away) || /\bu-?2[0-3]\b/i.test(away) ||
     name.includes("youth") || name.includes("reserve") || name.includes("2nd") || name.includes("division 2") ||
-    name.includes("serie b") || name.includes("serie c") || name.includes("segunda") || name.includes("championship") ||
-    name.includes("league one") || name.includes("league two") || name.includes("ligue 2") || name.includes("2. bundesliga");
+    name.includes("serie b") || name.includes("serie c") || name.includes("segunda") ||
+    name.includes("scottish championship") || name.includes("spfl championship") ||
+    name.includes("national league") || name.includes("league 1") || name.includes("league 2") ||
+    (name.includes("championship") && leagueId !== 40 && !name.includes("efl championship") && !name.includes("دوري البطولة")) ||
+    name.includes("league one") || name.includes("league two") || name.includes("ligue 2") || name.includes("2. bundesliga") ||
+    home.includes("chemal") || away.includes("pompier") || name.includes("mauritan");
 
   if (isYouthOrLower) return false;
 
   const leagueId = Number(f.league.id);
 
-  // Big 5 exact IDs & strict countries (rejection of Ghana, Bhutan, Peru, etc.)
-  if ([39, 2021].includes(leagueId)) return country === "england" || country === "";
+  // Big 5 exact IDs & strict countries (rejection of Ghana, Bhutan, Peru, Mauritania, Scotland, etc.)
+  if ([39, 2021].includes(leagueId)) {
+    const isScottishOrForeign =
+      ["rangers", "celtic", "kilmarnock", "aberdeen", "hearts", "hibernian", "chemal", "pompier"].some(
+        (t) => home.includes(t) || away.includes(t)
+      );
+    return !isScottishOrForeign && (country === "england" || country === "uk" || country === "");
+  }
   if ([140, 2014].includes(leagueId)) return country === "spain" || country === "";
   if ([135, 2019].includes(leagueId)) return country === "italy" || country === "";
   if ([78, 2002].includes(leagueId)) return country === "germany" || country === "";
@@ -298,7 +308,9 @@ export function isMajorCompetition(f: ApiFootballFixture): boolean {
   if (leagueId === 186 || name.includes("algeri") || name.includes("الجزائري")) return true;
   if ([305, 301].includes(leagueId) || name.includes("qatar") || name.includes("adnoc") || name.includes("الإماراتي") || name.includes("القطري")) return true;
 
-  // Additional Major European & Americas Leagues
+  // Additional Major European, Americas & Global Leagues
+  if ([40, 141].includes(leagueId)) return true;
+  if ([262, 11, 24, 207, 218, 119, 103, 113, 98, 292, 188, 28, 480, 297, 542, 316, 253, 13].includes(leagueId)) return true;
   if (leagueId === 94 || name.includes("primeira liga") || name.includes("liga portugal") || name.includes("البرتغالي")) return true;
   if (leagueId === 88 || name.includes("eredivisie") || name.includes("الهولندي")) return true;
   if (leagueId === 203 || leagueId === 206 || name.includes("super lig") || name.includes("süper lig") || name.includes("turkish cup") || name.includes("التركي") || name.includes("كأس تركيا")) return true;
@@ -772,7 +784,91 @@ const CANONICAL_TEAM_KEYS: Record<string, string> = {
   "kabylie": "jskabylie",
   "jskabylie": "jskabylie",
   "شبيبة القبائل": "jskabylie",
+  // Boxing Day & European/Arab Cross-Language Canonical Keys
+  "hull": "hullcity",
+  "hullcity": "hullcity",
+  "هال سيتي": "hullcity",
+  "ipswich": "ipswichtown",
+  "ipswichtown": "ipswichtown",
+  "إيبسويتش تاون": "ipswichtown",
+  "ايبسويتش تاون": "ipswichtown",
+  "brentford": "brentford",
+  "برينتفورد": "brentford",
+  "sunderland": "sunderland",
+  "سندرلاند": "sunderland",
+  "astonvilla": "astonvilla",
+  "أستون فيلا": "astonvilla",
+  "leeds": "leedsunited",
+  "leedsunited": "leedsunited",
+  "ليدز يونايتد": "leedsunited",
+  "ohleuven": "ohleuven",
+  "oudheverleeleuven": "ohleuven",
+  "oudheverlee": "ohleuven",
+  "أود هيفيرلي": "ohleuven",
+  "اود هيفيرلي": "ohleuven",
+  "westerlo": "westerlo",
+  "فيسترلو": "westerlo",
+  "kortrijk": "kortrijk",
+  "كورتريك": "kortrijk",
+  "cerclebrugge": "cerclebrugge",
+  "سيركل بروج": "cerclebrugge",
+  "standardliege": "standardliege",
+  "ستاندارد لييج": "standardliege",
+  "unionsaintgilloise": "unionsg",
+  "يونيون سانت جيلواز": "unionsg",
+  "avellino": "avellino",
+  "أفيلينو": "avellino",
+  "juvestabia": "juvestabia",
+  "يوفي ستابيا": "juvestabia",
+  "أمل حمام سوسة": "hammamsousse",
+  "الأمل الرياضي بحمام سوسة": "hammamsousse",
+  "امل حمام سوسه": "hammamsousse",
+  "مستقبل المرسى": "marsa",
 };
+
+function toPhoneticSkeleton(raw: string): string {
+  let s = (raw || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+
+  // Strip common Arabic & Latin club prefixes/noise
+  s = s
+    .replace(/\b(الرياضي|الرياضية|نادي|اتحاد|شباب|أمل|امل|مستقبل|fc|cf|sc|ac|as|afc|kv|kvc|rc|ud|sv|vk)\b/gi, " ")
+    .replace(/(^|\s)ال/g, "$1")
+    .replace(/(^|\s)ب(?=[أإآا])/g, "$1");
+
+  // Transliterate Arabic characters to phonetic Latin skeleton
+  const arMap: Record<string, string> = {
+    ا: "a", أ: "a", إ: "a", آ: "a", ى: "a", ة: "a",
+    ب: "b", ت: "t", ث: "t", ط: "t",
+    ج: "j", ح: "h", ه: "h", خ: "kh",
+    د: "d", ذ: "z", ض: "d", ظ: "z",
+    ر: "r", ز: "z",
+    س: "s", ص: "s", ش: "sh",
+    ع: "a", غ: "g",
+    ف: "f", ق: "k", ك: "k",
+    ل: "l", م: "m", ن: "n",
+    و: "w", ي: "y", ئ: "y", ؤ: "w",
+  };
+
+  let out = "";
+  for (const ch of s) {
+    out += arMap[ch] ?? ch;
+  }
+
+  return out
+    .replace(/ph/g, "f")
+    .replace(/sh|ch/g, "s")
+    .replace(/th/g, "t")
+    .replace(/c(?=[eiy])/g, "s")
+    .replace(/[cqk]/g, "k")
+    .replace(/[vp]/g, (m) => (m === "v" ? "f" : "b"))
+    .replace(/[gj]/g, "j")
+    .replace(/[^a-z0-9]/g, "")
+    .replace(/[aeiouyw]+/g, "")
+    .replace(/(.)\1+/g, "$1");
+}
 
 export function getCanonicalTeamKey(name: string): string {
   const norm = normalizeTeamName(name);
@@ -841,6 +937,19 @@ export function areMatchesSame(
   const hSim = stringSimilarityScore(cHA, cHB);
   const aSim = stringSimilarityScore(cAA, cAB);
   if (hSim >= 0.72 && aSim >= 0.72) return true;
+
+  // Phonetic consonant-skeleton comparison catches Arabic <-> English club translations across all leagues
+  const skHA = toPhoneticSkeleton(homeA);
+  const skAA = toPhoneticSkeleton(awayA);
+  const skHB = toPhoneticSkeleton(homeB);
+  const skAB = toPhoneticSkeleton(awayB);
+  if (skHA.length >= 3 && skAA.length >= 3 && skHB.length >= 3 && skAB.length >= 3) {
+    const phDirect =
+      stringSimilarityScore(skHA, skHB) >= 0.78 && stringSimilarityScore(skAA, skAB) >= 0.78;
+    const phRev =
+      stringSimilarityScore(skHA, skAB) >= 0.78 && stringSimilarityScore(skAA, skHB) >= 0.78;
+    if (phDirect || phRev) return true;
+  }
 
   return false;
 }
@@ -1216,8 +1325,21 @@ export function normalizeFixtureLeague(fixture: ApiFootballFixture): void {
     return;
   }
 
-  // Scottish Premiership
-  if (rawName.includes("scottish premiership") || rawName.includes("الاسكتلندي") || fixture.league.id === 179) {
+  // Scottish Premiership (must run BEFORE generic Premier League check & fixes Matchora mislabeling Rangers/Celtic as EPL)
+  const homeLower = (fixture.teams?.home?.name || "").toLowerCase();
+  const awayLower = (fixture.teams?.away?.name || "").toLowerCase();
+  const isScottishTeams = [
+    "celtic", "rangers", "kilmarnock", "aberdeen", "hearts", "hibernian",
+    "st mirren", "dundee", "motherwell", "livingston", "ross county", "falkirk",
+  ].some((t) => homeLower.includes(t) || awayLower.includes(t));
+
+  if (
+    rawName.includes("scottish premiership") ||
+    rawName.includes("scottish premier") ||
+    rawName.includes("الاسكتلندي") ||
+    fixture.league.id === 179 ||
+    (isScottishTeams && !rawName.includes("champions") && !rawName.includes("europa"))
+  ) {
     fixture.league.name = "الدوري الاسكتلندي الممتاز";
     fixture.league.country = "Scotland";
     fixture.league.id = 179;
@@ -1265,8 +1387,25 @@ export function normalizeFixtureLeague(fixture: ApiFootballFixture): void {
     return;
   }
 
-  // English Premier League
-  if ((rawName.includes("premier league") || rawName.includes("إنجليزي")) && !rawName.includes("egypt")) {
+  // English Premier League (strict: exclude League 1/2, National League, Mauritania, Scottish, Egypt)
+  const rawCountryLower = (fixture.league.country || "").toLowerCase().trim();
+  const isLowerEnglishOrForeign =
+    rawName.includes("league 1") ||
+    rawName.includes("league 2") ||
+    rawName.includes("league one") ||
+    rawName.includes("league two") ||
+    rawName.includes("national league") ||
+    rawName.includes("championship") ||
+    rawName.includes("egypt") ||
+    rawName.includes("mauritan") ||
+    homeLower.includes("chemal") ||
+    awayLower.includes("pompier");
+
+  if (
+    !isLowerEnglishOrForeign &&
+    ((rawName.includes("premier league") && (rawCountryLower === "" || rawCountryLower === "england" || rawCountryLower === "uk" || rawCountryLower === "إنجلترا")) ||
+      rawName.includes("الدوري الإنجليزي الممتاز"))
+  ) {
     fixture.league.name = "الدوري الإنجليزي الممتاز";
     fixture.league.country = "England";
     fixture.league.id = 39;
@@ -1275,7 +1414,12 @@ export function normalizeFixtureLeague(fixture: ApiFootballFixture): void {
   }
 
   // Spanish La Liga
-  if (rawName.includes("la liga") || rawName.includes("laliga") || rawName.includes("إسباني") || fixture.league.id === 140) {
+  if (
+    (rawName.includes("la liga") || rawName.includes("laliga") || rawName.includes("إسباني") || fixture.league.id === 140) &&
+    !rawName.includes("laliga 2") &&
+    !rawName.includes("segunda") &&
+    !rawName.includes("الدرجة الثانية")
+  ) {
     fixture.league.name = "الدوري الإسباني";
     fixture.league.country = "Spain";
     fixture.league.id = 140;
@@ -1283,8 +1427,14 @@ export function normalizeFixtureLeague(fixture: ApiFootballFixture): void {
     return;
   }
 
-  // Italian Serie A
-  if ((rawName.includes("serie a") || rawName.includes("إيطالي")) && !rawName.includes("brazil")) {
+  // Italian Serie A (strict: never grab Serie B)
+  if (
+    ((rawName.includes("serie a") || rawName.includes("الدوري الإيطالي")) &&
+      !rawName.includes("brazil") &&
+      !rawName.includes("serie b") &&
+      !rawName.includes("الدرجة الثانية")) ||
+    fixture.league.id === 135
+  ) {
     fixture.league.name = "الدوري الإيطالي";
     fixture.league.country = "Italy";
     fixture.league.id = 135;
@@ -1292,8 +1442,12 @@ export function normalizeFixtureLeague(fixture: ApiFootballFixture): void {
     return;
   }
 
-  // German Bundesliga
-  if (rawName.includes("bundesliga") || rawName.includes("ألماني") || fixture.league.id === 78) {
+  // German Bundesliga (never grab 2. Bundesliga)
+  if (
+    ((rawName.includes("bundesliga") && !rawName.includes("austria") && !rawName.includes("2. bundesliga")) ||
+      rawName === "الدوري الألماني") ||
+    fixture.league.id === 78
+  ) {
     fixture.league.name = "الدوري الألماني";
     fixture.league.country = "Germany";
     fixture.league.id = 78;
@@ -1301,8 +1455,12 @@ export function normalizeFixtureLeague(fixture: ApiFootballFixture): void {
     return;
   }
 
-  // French Ligue 1
-  if (rawName.includes("ligue 1") || rawName.includes("فرنسي") || fixture.league.id === 61) {
+  // French Ligue 1 (never grab Ligue 2)
+  if (
+    ((rawName.includes("ligue 1") && !rawName.includes("algeri") && !rawName.includes("tunis") && !rawName.includes("ligue 2")) ||
+      rawName === "الدوري الفرنسي") ||
+    fixture.league.id === 61
+  ) {
     fixture.league.name = "الدوري الفرنسي";
     fixture.league.country = "France";
     fixture.league.id = 61;
@@ -1544,14 +1702,16 @@ export function deduplicateFixtures(fixtures: ApiFootballFixture[]): ApiFootball
       }
 
       // If one fixture is Matchora (stream-bearing) and the other is ESPN/API-Football (rich metadata):
-      // Merge best of both: Matchora ID (for streaming) + ESPN's badges/scores/league details!
+      // Merge best of both: Matchora ID (for streaming) + ESPN/Kooora authoritative league & badges & clock!
       if (isNewMatchora && !isExistingMatchora) {
-        // Keep Matchora fixture so stream works, but copy rich badges and league from ESPN
         if (existing.teams.home.logo && !existing.teams.home.logo.includes("53.png")) {
           fixture.teams.home.logo = existing.teams.home.logo;
         }
         if (existing.teams.away.logo && !existing.teams.away.logo.includes("53.png")) {
           fixture.teams.away.logo = existing.teams.away.logo;
+        }
+        if (existing.league?.id) {
+          fixture.league = { ...existing.league };
         }
         if (existing.goals?.home != null) {
           fixture.goals = existing.goals;
@@ -1567,6 +1727,9 @@ export function deduplicateFixtures(fixtures: ApiFootballFixture[]): ApiFootball
         }
         if (fixture.teams.away.logo && !fixture.teams.away.logo.includes("53.png")) {
           existing.teams.away.logo = fixture.teams.away.logo;
+        }
+        if (fixture.league?.id) {
+          existing.league = { ...fixture.league };
         }
         if (fixture.goals?.home != null) {
           existing.goals = fixture.goals;
@@ -1633,7 +1796,8 @@ router.get(
         getMenaLiveFixtures().catch(() => [] as ApiFootballFixture[]),
       ]);
 
-      const allLive = deduplicateFixtures([...matchoraLive, ...espnLive, ...menaLive]);
+      // Prioritize authoritative ESPN & MENA fixtures before Matchora during league/badge merging, and filter out lower divisions
+      const allLive = deduplicateFixtures([...espnLive, ...menaLive, ...matchoraLive]).filter(isMajorCompetition);
       if (allLive.length > 0) {
         res.json({ fixtures: allLive });
         return;
@@ -1767,8 +1931,8 @@ router.get(
         getArchivedFixturesByDate(date).catch(() => [] as ApiFootballFixture[]),
       ]);
 
-      // Combine fixtures (live/fresh sources first so scores stay current; archived fills any finished matches dropped after midnight)
-      const combined = deduplicateFixtures([...matchoraFixtures, ...espnFixtures, ...menaFixtures, ...archivedFixtures]);
+      // Combine fixtures (ESPN first for accurate competition classification; Matchora merged by ID for streams; MENA + archived fill Arab leagues)
+      const combined = deduplicateFixtures([...espnFixtures, ...matchoraFixtures, ...menaFixtures, ...archivedFixtures]).filter(isMajorCompetition);
 
       // Strictly filter to the requested date (YYYY-MM-DD in UTC/GMT+0 Moroccan time).
       // Matches kicking off at or after 00:00 belong to the next date!

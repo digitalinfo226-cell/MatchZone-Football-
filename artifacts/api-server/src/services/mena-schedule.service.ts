@@ -604,7 +604,10 @@ const COMPETITION_RULES: Array<{
   },
   {
     match: (raw, en) =>
-      (en.includes("serie-a") || raw.includes("الدوري الإيطالي")) && !raw.includes("برازيلي"),
+      (en.includes("serie-a") || (raw.includes("الدوري الإيطالي") && !raw.includes("الثاني") && !raw.includes("ب"))) &&
+      !raw.includes("برازيلي") &&
+      !en.includes("serie-b") &&
+      !raw.includes("serie b"),
     meta: {
       id: 135,
       name: "الدوري الإيطالي",
@@ -857,14 +860,21 @@ function isRejectedMenaCompetition(raw: string, en: string): boolean {
     txt.includes("u-2") ||
     txt.includes("u1") ||
     txt.includes("u2") ||
-    txt.includes("ودية") && !txt.includes("دولية") ||
+    (txt.includes("ودية") && !txt.includes("دولية")) ||
     (txt.includes("friendly") && !txt.includes("international")) ||
     (txt.includes("friendlies") && !txt.includes("international")) ||
     txt.includes("المحترفين المصري") || // Egyptian 2nd division ("دوري المحترفين المصري")
     txt.includes("القسم الثاني") ||
+    txt.includes("الدرجة الثانية") && !txt.includes("الإسباني") && !txt.includes("la-liga-2") ||
+    txt.includes("serie b") ||
+    txt.includes("serie-b") ||
     txt.includes("scottish championship") ||
+    txt.includes("spfl championship") ||
     txt.includes("league one") ||
+    txt.includes("league 1") ||
     txt.includes("league two") ||
+    txt.includes("league 2") ||
+    txt.includes("national league") ||
     txt.includes("serie b") ||
     txt.includes("ligue 2") ||
     txt.includes("فوتسال") ||
