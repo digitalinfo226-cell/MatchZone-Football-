@@ -1,0 +1,28 @@
+{
+  "name": "matchzone",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2026-12-26",
+  "compatibility_flags": ["nodejs_compat"],
+  "build": {
+    "command": "pnpm run build:firebase"
+  },
+  "assets": {
+    "directory": "./artifacts/matchzone/dist/public",
+    "not_found_handling": "single-page-application",
+    "binding": "ASSETS"
+  },
+  "vars": {
+    "BACKEND_ORIGIN": "https://matchzone-mu.vercel.app"
+  },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.01
+    }
+  }
+}
