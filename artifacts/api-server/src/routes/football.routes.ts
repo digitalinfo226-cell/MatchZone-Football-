@@ -195,6 +195,7 @@ export const MAJOR_LEAGUE_IDS = new Set([
 export function isMajorCompetition(f: ApiFootballFixture): boolean {
   if (!f || !f.league) return false;
 
+  const leagueId = Number(f.league.id);
   const name = (f.league.name || "").toLowerCase().trim();
   const country = (f.league.country || "").toLowerCase().trim();
   const home = (f.teams?.home?.name || "").toLowerCase().trim();
@@ -216,13 +217,11 @@ export function isMajorCompetition(f: ApiFootballFixture): boolean {
     name.includes("serie b") || name.includes("serie c") || name.includes("segunda") ||
     name.includes("scottish championship") || name.includes("spfl championship") ||
     name.includes("national league") || name.includes("league 1") || name.includes("league 2") ||
-    (name.includes("championship") && leagueId !== 40 && !name.includes("efl championship") && !name.includes("دوري البطولة")) ||
+    (name.includes("championship") && leagueId !== 40 && !name.includes("efl championship") && !name.includes("english league championship") && !name.includes("دوري البطولة")) ||
     name.includes("league one") || name.includes("league two") || name.includes("ligue 2") || name.includes("2. bundesliga") ||
     home.includes("chemal") || away.includes("pompier") || name.includes("mauritan");
 
   if (isYouthOrLower) return false;
-
-  const leagueId = Number(f.league.id);
 
   // Big 5 exact IDs & strict countries (rejection of Ghana, Bhutan, Peru, Mauritania, Scotland, etc.)
   if ([39, 2021].includes(leagueId)) {
@@ -1387,6 +1386,20 @@ export function normalizeFixtureLeague(fixture: ApiFootballFixture): void {
     return;
   }
 
+  // EFL Championship (must normalize BEFORE generic English Premier League check)
+  if (
+    rawName.includes("efl championship") ||
+    rawName.includes("english league championship") ||
+    rawName.includes("دوري البطولة الإنجليزية") ||
+    fixture.league.id === 40
+  ) {
+    fixture.league.name = "دوري البطولة الإنجليزية (تشامبيونشيب)";
+    fixture.league.country = "England";
+    fixture.league.id = 40;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/40.png";
+    return;
+  }
+
   // English Premier League (strict: exclude League 1/2, National League, Mauritania, Scottish, Egypt)
   const rawCountryLower = (fixture.league.country || "").toLowerCase().trim();
   const isLowerEnglishOrForeign =
@@ -2004,7 +2017,16 @@ router.get(
       try {
         const match = await getMatchoraFixtureById(id);
         if (match) {
-          void saveArchivedMatchPart({ matchId: id, fixture: match }, { fixture: match });
+          void saveArchivedMatchPart(
+            {
+              matchId: id,
+              homeName: match.teams?.home?.name,
+              awayName: match.teams?.away?.name,
+              matchDate: match.fixture?.date,
+              leagueId: match.league?.id,
+            },
+            { fixture: match }
+          );
           res.json({ match });
           return;
         }
@@ -2017,7 +2039,16 @@ router.get(
         try {
           const match = await getFootballDataMatchById(id);
           if (match) {
-            void saveArchivedMatchPart({ matchId: id, fixture: match }, { fixture: match });
+            void saveArchivedMatchPart(
+              {
+                matchId: id,
+                homeName: match.teams?.home?.name,
+                awayName: match.teams?.away?.name,
+                matchDate: match.fixture?.date,
+                leagueId: match.league?.id,
+              },
+              { fixture: match }
+            );
             res.json({ match });
             return;
           }
@@ -2031,7 +2062,16 @@ router.get(
         try {
           const match = await getApiFootballFixtureById(id);
           if (match) {
-            void saveArchivedMatchPart({ matchId: id, fixture: match }, { fixture: match });
+            void saveArchivedMatchPart(
+              {
+                matchId: id,
+                homeName: match.teams?.home?.name,
+                awayName: match.teams?.away?.name,
+                matchDate: match.fixture?.date,
+                leagueId: match.league?.id,
+              },
+              { fixture: match }
+            );
             res.json({ match });
             return;
           }
@@ -2044,7 +2084,16 @@ router.get(
       try {
         const match = await getEspnMatchById(id);
         if (match) {
-          void saveArchivedMatchPart({ matchId: id, fixture: match }, { fixture: match });
+          void saveArchivedMatchPart(
+            {
+              matchId: id,
+              homeName: match.teams?.home?.name,
+              awayName: match.teams?.away?.name,
+              matchDate: match.fixture?.date,
+              leagueId: match.league?.id,
+            },
+            { fixture: match }
+          );
           res.json({ match });
           return;
         }
@@ -2057,7 +2106,16 @@ router.get(
         const match = await getMenaFixtureById(id);
         if (match) {
           normalizeFixtureLeague(match);
-          void saveArchivedMatchPart({ matchId: id, fixture: match }, { fixture: match });
+          void saveArchivedMatchPart(
+            {
+              matchId: id,
+              homeName: match.teams?.home?.name,
+              awayName: match.teams?.away?.name,
+              matchDate: match.fixture?.date,
+              leagueId: match.league?.id,
+            },
+            { fixture: match }
+          );
           res.json({ match });
           return;
         }

@@ -3,7 +3,7 @@ import type { ApiFootballFixture } from "./api-football.service";
 import { resolveTeamBadge } from "./team-logos";
 import { getComprehensiveStandings, resolveTeamEnglishSearchName, type StandingEntry } from "./football.service";
 import { getMenaAndScheduleFixtures } from "./mena-schedule.service";
-import { getLiveFootballNews } from "./news.service";
+import { getLiveFootballNews, type LiveNewsArticle } from "./news.service";
 
 export interface TeamPlayerProfile {
   id: string;
@@ -413,19 +413,19 @@ export async function getComprehensiveTeamProfile(params: {
       fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/${espnId}`, {
         headers: { "User-Agent": "MatchZoneApp/1.0" },
         signal: AbortSignal.timeout(5500),
-      }).then((r) => (r.ok ? r.json() : null)),
+      }).then((r): Promise<any> => (r.ok ? r.json() : Promise.resolve(null))),
       fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/${espnId}/schedule?fixture=true`, {
         headers: { "User-Agent": "MatchZoneApp/1.0" },
         signal: AbortSignal.timeout(5500),
-      }).then((r) => (r.ok ? r.json() : null)),
+      }).then((r): Promise<any> => (r.ok ? r.json() : Promise.resolve(null))),
       fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/${espnId}/schedule`, {
         headers: { "User-Agent": "MatchZoneApp/1.0" },
         signal: AbortSignal.timeout(5500),
-      }).then((r) => (r.ok ? r.json() : null)),
+      }).then((r): Promise<any> => (r.ok ? r.json() : Promise.resolve(null))),
       fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/news?team=${espnId}&limit=8`, {
         headers: { "User-Agent": "MatchZoneApp/1.0" },
         signal: AbortSignal.timeout(5000),
-      }).then((r) => (r.ok ? r.json() : null)),
+      }).then((r): Promise<any> => (r.ok ? r.json() : Promise.resolve(null))),
     ]);
 
     if (teamRes.status === "fulfilled" && teamRes.value?.team) {
@@ -459,11 +459,11 @@ export async function getComprehensiveTeamProfile(params: {
         fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${leagueSlug}/teams/${espnId}/roster`, {
           headers: { "User-Agent": "MatchZoneApp/1.0" },
           signal: AbortSignal.timeout(5500),
-        }).then((r) => (r.ok ? r.json() : null)),
+        }).then((r): Promise<any> => (r.ok ? r.json() : Promise.resolve(null))),
         fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${leagueSlug}/teams/${espnId}/statistics`, {
           headers: { "User-Agent": "MatchZoneApp/1.0" },
           signal: AbortSignal.timeout(5000),
-        }).then((r) => (r.ok ? r.json() : null)),
+        }).then((r): Promise<any> => (r.ok ? r.json() : Promise.resolve(null))),
       ]);
 
       if (rosterRes.status === "fulfilled" && Array.isArray(rosterRes.value?.athletes)) {
@@ -646,7 +646,7 @@ export async function getComprehensiveTeamProfile(params: {
   const [wikiPhotoMap, googleNewsItems, globalArabicNews] = await Promise.all([
     fetchWikipediaPlayerPhotos(namesNeedingPhotos),
     fetchGoogleNewsArabicForTeam(rawName || enSearch),
-    getLiveFootballNews("all").catch(() => []),
+    getLiveFootballNews("all").catch(() => [] as LiveNewsArticle[]),
   ]);
 
   const squad: TeamPlayerProfile[] = espnRosterAthletes.map((a: any, idx: number) => {
