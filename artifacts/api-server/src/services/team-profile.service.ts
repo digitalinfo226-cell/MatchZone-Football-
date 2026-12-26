@@ -408,12 +408,16 @@ export async function getComprehensiveTeamProfile(params: {
   let espnNewsArticles: any[] = [];
 
   if (espnId) {
-    const [teamRes, schedRes, newsRes] = await Promise.allSettled([
+    const [teamRes, schedUpcomingRes, schedPastRes, newsRes] = await Promise.allSettled([
       fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/${espnId}`, {
         headers: { "User-Agent": "MatchZoneApp/1.0" },
         signal: AbortSignal.timeout(5500),
       }).then((r) => (r.ok ? r.json() : null)),
       fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/${espnId}/schedule?fixture=true`, {
+        headers: { "User-Agent": "MatchZoneApp/1.0" },
+        signal: AbortSignal.timeout(5500),
+      }).then((r) => (r.ok ? r.json() : null)),
+      fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/${espnId}/schedule`, {
         headers: { "User-Agent": "MatchZoneApp/1.0" },
         signal: AbortSignal.timeout(5500),
       }).then((r) => (r.ok ? r.json() : null)),
@@ -426,9 +430,15 @@ export async function getComprehensiveTeamProfile(params: {
     if (teamRes.status === "fulfilled" && teamRes.value?.team) {
       espnTeamInfo = teamRes.value.team;
     }
-    if (schedRes.status === "fulfilled" && Array.isArray(schedRes.value?.events)) {
-      espnSchedEvents = schedRes.value.events;
+    const schedMap = new Map<string, any>();
+    for (const r of [schedUpcomingRes, schedPastRes]) {
+      if (r.status === "fulfilled" && Array.isArray(r.value?.events)) {
+        for (const ev of r.value.events) {
+          if (ev?.id && !schedMap.has(String(ev.id))) schedMap.set(String(ev.id), ev);
+        }
+      }
     }
+    espnSchedEvents = Array.from(schedMap.values());
     if (newsRes.status === "fulfilled" && Array.isArray(newsRes.value?.articles)) {
       espnNewsArticles = newsRes.value.articles;
     }
@@ -466,23 +476,7 @@ export async function getComprehensiveTeamProfile(params: {
 
     // Fallback squad for National Teams or leagues where /roster returns 400: pull latest completed match summary
     if (espnRosterAthletes.length === 0) {
-      let allSched = espnSchedEvents;
-      if (allSched.length === 0 || !allSched.some((e: any) => e?.competitions?.[0]?.status?.type?.completed)) {
-        try {
-          const prevRes = await fetch(
-            `https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/${espnId}/schedule`,
-            { headers: { "User-Agent": "MatchZoneApp/1.0" }, signal: AbortSignal.timeout(5000) }
-          );
-          if (prevRes.ok) {
-            const pj = (await prevRes.json()) as any;
-            if (Array.isArray(pj?.events) && pj.events.length > 0) {
-              allSched = pj.events;
-            }
-          }
-        } catch {}
-      }
-
-      const completedMatches = allSched
+      const completedMatches = espnSchedEvents
         .filter((e: any) => e?.competitions?.[0]?.status?.type?.completed)
         .sort((a: any, b: any) => new Date(b.date).getTime() - new Date(a.date).getTime());
 

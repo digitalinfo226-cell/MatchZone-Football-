@@ -1753,13 +1753,18 @@ export async function fetchTeamProfileDirectFromEspn(params: {
   const espnId = directId || (await resolveClientEspnTeamId(rawName));
   if (!espnId) return null;
 
-  const [teamJson, schedJson, newsJson] = await Promise.all([
+  const [teamJson, schedUpcomingJson, schedPastJson, newsJson] = await Promise.all([
     fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/${espnId}`, {
       signal: AbortSignal.timeout(5500),
     })
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null),
     fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/${espnId}/schedule?fixture=true`, {
+      signal: AbortSignal.timeout(5500),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null),
+    fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/${espnId}/schedule`, {
       signal: AbortSignal.timeout(5500),
     })
       .then((r) => (r.ok ? r.json() : null))
@@ -1807,21 +1812,18 @@ export async function fetchTeamProfileDirectFromEspn(params: {
     }
   }
 
-  let schedEvents: any[] = Array.isArray((schedJson as any)?.events) ? (schedJson as any).events : [];
+  const schedMapClient = new Map<string, any>();
+  for (const sj of [schedUpcomingJson, schedPastJson]) {
+    if (Array.isArray((sj as any)?.events)) {
+      for (const ev of (sj as any).events) {
+        if (ev?.id && !schedMapClient.has(String(ev.id))) schedMapClient.set(String(ev.id), ev);
+      }
+    }
+  }
+  const schedEvents: any[] = Array.from(schedMapClient.values());
 
   // Fallback squad for national teams from most recent completed match summary
   if (athletes.length === 0) {
-    if (!schedEvents.some((e) => e?.competitions?.[0]?.status?.type?.completed)) {
-      try {
-        const prev = await fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/all/teams/${espnId}/schedule`, {
-          signal: AbortSignal.timeout(5000),
-        }).then((r) => (r.ok ? r.json() : null));
-        if (Array.isArray((prev as any)?.events) && (prev as any).events.length > 0) {
-          schedEvents = (prev as any).events;
-        }
-      } catch {}
-    }
-
     const latestCompleted = schedEvents
       .filter((e) => e?.competitions?.[0]?.status?.type?.completed)
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
