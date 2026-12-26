@@ -12,7 +12,9 @@ import {
   fetchMatchFormAndH2HDirectFromEspn,
   fetchMatchLineupsDirectFromEspn,
   fetchMatchStatisticsDirectFromEspn,
+  fetchNewsDirectFromEspn,
   fetchStandingsDirectFromEspn,
+  fetchTeamProfileDirectFromEspn,
 } from './espn-client';
 
 const DEFAULT_HOSTING_BACKEND = 'https://matchzone-mu.vercel.app/api';
@@ -805,9 +807,13 @@ export async function loadRemoteData(): Promise<{
     }
   }
 
-  // If no fixtures could be loaded and an error occurred, surface it clearly
-  if (liveFixtures.length === 0 && todayFixtures.length === 0 && lastError) {
-    throw lastError;
+  // If backend returned no fixtures, wait for direct ESPN browser fallback BEFORE failing
+  let espnFallbackMatches: Match[] = [];
+  if (liveFixtures.length === 0 && todayFixtures.length === 0) {
+    espnFallbackMatches = await espnTodayPromise;
+    if (espnFallbackMatches.length === 0 && lastError) {
+      throw lastError;
+    }
   }
 
   // Combine fixtures with no duplicates by team names and ID
@@ -918,11 +924,12 @@ export async function loadRemoteData(): Promise<{
     }
   }
 
-  const normalizedMatches: Match[] = streamFixtures.map(normalizeApiFootballFixture);
+  const normalizedMatches: Match[] =
+    streamFixtures.length > 0 ? streamFixtures.map(normalizeApiFootballFixture) : espnFallbackMatches;
 
   // Sync live minutes & scores directly with ESPN in the browser (bypasses Matchora clock lag)
   try {
-    const espnToday = await espnTodayPromise;
+    const espnToday = espnFallbackMatches.length > 0 ? espnFallbackMatches : await espnTodayPromise;
     if (espnToday.length > 0) {
       for (const m of normalizedMatches) {
         const mh = normTeam(m.homeName || m.home);
@@ -945,29 +952,29 @@ export async function loadRemoteData(): Promise<{
     // non-fatal
   }
 
-  // Extract unique teams
+  // Extract unique teams (from raw backend fixtures or direct ESPN fallback matches)
   const teamsMap = new Map<string, Team>();
-  streamFixtures.forEach((f, idx) => {
-    const homeId = String(f.teams.home.id);
-    if (!teamsMap.has(homeId)) {
+  normalizedMatches.forEach((m, idx) => {
+    const homeId = String(m.home || m.homeName);
+    if (homeId && !teamsMap.has(homeId)) {
       teamsMap.set(homeId, {
         id: homeId,
-        name: f.teams.home.name,
-        short: f.teams.home.name.slice(0, 3).toUpperCase(),
-        country: f.league.country || 'International',
+        name: m.homeName || m.home,
+        short: (m.homeName || m.home).slice(0, 3).toUpperCase(),
+        country: m.competitionCountry || 'International',
         color: colorForIndex(idx * 2),
-        logoUrl: f.teams.home.logo,
+        logoUrl: m.homeLogo || '',
       });
     }
-    const awayId = String(f.teams.away.id);
-    if (!teamsMap.has(awayId)) {
+    const awayId = String(m.away || m.awayName);
+    if (awayId && !teamsMap.has(awayId)) {
       teamsMap.set(awayId, {
         id: awayId,
-        name: f.teams.away.name,
-        short: f.teams.away.name.slice(0, 3).toUpperCase(),
-        country: f.league.country || 'International',
+        name: m.awayName || m.away,
+        short: (m.awayName || m.away).slice(0, 3).toUpperCase(),
+        country: m.competitionCountry || 'International',
         color: colorForIndex(idx * 2 + 1),
-        logoUrl: f.teams.away.logo,
+        logoUrl: m.awayLogo || '',
       });
     }
   });
@@ -1969,11 +1976,11 @@ export async function loadLiveFootballNews(category = 'all'): Promise<LiveNewsAr
     const res = await request<{ success: boolean; data: LiveNewsArticle[] }>(
       `/news?category=${encodeURIComponent(category)}`
     );
-    return res.data || [];
+    if (res.data && res.data.length > 0) return res.data;
   } catch (err) {
-    console.error('Failed to load live football news:', err);
-    return [];
+    console.warn('Backend news unavailable, using ESPN direct fallback:', err);
   }
+  return fetchNewsDirectFromEspn().catch(() => []);
 }
 
 export async function loadSingleNewsArticle(id: string): Promise<LiveNewsArticle | null> {
@@ -1981,11 +1988,133 @@ export async function loadSingleNewsArticle(id: string): Promise<LiveNewsArticle
     const res = await request<{ success: boolean; data: LiveNewsArticle }>(
       `/news/${encodeURIComponent(id)}`
     );
-    return res.data || null;
-  } catch (err) {
-    console.error('Failed to load news article by id:', err);
-    return null;
+    if (res.data) return res.data;
+  } catch {
+    // ignore
   }
+  const direct = await fetchNewsDirectFromEspn().catch(() => []);
+  return direct.find((a) => a.id === id) || null;
+}
+
+export interface TeamPlayerProfile {
+  id: string;
+  name: string;
+  photo: string | null;
+  jersey: string;
+  position: string;
+  positionAr: string;
+  age: number | null;
+  nationality: string | null;
+  appearances: number;
+  subIns: number;
+  goals: number;
+  assists: number;
+  shots: number;
+  shotsOnTarget: number;
+  yellowCards: number;
+  redCards: number;
+  saves: number;
+  goalsConceded: number;
+}
+
+export interface TeamScheduleMatchItem {
+  id: string;
+  date: string;
+  rawDate: string;
+  timeMorocco: string;
+  status: 'upcoming' | 'live' | 'finished';
+  minute: string | null;
+  competitionId: string;
+  competitionName: string;
+  competitionLogo: string | null;
+  homeName: string;
+  awayName: string;
+  homeLogo: string;
+  awayLogo: string;
+  homeScore: number;
+  awayScore: number;
+  venue: string | null;
+  result?: 'W' | 'D' | 'L';
+}
+
+export interface TeamNewsItem {
+  id: string;
+  title: string;
+  excerpt: string;
+  source: string;
+  url: string;
+  imageUrl: string | null;
+  pubDate: string;
+  timeAgo: string;
+}
+
+export interface TeamProfileData {
+  team: {
+    id: string;
+    espnId: string | null;
+    name: string;
+    arabicName: string;
+    shortName: string;
+    logo: string;
+    color: string | null;
+    isNationalTeam: boolean;
+    country: string;
+    leagueName: string;
+    leagueId: string;
+    leagueSlug: string;
+    venueName: string | null;
+    venueCity: string | null;
+    coachName: string | null;
+    standingSummary: string | null;
+    recordSummary: string | null;
+  };
+  statistics: {
+    played: number;
+    wins: number;
+    draws: number;
+    losses: number;
+    goalsFor: number;
+    goalsAgainst: number;
+    goalDifference: number;
+    points: number;
+    winRate: number;
+    cleanSheets: number;
+    avgGoalsFor: number;
+    avgGoalsAgainst: number;
+    totalAssists: number;
+    totalShots: number;
+    shotsOnTarget: number;
+    yellowCards: number;
+    redCards: number;
+    saves: number;
+    form: Array<'W' | 'D' | 'L'>;
+  };
+  topScorers: TeamPlayerProfile[];
+  squad: TeamPlayerProfile[];
+  upcomingMatches: TeamScheduleMatchItem[];
+  recentMatches: TeamScheduleMatchItem[];
+  news: TeamNewsItem[];
+}
+
+export async function loadTeamProfile(params: {
+  name: string;
+  id?: string;
+  league?: string;
+  logo?: string;
+}): Promise<TeamProfileData | null> {
+  const qs = new URLSearchParams();
+  if (params.name) qs.set('name', params.name);
+  if (params.id) qs.set('id', params.id);
+  if (params.league) qs.set('league', params.league);
+  if (params.logo) qs.set('logo', params.logo);
+
+  try {
+    const data = await request<TeamProfileData>(`/football/team-profile?${qs.toString()}`);
+    if (data && data.team) return data;
+  } catch (err) {
+    console.warn('Backend team-profile unavailable, using direct ESPN+Wikipedia fallback:', err);
+  }
+  return fetchTeamProfileDirectFromEspn(params).catch(() => null);
 }
 
 // ============================================================

@@ -57,6 +57,7 @@ import {
   saveArchivedFixturesBatch,
   saveArchivedMatchPart,
 } from "../services/match-archive.service";
+import { getComprehensiveTeamProfile } from "../services/team-profile.service";
 
 const router = Router();
 
@@ -2355,6 +2356,33 @@ router.get(
       logger.warn({ err: err?.message, id: req.params.id }, "Match commentator lookup issue");
       res.json({ commentator: null, channel: null, source: null });
     }
+  })
+);
+
+/**
+ * GET /api/football/team-profile
+ * Comprehensive club or national team profile: info, stats, squad with photos & goals, next 5 matches, news
+ */
+router.get(
+  "/team-profile",
+  asyncHandler(async (req: Request, res: Response) => {
+    const name = typeof req.query.name === "string" ? req.query.name.trim() : "";
+    const id = typeof req.query.id === "string" ? req.query.id.trim() : undefined;
+    const league = typeof req.query.league === "string" ? req.query.league.trim() : undefined;
+    const logo = typeof req.query.logo === "string" ? req.query.logo.trim() : undefined;
+
+    if (!name && !id) {
+      res.status(400).json({ error: "Team name or id is required", code: "MISSING_TEAM" });
+      return;
+    }
+
+    const profile = await getComprehensiveTeamProfile({
+      name: name || id || "",
+      id,
+      league,
+      logo,
+    });
+    res.json(profile);
   })
 );
 

@@ -74,6 +74,7 @@ import {
   type FormMatchItem,
 } from '@/lib/match-details-helpers';
 import { AdminDashboardPage } from '@/pages/AdminDashboardPage';
+import TeamProfilePage, { buildTeamProfileUrl } from '@/pages/TeamProfilePage';
 import { SplashScreen } from '@/components/SplashScreen';
 import { SUPPORTED_COMPETITIONS } from '@/lib/competitions.config';
 import {
@@ -774,7 +775,22 @@ function Home() {
                 </div>
 
                 <div className="mz-spotlight-teams">
-                  <div className="mz-spotlight-team">
+                  <div
+                    className="mz-spotlight-team"
+                    style={{ cursor: 'pointer' }}
+                    title={`عرض ملف ${getArabicTeamName(featuredMatch.homeName)}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setLocation(
+                        buildTeamProfileUrl({
+                          name: featuredMatch.homeName || featuredMatch.home,
+                          id: featuredMatch.home,
+                          league: featuredMatch.competitionId,
+                          logo: featuredMatch.homeLogo,
+                        })
+                      );
+                    }}
+                  >
                     <div className="mz-spotlight-crest">
                       {featuredMatch.homeLogo ? (
                         <img
@@ -816,7 +832,22 @@ function Home() {
                     )}
                   </div>
 
-                  <div className="mz-spotlight-team">
+                  <div
+                    className="mz-spotlight-team"
+                    style={{ cursor: 'pointer' }}
+                    title={`عرض ملف ${getArabicTeamName(featuredMatch.awayName)}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setLocation(
+                        buildTeamProfileUrl({
+                          name: featuredMatch.awayName || featuredMatch.away,
+                          id: featuredMatch.away,
+                          league: featuredMatch.competitionId,
+                          logo: featuredMatch.awayLogo,
+                        })
+                      );
+                    }}
+                  >
                     <div className="mz-spotlight-crest">
                       {featuredMatch.awayLogo ? (
                         <img
@@ -1387,6 +1418,31 @@ function MatchesPage() {
         subtitle={searchQuery ? `نتائج البحث عن "${searchQuery}"` : 'المواعيد الرسمية للمباريات والنتائج الحية مع توقيت الانطلاق الدقيق.'}
       />
 
+      {searchQuery.trim() && (
+        <div style={{ marginBottom: 16 }}>
+          <Link
+            href={buildTeamProfileUrl({ name: searchQuery.trim() })}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 10,
+              padding: '10px 16px',
+              borderRadius: 12,
+              background: 'rgba(16, 185, 129, 0.14)',
+              border: '1px solid rgba(16, 185, 129, 0.35)',
+              color: '#10b981',
+              fontWeight: 800,
+              fontSize: 13.5,
+              textDecoration: 'none',
+            }}
+            data-testid="link-search-team-profile"
+          >
+            <Trophy size={16} />
+            <span>عرض الملف الشامل، الإحصائيات وقائمة لاعبي «{searchQuery.trim()}»</span>
+          </Link>
+        </div>
+      )}
+
       {error && <ErrorBanner message={error} onRetry={refresh} />}
 
       {/* Date Strip: Yesterday, Today, Tomorrow */}
@@ -1499,7 +1555,23 @@ function MatchesPage() {
                         {/* 2. Fixture (Home - Score Box - Away) */}
                         <div className="dimalive-row-fixture">
                           {/* Home team (Next to status / on the right in RTL) */}
-                          <div className="dimalive-team-side home-side">
+                          <div
+                            className="dimalive-team-side home-side"
+                            style={{ cursor: 'pointer' }}
+                            title={`ملف ${homeName} — اللاعبون والإحصائيات والمباريات القادمة`}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setLocation(
+                                buildTeamProfileUrl({
+                                  name: match.homeName || match.home,
+                                  id: match.home,
+                                  league: match.competitionId,
+                                  logo: match.homeLogo,
+                                })
+                              );
+                            }}
+                          >
                             <span className="dimalive-team-name" title={homeName}>
                               {homeName}
                             </span>
@@ -1565,7 +1637,23 @@ function MatchesPage() {
                           </div>
 
                           {/* Away team (On the left in RTL) */}
-                          <div className="dimalive-team-side away-side">
+                          <div
+                            className="dimalive-team-side away-side"
+                            style={{ cursor: 'pointer' }}
+                            title={`ملف ${awayName} — اللاعبون والإحصائيات والمباريات القادمة`}
+                            onClick={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setLocation(
+                                buildTeamProfileUrl({
+                                  name: match.awayName || match.away,
+                                  id: match.away,
+                                  league: match.competitionId,
+                                  logo: match.awayLogo,
+                                })
+                              );
+                            }}
+                          >
                             <div className="dimalive-team-logo-wrap">
                               <img
                                 src={resolveTeamLogo(match.awayName, match.awayLogo, match.away)}
@@ -1860,7 +1948,16 @@ function StandingsTable({
                     </span>
                   </td>
                   <td className="standings-team col-sticky-team">
-                    <div className="standings-team-inner">
+                    <Link
+                      href={buildTeamProfileUrl({
+                        name: entry.teamName,
+                        id: entry.teamId,
+                        logo: entry.teamLogo,
+                      })}
+                      className="standings-team-inner"
+                      style={{ textDecoration: 'none', color: 'inherit' }}
+                      title={`عرض ملف ${entry.teamName}`}
+                    >
                       {entry.teamLogo && (
                         <img
                           src={entry.teamLogo}
@@ -1874,7 +1971,7 @@ function StandingsTable({
                       <span className="standings-team-name" title={entry.teamName}>
                         {entry.teamName}
                       </span>
-                    </div>
+                    </Link>
                   </td>
                   <td className="col-stat col-played">{entry.played}</td>
                   {viewMode === 'full' && (
@@ -2037,7 +2134,23 @@ function CupMatchesView({
               </div>
 
               <div className="dimalive-row-fixture">
-                <div className="dimalive-team-side home-side">
+                <div
+                  className="dimalive-team-side home-side"
+                  style={{ cursor: 'pointer' }}
+                  title={`ملف ${homeName} — اللاعبون والإحصائيات والمباريات القادمة`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setLocation(
+                      buildTeamProfileUrl({
+                        name: match.homeName || match.home,
+                        id: match.home,
+                        league: match.competitionId,
+                        logo: match.homeLogo,
+                      })
+                    );
+                  }}
+                >
                   <span className="dimalive-team-name" title={homeName}>
                     {homeName}
                   </span>
@@ -2088,7 +2201,23 @@ function CupMatchesView({
                   </div>
                 </div>
 
-                <div className="dimalive-team-side away-side">
+                <div
+                  className="dimalive-team-side away-side"
+                  style={{ cursor: 'pointer' }}
+                  title={`ملف ${awayName} — اللاعبون والإحصائيات والمباريات القادمة`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setLocation(
+                      buildTeamProfileUrl({
+                        name: match.awayName || match.away,
+                        id: match.away,
+                        league: match.competitionId,
+                        logo: match.awayLogo,
+                      })
+                    );
+                  }}
+                >
                   <div className="dimalive-team-logo-wrap">
                     <img
                       src={resolveTeamLogo(match.awayName, match.awayLogo, match.away)}
@@ -3759,7 +3888,17 @@ function MatchStandingsSummaryCard({
                     <span className="mz-standing-pos-num">{pos}</span>
                   </td>
                   <td className="mz-standing-team-cell">
-                    <div className="mz-standing-team-wrap">
+                    <Link
+                      href={buildTeamProfileUrl({
+                        name: entry.teamName,
+                        id: entry.teamId,
+                        league: competitionId,
+                        logo: entry.teamLogo,
+                      })}
+                      className="mz-standing-team-wrap"
+                      style={{ textDecoration: 'none', color: 'inherit' }}
+                      title={`عرض ملف ${entry.teamName}`}
+                    >
                       <img
                         src={resolveTeamLogo(entry.teamName, entry.teamLogo, entry.teamId)}
                         alt={entry.teamName}
@@ -3772,7 +3911,7 @@ function MatchStandingsSummaryCard({
                         }}
                       />
                       <span className="mz-standing-team-name">{entry.teamName}</span>
-                    </div>
+                    </Link>
                   </td>
                   <td>{entry.played}</td>
                   {!isCompact && (
@@ -4096,19 +4235,31 @@ function MatchDetailsPage() {
         <div className="match-scoreboard-grid">
           {/* Home Team */}
           <div className="match-team-block home">
-            <div className="match-team-crest">
-              <img
-                src={homeLogo}
-                alt={homeName}
-                className="match-team-logo-img"
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).src = resolveTeamLogo(homeName);
-                }}
-              />
-            </div>
-            <h2 className="match-team-title" title={homeName}>
-              {homeName}
-            </h2>
+            <Link
+              href={buildTeamProfileUrl({
+                name: match.homeName || homeTeam?.name || homeName,
+                id: match.home,
+                league: match.competitionId,
+                logo: homeLogo,
+              })}
+              style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textDecoration: 'none', color: 'inherit' }}
+              title={`عرض ملف ${homeName} والإحصائيات وقائمة اللاعبين`}
+              data-testid="link-home-team-profile"
+            >
+              <div className="match-team-crest">
+                <img
+                  src={homeLogo}
+                  alt={homeName}
+                  className="match-team-logo-img"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).src = resolveTeamLogo(homeName);
+                  }}
+                />
+              </div>
+              <h2 className="match-team-title" title={homeName}>
+                {homeName}
+              </h2>
+            </Link>
 
             {/* Goalscorers under Home Team */}
             {homeGoals.length > 0 && (
@@ -4185,19 +4336,31 @@ function MatchDetailsPage() {
 
           {/* Away Team */}
           <div className="match-team-block away">
-            <div className="match-team-crest">
-              <img
-                src={awayLogo}
-                alt={awayName}
-                className="match-team-logo-img"
-                onError={(e) => {
-                  (e.currentTarget as HTMLImageElement).src = resolveTeamLogo(awayName);
-                }}
-              />
-            </div>
-            <h2 className="match-team-title" title={awayName}>
-              {awayName}
-            </h2>
+            <Link
+              href={buildTeamProfileUrl({
+                name: match.awayName || awayTeam?.name || awayName,
+                id: match.away,
+                league: match.competitionId,
+                logo: awayLogo,
+              })}
+              style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textDecoration: 'none', color: 'inherit' }}
+              title={`عرض ملف ${awayName} والإحصائيات وقائمة اللاعبين`}
+              data-testid="link-away-team-profile"
+            >
+              <div className="match-team-crest">
+                <img
+                  src={awayLogo}
+                  alt={awayName}
+                  className="match-team-logo-img"
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).src = resolveTeamLogo(awayName);
+                  }}
+                />
+              </div>
+              <h2 className="match-team-title" title={awayName}>
+                {awayName}
+              </h2>
+            </Link>
 
             {/* Goalscorers under Away Team */}
             {awayGoals.length > 0 && (
@@ -5992,6 +6155,8 @@ function Router() {
           <Route path="/news" component={NewsPage} />
           <Route path="/news/:id" component={NewsArticlePage} />
           <Route path="/teams" component={NewsPage} />
+          <Route path="/team/:slug" component={TeamProfilePage} />
+          <Route path="/team" component={TeamProfilePage} />
           <Route path="/match/:id" component={MatchDetailsPage} />
           <Route path="/watch/:id" component={WatchPage} />
           <Route path="/favorites" component={FavoritesPage} />

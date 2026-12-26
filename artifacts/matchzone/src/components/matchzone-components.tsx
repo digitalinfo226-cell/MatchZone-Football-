@@ -24,6 +24,7 @@ import { type Competition, type Match, type Team } from '@/lib/mock-data';
 import { useAuth, useMatchZoneData, useTheme } from '@/lib/app-state';
 import { formatCompetitionInfo, resolveTeamLogo } from '@/lib/competitions-map';
 import { formatMatchMinute } from '@/lib/api';
+import { buildTeamProfileUrl } from '@/pages/TeamProfilePage';
 
 export { useFavorites, useTheme } from '@/lib/app-state';
 
@@ -700,7 +701,21 @@ export function MatchCard({
       </div>
 
       <div className="match-teams" data-testid={`link-match-${match.id}`}>
-        <span className="team-mini">
+        <span
+          className="team-mini"
+          title={`عرض ملف ${home.name}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            setLocation(
+              buildTeamProfileUrl({
+                name: match.homeName || home.name,
+                id: home.id,
+                league: match.competitionId,
+                logo: match.homeLogo || home.logoUrl,
+              })
+            );
+          }}
+        >
           <i className="team-crest" style={{ borderColor: home.color, overflow: 'hidden' }}>
             <img
               src={resolveTeamLogo(home.name, home.logoUrl, home.id)}
@@ -730,7 +745,21 @@ export function MatchCard({
           )}
         </strong>
 
-        <span className="team-mini">
+        <span
+          className="team-mini"
+          title={`عرض ملف ${away.name}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            setLocation(
+              buildTeamProfileUrl({
+                name: match.awayName || away.name,
+                id: match.away,
+                league: match.competitionId,
+                logo: match.awayLogo || away.logoUrl,
+              })
+            );
+          }}
+        >
           <b className="team-mini-name">{away.name}</b>
           <i className="team-crest" style={{ borderColor: away.color, overflow: 'hidden' }}>
             <img
