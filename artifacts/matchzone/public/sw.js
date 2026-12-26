@@ -1,6 +1,6 @@
-const CACHE_NAME = 'matchzone-v1';
+const CACHE_NAME = 'matchzone-v2';
 
-self.addEventListener('install', (event) => {
+self.addEventListener('install', () => {
   self.skipWaiting();
 });
 
@@ -19,9 +19,10 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Network first for all dynamic content and live scores
   if (event.request.method !== 'GET') return;
-  event.respondWith(
-    fetch(event.request).catch(() => caches.match(event.request))
-  );
+  const reqUrl = new URL(event.request.url);
+  // Never intercept cross-origin API/CDN/video calls (Vercel, ESPN, Wikipedia, HLS streams)
+  if (reqUrl.origin !== self.location.origin) return;
+  // Let browser handle navigation directly so SW never causes ERR_FAILED on updates or DNS blips
+  if (event.request.mode === 'navigate') return;
 });
