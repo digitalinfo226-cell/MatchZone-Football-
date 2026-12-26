@@ -1,14 +1,64 @@
 import type { ApiFootballFixture } from "./api-football.service";
 import { logger } from "../lib/logger";
 
-const YALLAKORA_CACHE_TTL_TODAY_MS = 45 * 1000;
+const YALLAKORA_CACHE_TTL_TODAY_MS = 20 * 1000;
 const YALLAKORA_CACHE_TTL_OTHER_MS = 3 * 60 * 1000;
-const KOOORA_CACHE_TTL_MS = 45 * 1000;
+const KOOORA_CACHE_TTL_MS = 20 * 1000;
 
 const yallakoraCache = new Map<string, { data: ApiFootballFixture[]; timestamp: number }>();
 let koooraTodayCache: { data: ApiFootballFixture[]; timestamp: number; dateKey: string } | null = null;
 const menaFixtureById = new Map<number, { fixture: ApiFootballFixture; timestamp: number }>();
 const ID_INDEX_TTL_MS = 10 * 60 * 1000;
+const LIVE_ID_INDEX_TTL_MS = 20 * 1000;
+
+function extractNumericMinute(raw: any): number | null {
+  if (typeof raw === "number" && Number.isFinite(raw) && raw >= 0 && raw <= 130) {
+    return Math.floor(raw);
+  }
+  if (typeof raw === "string") {
+    const m = raw.match(/(\d{1,3})/);
+    if (m) {
+      const n = parseInt(m[1], 10);
+      if (!isNaN(n) && n >= 0 && n <= 130) return n;
+    }
+  }
+  return null;
+}
+
+function resolveLiveMatchClockFromKickoff(
+  utcDate: Date,
+  periodHint?: "1H" | "2H" | "HT",
+  explicitMinute?: number | null
+): { shortStatus: string; longStatus: string; elapsed: number } {
+  const minsSinceKickoff = Math.max(1, Math.floor((Date.now() - utcDate.getTime()) / 60000));
+
+  if (periodHint === "HT") {
+    return { shortStatus: "HT", longStatus: "Halftime", elapsed: 45 };
+  }
+
+  if (explicitMinute !== null && explicitMinute !== undefined) {
+    const is2H = periodHint === "2H" || explicitMinute > 45;
+    return {
+      shortStatus: is2H ? "2H" : "1H",
+      longStatus: is2H ? "Second Half" : "First Half",
+      elapsed: explicitMinute,
+    };
+  }
+
+  if (periodHint === "2H") {
+    const calc2H = minsSinceKickoff > 60 ? Math.min(90, Math.max(46, minsSinceKickoff - 15)) : Math.min(90, Math.max(46, minsSinceKickoff));
+    return { shortStatus: "2H", longStatus: "Second Half", elapsed: calc2H };
+  }
+
+  if (minsSinceKickoff <= 47) {
+    return { shortStatus: "1H", longStatus: "First Half", elapsed: Math.min(45, Math.max(1, minsSinceKickoff)) };
+  }
+  if (minsSinceKickoff <= 62) {
+    return { shortStatus: "HT", longStatus: "Halftime", elapsed: 45 };
+  }
+  const calc2H = Math.min(90, Math.max(46, minsSinceKickoff - 15));
+  return { shortStatus: "2H", longStatus: "Second Half", elapsed: calc2H };
+}
 
 export interface MenaStandingEntry {
   position: number;
@@ -1019,17 +1069,17 @@ export async function getYallakoraFixturesByDate(dateStr: string): Promise<ApiFo
           elapsed = 90;
         } else if (stateClass === "now") {
           const minMatch = statusText.match(/(\d+)/);
-          elapsed = minMatch ? parseInt(minMatch[1], 10) : 45;
-          if (statusText.includes("استراحة") || statusText.includes("بين الشوطين")) {
-            shortStatus = "HT";
-            longStatus = "Halftime";
-          } else if (statusText.includes("الثاني")) {
-            shortStatus = "2H";
-            longStatus = "Second Half";
-          } else {
-            shortStatus = "1H";
-            longStatus = "First Half";
-          }
+          const explicitMin = minMatch ? parseInt(minMatch[1], 10) : null;
+          const periodHint: "1H" | "2H" | "HT" | undefined =
+            statusText.includes("استراحة") || statusText.includes("بين الشوطين")
+              ? "HT"
+              : statusText.includes("الثاني")
+                ? "2H"
+                : undefined;
+          const liveClock = resolveLiveMatchClockFromKickoff(utcDate, periodHint, explicitMin);
+          shortStatus = liveClock.shortStatus;
+          longStatus = liveClock.longStatus;
+          elapsed = liveClock.elapsed;
         } else if (statusText.includes("تأجلت") || statusText.includes("مؤجلة")) {
           shortStatus = "PST";
           longStatus = "Match Postponed";
@@ -1220,19 +1270,24 @@ export async function getKoooraTodayFixtures(dateStr?: string): Promise<ApiFootb
           shortStatus = "PST";
           longStatus = "Match Postponed";
         } else if (rawStatus === "LIVE" || rawStatus === "PLAYING" || rawStatus === "IN_PLAY") {
-          if (rawPeriod.includes("HALF_TIME") || rawPeriod === "HT") {
-            shortStatus = "HT";
-            longStatus = "Halftime";
-            elapsed = 45;
-          } else if (rawPeriod.includes("SECOND")) {
-            shortStatus = "2H";
-            longStatus = "Second Half";
-            elapsed = typeof m?.minute === "number" ? m.minute : 60;
-          } else {
-            shortStatus = "1H";
-            longStatus = "First Half";
-            elapsed = typeof m?.minute === "number" ? m.minute : 25;
-          }
+          const explicitMin =
+            extractNumericMinute(m?.minute) ??
+            extractNumericMinute(m?.clock?.minute) ??
+            extractNumericMinute(m?.clock) ??
+            extractNumericMinute(m?.period?.minute) ??
+            extractNumericMinute(m?.gameTime);
+          const periodHint: "1H" | "2H" | "HT" | undefined =
+            rawPeriod.includes("HALF_TIME") || rawPeriod === "HT"
+              ? "HT"
+              : rawPeriod.includes("SECOND")
+                ? "2H"
+                : rawPeriod.includes("FIRST")
+                  ? "1H"
+                  : undefined;
+          const liveClock = resolveLiveMatchClockFromKickoff(utcDate, periodHint, explicitMin);
+          shortStatus = liveClock.shortStatus;
+          longStatus = liveClock.longStatus;
+          elapsed = liveClock.elapsed;
         }
 
         const homeScore =
@@ -1354,8 +1409,21 @@ export async function getMenaLiveFixtures(): Promise<ApiFootballFixture[]> {
 
 export async function getMenaFixtureById(id: number): Promise<ApiFootballFixture | null> {
   const cached = menaFixtureById.get(id);
-  if (cached && Date.now() - cached.timestamp < ID_INDEX_TTL_MS) {
-    return cached.fixture;
+  if (cached) {
+    const st = cached.fixture.fixture?.status?.short || "";
+    const kickoffMs = cached.fixture.fixture?.date ? new Date(cached.fixture.fixture.date).getTime() : 0;
+    const isLikelyLive =
+      ["1H", "2H", "HT", "LIVE", "ET", "P"].includes(st) ||
+      (kickoffMs > 0 && Date.now() >= kickoffMs && Date.now() - kickoffMs <= 140 * 60 * 1000);
+    const ttl = isLikelyLive ? LIVE_ID_INDEX_TTL_MS : ID_INDEX_TTL_MS;
+    if (Date.now() - cached.timestamp < ttl) {
+      return cached.fixture;
+    }
+    if (isLikelyLive) {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      await getMenaAndScheduleFixtures(todayStr).catch(() => []);
+      return menaFixtureById.get(id)?.fixture || cached.fixture;
+    }
   }
 
   // Lazy warm-up across yesterday, today, and tomorrow if cache hasn't been populated on this worker
