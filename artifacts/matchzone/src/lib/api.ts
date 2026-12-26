@@ -2093,6 +2093,7 @@ export interface TeamProfileData {
   squad: TeamPlayerProfile[];
   upcomingMatches: TeamScheduleMatchItem[];
   recentMatches: TeamScheduleMatchItem[];
+  standings?: StandingEntry[];
   news: TeamNewsItem[];
 }
 

@@ -1,7 +1,7 @@
 import { logger } from "../lib/logger";
 import type { ApiFootballFixture } from "./api-football.service";
 import { resolveTeamBadge } from "./team-logos";
-import { resolveTeamEnglishSearchName } from "./football.service";
+import { getComprehensiveStandings, resolveTeamEnglishSearchName, type StandingEntry } from "./football.service";
 import { getMenaAndScheduleFixtures } from "./mena-schedule.service";
 import { getLiveFootballNews } from "./news.service";
 
@@ -102,6 +102,7 @@ export interface TeamProfileResponse {
   squad: TeamPlayerProfile[];
   upcomingMatches: TeamScheduleMatchItem[];
   recentMatches: TeamScheduleMatchItem[];
+  standings: StandingEntry[];
   news: TeamNewsItem[];
 }
 
@@ -778,6 +779,44 @@ export async function getComprehensiveTeamProfile(params: {
   const mergedNews = [...googleNewsItems, ...matchedGlobalNews, ...espnMappedNews].slice(0, 12);
 
   const defaultSlug = espnTeamInfo?.defaultLeague?.slug || resolvedSearch?.league || "";
+  const effectiveLeagueId =
+    params.league ||
+    (espnTeamInfo?.defaultLeague?.id ? String(espnTeamInfo.defaultLeague.id) : "") ||
+    menaMatches[0]?.competitionId ||
+    defaultSlug;
+  const effectiveLeagueName =
+    espnTeamInfo?.defaultLeague?.name || menaMatches[0]?.competitionName || "";
+
+  let standings: StandingEntry[] = [];
+  if (effectiveLeagueId) {
+    try {
+      standings = await getComprehensiveStandings(effectiveLeagueId, effectiveLeagueName);
+    } catch {
+      standings = [];
+    }
+  }
+
+  let standingSummary = espnTeamInfo?.standingSummary || null;
+  if (standings.length > 0) {
+    const matchedRow = standings.find((row) => {
+      const rk = normalizeTeamTokens(row.teamName);
+      return Array.from(teamTokens).some((tk) => tk && rk && (rk.includes(tk) || tk.includes(rk)));
+    });
+    if (matchedRow) {
+      if (!standingSummary) {
+        standingSummary = `المركز #${matchedRow.position}${effectiveLeagueName ? ` في ${effectiveLeagueName}` : ""}`;
+      }
+      if (played === 0 && matchedRow.played > 0) {
+        played = matchedRow.played;
+        wins = matchedRow.wins;
+        draws = matchedRow.draws;
+        losses = matchedRow.losses;
+        goalsFor = matchedRow.goalsFor;
+        goalsAgainst = matchedRow.goalsAgainst;
+      }
+    }
+  }
+
   const isNationalTeam =
     defaultSlug.includes("world") ||
     defaultSlug.includes("nations") ||
@@ -802,13 +841,13 @@ export async function getComprehensiveTeamProfile(params: {
       color: espnTeamInfo?.color ? `#${espnTeamInfo.color}` : null,
       isNationalTeam,
       country: espnTeamInfo?.location || "",
-      leagueName: espnTeamInfo?.defaultLeague?.name || "",
-      leagueId: String(params.league || espnTeamInfo?.defaultLeague?.id || ""),
+      leagueName: espnTeamInfo?.defaultLeague?.name || effectiveLeagueName || "",
+      leagueId: String(effectiveLeagueId || ""),
       leagueSlug: defaultSlug,
       venueName: espnTeamInfo?.venue?.fullName || espnTeamInfo?.franchise?.venue?.fullName || null,
       venueCity: espnTeamInfo?.venue?.address?.city || null,
       coachName: espnCoachName,
-      standingSummary: espnTeamInfo?.standingSummary || null,
+      standingSummary,
       recordSummary: recItem?.summary || (played > 0 ? `${wins}-${draws}-${losses}` : null),
     },
     statistics: {
@@ -819,11 +858,11 @@ export async function getComprehensiveTeamProfile(params: {
       goalsFor,
       goalsAgainst,
       goalDifference: goalsFor - goalsAgainst,
-      points,
-      winRate,
+      points: recordStats.get("points") ?? wins * 3 + draws,
+      winRate: played > 0 ? Math.round((wins / played) * 100) : 0,
       cleanSheets,
-      avgGoalsFor,
-      avgGoalsAgainst,
+      avgGoalsFor: played > 0 ? Number((goalsFor / played).toFixed(2)) : 0,
+      avgGoalsAgainst: played > 0 ? Number((goalsAgainst / played).toFixed(2)) : 0,
       totalAssists,
       totalShots,
       shotsOnTarget,
@@ -839,6 +878,7 @@ export async function getComprehensiveTeamProfile(params: {
     squad,
     upcomingMatches,
     recentMatches,
+    standings,
     news: mergedNews,
   };
 

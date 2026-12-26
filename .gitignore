@@ -59,10 +59,6 @@ scratch/
 artifacts/api-server/data/
 data/analytics-store.json
 
-# Cloudflare Workers / Pages local state
-.wrangler
-.dev.vars*
-
 # Firebase CLI local cache & logs
 .firebase/
 firebase-debug*.log

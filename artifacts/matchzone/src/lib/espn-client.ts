@@ -1993,6 +1993,15 @@ export async function fetchTeamProfileDirectFromEspn(params: {
     timeAgo: fmtTimeAgoClient(art.published),
   }));
 
+  let standings: StandingEntry[] = [];
+  if (defaultSlug || params.league) {
+    try {
+      standings = await fetchStandingsDirectFromEspn(defaultSlug || params.league || '');
+    } catch {
+      standings = [];
+    }
+  }
+
   const payload: TeamProfileData = {
     team: {
       id: String(espnId),
@@ -2041,6 +2050,7 @@ export async function fetchTeamProfileDirectFromEspn(params: {
     squad,
     upcomingMatches,
     recentMatches,
+    standings,
     news,
   };
 
