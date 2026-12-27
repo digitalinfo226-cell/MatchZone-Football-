@@ -7,9 +7,29 @@ import {
   resolveEspnSlug,
   type StandingEntry,
 } from "./football.service";
-import { getMenaAndScheduleFixtures } from "./mena-schedule.service";
+import { getKoooraTodayFixtures, getMenaAndScheduleFixtures } from "./mena-schedule.service";
 import { getLiveFootballNews } from "./news.service";
 import { resolveTeamBadge } from "./team-logos";
+
+function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return Promise.race([
+    promise.catch(() => fallback),
+    new Promise<T>((resolve) => setTimeout(() => resolve(fallback), ms)),
+  ]);
+}
+
+function isWeakClubLogo(url?: string | null): boolean {
+  if (!url) return true;
+  const u = url.toLowerCase();
+  return u.includes("/leaguelogos/") || u.endsWith("/53.png") || u.includes("default");
+}
+
+function pickBestClubLogo(name: string, rawLogo?: string | null): string {
+  const candidate = resolveTeamBadge(name, rawLogo || "");
+  if (candidate && !isWeakClubLogo(candidate)) return candidate;
+  if (rawLogo && !isWeakClubLogo(rawLogo)) return rawLogo;
+  return candidate || rawLogo || "";
+}
 
 export interface CompetitionLeaderItem {
   id: string;
@@ -214,8 +234,8 @@ function fixtureToMatchItem(f: ApiFootballFixture): CompetitionMatchItem {
     awayId: String(f.teams?.away?.id || ""),
     homeName: homeAr,
     awayName: awayAr,
-    homeLogo: resolveTeamBadge(homeAr, f.teams?.home?.logo) || f.teams?.home?.logo || "",
-    awayLogo: resolveTeamBadge(awayAr, f.teams?.away?.logo) || f.teams?.away?.logo || "",
+    homeLogo: pickBestClubLogo(homeAr, f.teams?.home?.logo),
+    awayLogo: pickBestClubLogo(awayAr, f.teams?.away?.logo),
     homeScore: Number(f.goals?.home ?? 0),
     awayScore: Number(f.goals?.away ?? 0),
     venue: f.fixture?.venue?.name || null,
@@ -245,7 +265,7 @@ function parseEspnLeaderCategory(leaders: any[]): CompetitionLeaderItem[] {
       jersey: String(a.jersey || "-"),
       teamId: String(a.team?.id || ""),
       teamName: teamNameAr,
-      teamLogo: resolveTeamBadge(teamNameAr, rawLogo) || rawLogo,
+      teamLogo: pickBestClubLogo(teamNameAr, rawLogo),
       appearances: statVal(["appearances", "gamesplayed"]),
       goals: statVal(["totalgoals", "goals"]),
       assists: statVal(["goalassists", "assists"]),
@@ -292,41 +312,47 @@ async function fetchCompetitionMatches(
   const now = new Date();
   const fromDate = new Date(now.getTime() - 8 * 86400000).toISOString().slice(0, 10);
   const toDate = new Date(now.getTime() + 14 * 86400000).toISOString().slice(0, 10);
-  const yesterStr = new Date(now.getTime() - 86400000).toISOString().slice(0, 10);
   const todayStr = now.toISOString().slice(0, 10);
   const tomorrowStr = new Date(now.getTime() + 86400000).toISOString().slice(0, 10);
 
-  const tasks: Promise<ApiFootballFixture[]>[] = [
-    getMenaAndScheduleFixtures(yesterStr).catch(() => []),
-    getMenaAndScheduleFixtures(todayStr).catch(() => []),
-    getMenaAndScheduleFixtures(tomorrowStr).catch(() => []),
-  ];
-
-  if (espnSlug) {
-    const rangeParam = `${fromDate.replace(/-/g, "")}-${toDate.replace(/-/g, "")}`;
-    tasks.push(
-      fetch(
-        `https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(espnSlug)}/scoreboard?dates=${rangeParam}&limit=100`,
-        {
-          headers: { "User-Agent": "MatchZone/1.0", Accept: "application/json" },
-          signal: AbortSignal.timeout(7000),
-        }
-      )
-        .then((r) => (r.ok ? r.json() : null))
-        .then((data: any) =>
-          (data?.events || [])
-            .map((ev: any) => espnEventToFixture(ev, espnSlug))
-            .filter(Boolean) as ApiFootballFixture[]
+  const espnTask: Promise<ApiFootballFixture[]> = espnSlug
+    ? withTimeout(
+        fetch(
+          `https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(espnSlug)}/scoreboard?dates=${fromDate.replace(/-/g, "")}-${toDate.replace(/-/g, "")}&limit=100`,
+          {
+            headers: { "User-Agent": "MatchZone/1.0", Accept: "application/json" },
+            signal: AbortSignal.timeout(4500),
+          }
         )
-        .catch(() => [])
-    );
-  }
+          .then((r) => (r.ok ? r.json() : null))
+          .then((data: any) =>
+            (data?.events || [])
+              .map((ev: any) => espnEventToFixture(ev, espnSlug))
+              .filter(Boolean) as ApiFootballFixture[]
+          ),
+        4800,
+        []
+      )
+    : Promise.resolve([]);
 
-  const batches = await Promise.all(tasks);
+  const isArabComp = [200, 201, 202, 186, 233, 234, 301, 305, 307, 308, 826].includes(compIdNum);
+  const menaTodayTask = withTimeout(
+    isArabComp ? getMenaAndScheduleFixtures(todayStr) : getKoooraTodayFixtures(todayStr),
+    4200,
+    []
+  );
+  const menaTomorrowTask = isArabComp
+    ? withTimeout(getMenaAndScheduleFixtures(tomorrowStr), 3800, [])
+    : Promise.resolve([] as ApiFootballFixture[]);
+
+  const [espnList, todayList, tomorrowList] = await Promise.all([
+    espnTask,
+    menaTodayTask,
+    menaTomorrowTask,
+  ]);
+
   const merged = new Map<string, CompetitionMatchItem>();
-
-  batches.forEach((list, batchIdx) => {
-    const isEspnBatch = Boolean(espnSlug) && batchIdx === 3;
+  const ingest = (list: ApiFootballFixture[], isEspnBatch: boolean) => {
     for (const f of list) {
       if (!isEspnBatch && Number(f.league?.id) !== compIdNum) continue;
       const item = fixtureToMatchItem(f);
@@ -335,7 +361,11 @@ async function fetchCompetitionMatches(
         merged.set(key, item);
       }
     }
-  });
+  };
+
+  ingest(espnList, true);
+  ingest(todayList, false);
+  ingest(tomorrowList, false);
 
   return Array.from(merged.values());
 }
@@ -343,29 +373,26 @@ async function fetchCompetitionMatches(
 async function fetchCompetitionNews(
   espnSlug: string | null,
   compArabic: string,
-  compEn: string,
-  clubNames: string[]
+  compEn: string
 ): Promise<CompetitionNewsItem[]> {
   const results: CompetitionNewsItem[] = [];
   const seen = new Set<string>();
 
   const [espnNewsRes, arabicNews] = await Promise.all([
     espnSlug
-      ? fetch(
-          `https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(espnSlug)}/news?limit=16`,
-          { headers: { "User-Agent": "MatchZone/1.0" }, signal: AbortSignal.timeout(5500) }
+      ? withTimeout(
+          fetch(
+            `https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(espnSlug)}/news?limit=16`,
+            { headers: { "User-Agent": "MatchZone/1.0" }, signal: AbortSignal.timeout(4000) }
+          ).then((r) => (r.ok ? r.json() : null)),
+          4200,
+          null
         )
-          .then((r) => (r.ok ? r.json() : null))
-          .catch(() => null)
       : Promise.resolve(null),
-    getLiveFootballNews().catch(() => []),
+    withTimeout(getLiveFootballNews(), 2800, []),
   ]);
 
-  const keywords = [
-    compArabic.toLowerCase(),
-    compEn.toLowerCase(),
-    ...clubNames.slice(0, 8).map((c) => c.toLowerCase()),
-  ].filter((k) => k.length >= 3);
+  const keywords = [compArabic.toLowerCase(), compEn.toLowerCase()].filter((k) => k.length >= 3);
 
   for (const art of arabicNews || []) {
     const text = `${art.title || ""} ${art.excerpt || ""} ${art.category || ""}`.toLowerCase();
@@ -434,10 +461,15 @@ export async function getComprehensiveCompetitionProfile(params: {
     return cached.data;
   }
 
-  const [standingsRaw, statsRes, matches] = await Promise.all([
-    numericId > 0 ? getComprehensiveStandings(numericId).catch(() => []) : Promise.resolve([]),
-    fetchEspnStatistics(espnSlug),
+  const [standingsRaw, statsRes, matches, news] = await Promise.all([
+    numericId > 0 ? withTimeout(getComprehensiveStandings(numericId), 5500, []) : Promise.resolve([]),
+    withTimeout(fetchEspnStatistics(espnSlug), 4500, {
+      topScorers: [],
+      topAssists: [],
+      seasonLabel: null,
+    }),
     fetchCompetitionMatches(numericId, espnSlug),
+    fetchCompetitionNews(espnSlug, compNameAr, compNameEn),
   ]);
 
   const standings: StandingEntry[] = (standingsRaw || []).map((row) => {
@@ -445,7 +477,7 @@ export async function getComprehensiveCompetitionProfile(params: {
     return {
       ...row,
       teamName: arName,
-      teamLogo: resolveTeamBadge(arName, row.teamLogo || "") || row.teamLogo,
+      teamLogo: pickBestClubLogo(arName, row.teamLogo),
     };
   });
 
@@ -510,13 +542,6 @@ export async function getComprehensiveCompetitionProfile(params: {
     playedRows.length > 0
       ? [...playedRows].sort((a, b) => (a.goalsAgainst || 0) - (b.goalsAgainst || 0))[0]
       : null;
-
-  const news = await fetchCompetitionNews(
-    espnSlug,
-    compNameAr,
-    compNameEn,
-    clubs.map((c) => c.name)
-  );
 
   const nowYear = new Date().getUTCFullYear();
   const seasonLabel =
