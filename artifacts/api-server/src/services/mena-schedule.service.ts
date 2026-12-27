@@ -1963,25 +1963,30 @@ export async function getMenaMatchChannelHint(
   dateStr?: string
 ): Promise<string | null> {
   const validId = typeof matchId === "number" && Number.isFinite(matchId) ? matchId : 0;
-  const cachedDirect =
-    (validId ? menaChannelById.get(validId) : undefined) ||
-    findTeamPairMatch(menaChannelByTeams, homeTeam, awayTeam);
-  if (cachedDirect) return cachedDirect;
+  const isGenericChannel = (ch?: string | null) =>
+    !ch || /^snrt(\s+live)?$/i.test(ch.trim());
 
-  // Cold-start fallback (e.g. serverless invocation): warm Yallakora/Kooora channel index briefly
+  const pickBestChannel = () => {
+    const byTeams = findTeamPairMatch(menaChannelByTeams, homeTeam, awayTeam);
+    const byId = validId ? menaChannelById.get(validId) : undefined;
+    if (byTeams && !isGenericChannel(byTeams)) return byTeams;
+    if (byId && !isGenericChannel(byId)) return byId;
+    return byTeams || byId || null;
+  };
+
+  const initialBest = pickBestChannel();
+  if (initialBest && !isGenericChannel(initialBest)) return initialBest;
+
+  // Warm Yallakora (which carries exact domestic TV channel names like قناة تمازيغت 8)
   const targetDate = (dateStr && dateStr.slice(0, 10)) || new Date().toISOString().slice(0, 10);
   try {
     await Promise.race([
       Promise.allSettled([getYallakoraFixturesByDate(targetDate), getKoooraTodayFixtures(targetDate)]),
-      new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 4000)),
     ]);
   } catch {
     // Non-fatal
   }
 
-  return (
-    (validId ? menaChannelById.get(validId) : undefined) ||
-    findTeamPairMatch(menaChannelByTeams, homeTeam, awayTeam) ||
-    null
-  );
+  return pickBestChannel();
 }
