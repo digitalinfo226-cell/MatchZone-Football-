@@ -1869,7 +1869,7 @@ export function deduplicateFixtures(fixtures: ApiFootballFixture[]): ApiFootball
         if (fixture.goals?.home != null) {
           existing.goals = fixture.goals;
         }
-        if (fixture.fixture.status?.elapsed) {
+        if (fixture.fixture?.status && (fixture.fixture.status.elapsed != null || ["HT", "FT", "AET", "PEN"].includes(fixture.fixture.status.short))) {
           existing.fixture.status = fixture.fixture.status;
         }
         normalizeFixtureLeague(existing);

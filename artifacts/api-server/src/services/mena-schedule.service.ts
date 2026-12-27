@@ -37,7 +37,7 @@ function resolveLiveMatchClockFromKickoff(
   }
 
   if (explicitMinute !== null && explicitMinute !== undefined) {
-    const is2H = periodHint === "2H" || explicitMinute > 45;
+    const is2H = periodHint === "2H" || (periodHint !== "1H" && explicitMinute > 45);
     return {
       shortStatus: is2H ? "2H" : "1H",
       longStatus: is2H ? "Second Half" : "First Half",
@@ -45,18 +45,22 @@ function resolveLiveMatchClockFromKickoff(
     };
   }
 
+  if (periodHint === "1H") {
+    return { shortStatus: "1H", longStatus: "First Half", elapsed: Math.min(45, Math.max(1, minsSinceKickoff)) };
+  }
+
   if (periodHint === "2H") {
-    const calc2H = minsSinceKickoff > 60 ? Math.min(90, Math.max(46, minsSinceKickoff - 15)) : Math.min(90, Math.max(46, minsSinceKickoff));
+    const calc2H = Math.min(90, Math.max(46, minsSinceKickoff - 17));
     return { shortStatus: "2H", longStatus: "Second Half", elapsed: calc2H };
   }
 
   if (minsSinceKickoff <= 47) {
     return { shortStatus: "1H", longStatus: "First Half", elapsed: Math.min(45, Math.max(1, minsSinceKickoff)) };
   }
-  if (minsSinceKickoff <= 62) {
+  if (minsSinceKickoff <= 67) {
     return { shortStatus: "HT", longStatus: "Halftime", elapsed: 45 };
   }
-  const calc2H = Math.min(90, Math.max(46, minsSinceKickoff - 15));
+  const calc2H = Math.min(90, Math.max(46, minsSinceKickoff - 17));
   return { shortStatus: "2H", longStatus: "Second Half", elapsed: calc2H };
 }
 
@@ -1085,7 +1089,9 @@ export async function getYallakoraFixturesByDate(dateStr: string): Promise<ApiFo
               ? "HT"
               : statusText.includes("الثاني")
                 ? "2H"
-                : undefined;
+                : statusText.includes("الأول") || statusText.includes("الاول")
+                  ? "1H"
+                  : undefined;
           const liveClock = resolveLiveMatchClockFromKickoff(utcDate, periodHint, explicitMin);
           shortStatus = liveClock.shortStatus;
           longStatus = liveClock.longStatus;
@@ -1273,6 +1279,7 @@ export async function getKoooraTodayFixtures(dateStr?: string): Promise<ApiFootb
         let shortStatus = "NS";
         let longStatus = "Not Started";
         let elapsed: number | null = null;
+        let extraMin: number | null = null;
 
         if (rawStatus === "PLAYED" || rawStatus === "FINISHED") {
           shortStatus = "FT";
@@ -1311,6 +1318,10 @@ export async function getKoooraTodayFixtures(dateStr?: string): Promise<ApiFootb
           shortStatus = liveClock.shortStatus;
           longStatus = liveClock.longStatus;
           elapsed = liveClock.elapsed;
+          const rawExtra = extractNumericMinute(m?.period?.extra);
+          if (shortStatus !== "HT" && rawExtra && rawExtra > 0) {
+            extraMin = rawExtra;
+          }
         }
 
         const homeScore =
@@ -1344,7 +1355,7 @@ export async function getKoooraTodayFixtures(dateStr?: string): Promise<ApiFootb
               long: longStatus,
               short: shortStatus,
               elapsed,
-              extra: null,
+              extra: extraMin,
             },
           },
           league: {
