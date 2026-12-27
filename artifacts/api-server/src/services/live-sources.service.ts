@@ -11,6 +11,7 @@ import { getFixtureById } from "./api-football.service";
 import { matchoraService } from "./matchora.service";
 import { resolveMatchBroadcaster } from "./broadcaster";
 import { getMatchCommentator } from "./commentators.service";
+import { getMenaMatchChannelHint } from "./mena-schedule.service";
 
 export type { LiveSource, LiveSourceType, MatchContext };
 
@@ -27,31 +28,55 @@ function getRegionalLocalChannels(ctx: {
   homeTeam?: string;
   awayTeam?: string;
   competition?: string;
+  broadcasterHint?: string | null;
 }): MatchChannelItem[] {
   const comp = (ctx.competition || "").toLowerCase();
   const teams = `${ctx.homeTeam || ""} ${ctx.awayTeam || ""}`.toLowerCase();
   const combined = `${comp} ${teams}`;
+  const hint = (ctx.broadcasterHint || "").toLowerCase();
 
-  // 1. Morocco (Botola Pro, Throne Cup, Moroccan Clubs & National Team) — Sports channels only
+  // 1. Morocco (Botola Pro, Throne Cup, Moroccan Clubs & National Team) — Sports-carrying SNRT channels
   if (
     comp.includes("botola") ||
     comp.includes("البطولة الوطنية") ||
     comp.includes("المغربي") ||
     comp.includes("العرش") ||
     comp.includes("throne") ||
-    /\b(raja|wydad|berkane|far rabat|fus rabat|hassania|ittihad tanger|mas fes|moghreb|olympic safi|kawkab|difaa|youssoufia|maghreb|zemamra|touarga|codm|meknes)\b/i.test(teams) ||
-    /(الرجاء|الوداد|الجيش الملكي|نهضة بركان|الفتح الرباطي|حسنية أكادير|اتحاد طنجة|المغرب الفاسي|أولمبيك آسفي|الدفاع الحسني|المغرب التطواني|نهضة الزمامرة|اتحاد تواركة|النادي المكناسي|شباب المحمدية|مولودية وجدة|سريع وادي زم|الكوكب المراكشي|وداد تمارة|المنتخب المغربي|المغرب)/i.test(combined)
+    /\b(raja|wydad|berkane|far rabat|fus rabat|hassania|ittihad tanger|mas fes|moghreb|olympic safi|kawkab|difaa|youssoufia|maghreb|zemamra|touarga|codm|meknes|temara)\b/i.test(teams) ||
+    /(الرجاء|الوداد|الجيش الملكي|نهضة بركان|الفتح الرباطي|حسنية أكادير|اتحاد طنجة|إتحاد طنجة|المغرب الفاسي|أولمبيك آسفي|الدفاع الحسني|المغرب التطواني|نهضة الزمامرة|اتحاد تواركة|النادي المكناسي|شباب المحمدية|مولودية وجدة|سريع وادي زم|الكوكب المراكشي|وداد تمارة|المنتخب المغربي|المغرب)/i.test(combined)
   ) {
-    return [
-      {
-        id: "local-ma-arryadia",
-        name: "الرياضية المغربية (Arryadia Live HD)",
-        lang: "Arabic",
-        quality: "HD",
-        type: "embed",
-        embedUrl: "https://snrt.player.easybroadcast.io/events/73_arryadia_k2tgcj0",
-      },
-    ];
+    const arryadia: MatchChannelItem = {
+      id: "local-ma-arryadia",
+      name: "الرياضية المغربية (Arryadia Live HD)",
+      lang: "Arabic",
+      quality: "HD",
+      type: "embed",
+      embedUrl: "https://snrt.player.easybroadcast.io/events/73_arryadia_k2tgcj0",
+    };
+    const tamazight: MatchChannelItem = {
+      id: "local-ma-tamazight",
+      name: "الأمازيغية المغربية (Tamazight 8 HD)",
+      lang: "Arabic",
+      quality: "HD",
+      type: "embed",
+      embedUrl: "https://snrt.player.easybroadcast.io/events/73_tamazight_tccybxt",
+    };
+    const aloula: MatchChannelItem = {
+      id: "local-ma-aloula",
+      name: "الأولى المغربية (Al Aoula HD)",
+      lang: "Arabic",
+      quality: "HD",
+      type: "embed",
+      embedUrl: "https://snrt.player.easybroadcast.io/events/73_aloula_w1dqfwm",
+    };
+
+    if (hint.includes("تمازيغت") || hint.includes("tamazight")) {
+      return [tamazight, arryadia, aloula];
+    }
+    if (hint.includes("الأولى") || hint.includes("الاولى") || hint.includes("aloula")) {
+      return [aloula, arryadia, tamazight];
+    }
+    return [arryadia, tamazight, aloula];
   }
 
   // 2. Tunisia (Tunisian Ligue 1, Tunisian Cup, Tunisian Clubs) — Dedicated Sports channels only
@@ -531,10 +556,12 @@ export async function getLiveSourcesForMatch(
   }
 
   // Merge regional local TV channels (Morocco, Algeria, Tunisia, Egypt, Gulf) so domestic matches always have real channels
+  const menaChannelHint = await getMenaMatchChannelHint(fixtureId, homeTeam, awayTeam, date).catch(() => null);
   const regionalChannels = getRegionalLocalChannels({
     homeTeam,
     awayTeam,
     competition,
+    broadcasterHint: menaChannelHint,
   });
   if (regionalChannels.length > 0) {
     const seenChannelUrls = new Set(matchChannels.map((c) => c.embedUrl));

@@ -99,6 +99,8 @@ const koooraMatchLinksById = new Map<number, { slug: string; id: string }>();
 const koooraMatchLinksByTeams = new Map<string, { slug: string; id: string }>();
 const yallakoraMatchLinksById = new Map<number, string>();
 const yallakoraMatchLinksByTeams = new Map<string, string>();
+const menaChannelById = new Map<number, string>();
+const menaChannelByTeams = new Map<string, string>();
 const menaEventsCache = new Map<string, { data: any[]; timestamp: number }>();
 const yallakoraStandingsCache = new Map<number, { data: MenaStandingEntry[]; timestamp: number }>();
 const koooraContextStandingsCache = new Map<string, { data: MenaStandingEntry[]; timestamp: number }>();
@@ -1169,8 +1171,20 @@ export async function getYallakoraFixturesByDate(dateStr: string): Promise<ApiFo
         };
 
         const ykMatchHref = block.match(/<a[^>]*href="([^"]*\/match\/\d+[^"#]*)/i)?.[1] || "";
+        const ykChannelText = decodeHtmlEntities(
+          block.match(/<div class="channel[^"]*">([\s\S]*?)<\/div>/i)?.[1] || ""
+        );
 
         recordFixture(fixture);
+        if (ykChannelText) {
+          menaChannelById.set(syntheticId, ykChannelText);
+          const hkCh = normalizeArabicLookupKey(homeName);
+          const akCh = normalizeArabicLookupKey(awayName);
+          if (hkCh && akCh) {
+            menaChannelByTeams.set(`${hkCh}|${akCh}`, ykChannelText);
+            menaChannelByTeams.set(`${akCh}|${hkCh}`, ykChannelText);
+          }
+        }
         if (ykMatchHref) {
           const cleanHref = ykMatchHref.startsWith("http")
             ? ykMatchHref
@@ -1400,6 +1414,18 @@ export async function getKoooraTodayFixtures(dateStr?: string): Promise<ApiFootb
         };
 
         recordFixture(fixture);
+        const koooraChannels = Array.isArray(m?.tvChannels)
+          ? m.tvChannels.map((c: any) => String(c?.name || "").trim()).filter(Boolean).join(" / ")
+          : "";
+        if (koooraChannels) {
+          if (!menaChannelById.has(syntheticId)) menaChannelById.set(syntheticId, koooraChannels);
+          const hkCh = normalizeArabicLookupKey(homeName);
+          const akCh = normalizeArabicLookupKey(awayName);
+          if (hkCh && akCh && !menaChannelByTeams.has(`${hkCh}|${akCh}`)) {
+            menaChannelByTeams.set(`${hkCh}|${akCh}`, koooraChannels);
+            menaChannelByTeams.set(`${akCh}|${hkCh}`, koooraChannels);
+          }
+        }
         if (m?.link?.slug && m?.link?.id) {
           const linkObj = { slug: String(m.link.slug), id: String(m.link.id) };
           koooraMatchLinksById.set(syntheticId, linkObj);
@@ -1928,4 +1954,34 @@ export async function getMenaMatchEvents(
 
   menaEventsCache.set(cacheKey, { data: events, timestamp: Date.now() });
   return events;
+}
+
+export async function getMenaMatchChannelHint(
+  matchId?: number | null,
+  homeTeam?: string,
+  awayTeam?: string,
+  dateStr?: string
+): Promise<string | null> {
+  const validId = typeof matchId === "number" && Number.isFinite(matchId) ? matchId : 0;
+  const cachedDirect =
+    (validId ? menaChannelById.get(validId) : undefined) ||
+    findTeamPairMatch(menaChannelByTeams, homeTeam, awayTeam);
+  if (cachedDirect) return cachedDirect;
+
+  // Cold-start fallback (e.g. serverless invocation): warm Yallakora/Kooora channel index briefly
+  const targetDate = (dateStr && dateStr.slice(0, 10)) || new Date().toISOString().slice(0, 10);
+  try {
+    await Promise.race([
+      Promise.allSettled([getYallakoraFixturesByDate(targetDate), getKoooraTodayFixtures(targetDate)]),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000)),
+    ]);
+  } catch {
+    // Non-fatal
+  }
+
+  return (
+    (validId ? menaChannelById.get(validId) : undefined) ||
+    findTeamPairMatch(menaChannelByTeams, homeTeam, awayTeam) ||
+    null
+  );
 }
