@@ -37,7 +37,7 @@ import {
   MapPin,
   Mic,
 } from 'lucide-react';
-import { Link, Route, Router as WouterRouter, Switch, useLocation, useParams } from 'wouter';
+import { Link, Route, Router as WouterRouter, Switch, useLocation, useParams, useSearch } from 'wouter';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { Toaster } from '@/components/ui/toaster';
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -75,6 +75,7 @@ import {
 } from '@/lib/match-details-helpers';
 import { AdminDashboardPage } from '@/pages/AdminDashboardPage';
 import TeamProfilePage, { buildTeamProfileUrl } from '@/pages/TeamProfilePage';
+import CompetitionProfileView from '@/pages/CompetitionProfileView';
 import { SplashScreen } from '@/components/SplashScreen';
 import { SUPPORTED_COMPETITIONS } from '@/lib/competitions.config';
 import {
@@ -2350,10 +2351,16 @@ function CupMatchesView({
 
 function CompetitionsPage() {
   const { competitions } = useMatchZoneData();
+  const searchStr = useSearch();
   const [selectedComp, setSelectedComp] = useState<string | null>(
-    new URLSearchParams(window.location.search).get('focus')
+    new URLSearchParams(searchStr || window.location.search).get('focus')
   );
   const [categoryFilter, setCategoryFilter] = useState<'all' | 'arab' | 'europe' | 'continental'>('all');
+
+  useEffect(() => {
+    const focusParam = new URLSearchParams(searchStr || window.location.search).get('focus');
+    setSelectedComp(focusParam);
+  }, [searchStr]);
 
   // Seed with all supported competitions from config so Arab and major leagues are always present
   const allAvailableCompetitions = useMemo(() => {
@@ -2478,7 +2485,7 @@ function CompetitionsPage() {
     }
   }, [selectedComp]);
 
-  // When a league card is clicked: hide the entire grid and show ONLY this competition's standings!
+  // When a league card is clicked: show full Kooora-style Competition Profile & Statistics page!
   if (focused) {
     const compInfo = formatCompetitionInfo({
       id: focused.id,
@@ -2488,63 +2495,13 @@ function CompetitionsPage() {
     });
 
     return (
-      <div className="page-frame focused-comp-page">
-        <div className="focused-comp-header">
-          <button
-            type="button"
-            className="focused-back-btn"
-            onClick={() => handleSelectComp(null)}
-          >
-            <ArrowRight size={16} />
-            <span>العودة إلى قائمة البطولات</span>
-          </button>
-
-          <div className="focused-comp-title-card">
-            <div className="focused-comp-brand">
-              <span className="focused-comp-logo-wrap" style={{ color: focused.accent }}>
-                {compInfo.competitionLogo ? (
-                  <img
-                    src={compInfo.competitionLogo}
-                    alt={compInfo.competitionName}
-                    className="focused-comp-logo"
-                  />
-                ) : (
-                  <Trophy size={24} />
-                )}
-              </span>
-              <div>
-                <div className="focused-comp-eyebrow">
-                  <span>{KNOCKOUT_CUP_IDS.has(Number(focused.id)) ? 'مباريات البطولة' : 'جدول الترتيب'}</span>
-                  {compInfo.competitionCountry && (
-                    <span className="focused-comp-country">
-                      •{' '}
-                      {compInfo.countryFlagUrl ? (
-                        <img
-                          src={compInfo.countryFlagUrl}
-                          alt={compInfo.competitionCountry}
-                          className="focused-comp-flag-img"
-                        />
-                      ) : (
-                        <span className="focused-comp-flag">{compInfo.countryFlag}</span>
-                      )}
-                      <span>{compInfo.competitionCountry}</span>
-                    </span>
-                  )}
-                </div>
-                <h1 className="focused-comp-name">{compInfo.competitionName}</h1>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="focused-comp-body">
-          {KNOCKOUT_CUP_IDS.has(Number(focused.id)) ? (
-            <CupMatchesView competitionId={focused.id} competitionName={focused.name} />
-          ) : (
-            <StandingsTable competitionId={focused.id} competitionName={focused.name} />
-          )}
-        </div>
-      </div>
+      <CompetitionProfileView
+        competitionId={focused.id}
+        competitionName={compInfo.competitionName}
+        competitionCountry={compInfo.competitionCountry}
+        competitionLogo={compInfo.competitionLogo}
+        onBack={() => handleSelectComp(null)}
+      />
     );
   }
 
@@ -2635,7 +2592,7 @@ function CompetitionsPage() {
               <div className="competition-card-info">
                 <b className="competition-name">{compInfo.competitionName}</b>
                 <span className="competition-action-hint">
-                  <span>{isKnockoutCup ? 'عرض المباريات' : 'عرض الترتيب'}</span>
+                  <span>{isKnockoutCup ? 'عرض المباريات والإحصائيات' : 'عرض الإحصائيات والترتيب'}</span>
                   <ArrowRight size={13} className="competition-arrow-icon" />
                 </span>
               </div>
@@ -6250,6 +6207,12 @@ function Router() {
           <Route path="/live" component={LivePage} />
           <Route path="/matches" component={MatchesPage} />
           <Route path="/competitions" component={CompetitionsPage} />
+          <Route path="/competition/:id">
+            {(params) => <CompetitionProfileView competitionId={params.id} />}
+          </Route>
+          <Route path="/league/:id">
+            {(params) => <CompetitionProfileView competitionId={params.id} />}
+          </Route>
           <Route path="/news" component={NewsPage} />
           <Route path="/news/:id" component={NewsArticlePage} />
           <Route path="/teams" component={NewsPage} />

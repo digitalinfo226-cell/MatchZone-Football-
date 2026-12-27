@@ -4,6 +4,7 @@ import { getArabicTeamName } from './arabic-helpers';
 import { formatCompetitionInfo, isSupportedScheduleCompetition, normalizeCompetitionName } from './competitions-map';
 import { resolveMatchStadium, isBrazilianMatch, type TeamFormResult, type H2HResult } from './match-details-helpers';
 import {
+  fetchCompetitionProfileDirectFromEspn,
   fetchCompetitionMatchesDirectFromEspn,
   fetchFixturesByDateDirectFromEspn,
   fetchLiveClockDirectFromEspn,
@@ -2246,6 +2247,98 @@ export async function loadTeamProfile(params: {
     console.warn('Backend team-profile unavailable, using direct ESPN+Wikipedia fallback:', err);
   }
   return fetchTeamProfileDirectFromEspn(params).catch(() => null);
+}
+
+export interface CompetitionLeaderItem {
+  id: string;
+  name: string;
+  photo: string | null;
+  jersey: string;
+  teamId: string;
+  teamName: string;
+  teamLogo: string;
+  appearances: number;
+  goals: number;
+  assists: number;
+}
+
+export interface CompetitionMatchItem {
+  id: string;
+  date: string;
+  rawDate: string;
+  timeMorocco: string;
+  status: 'upcoming' | 'live' | 'finished';
+  minute: string | null;
+  round: string;
+  homeId: string;
+  awayId: string;
+  homeName: string;
+  awayName: string;
+  homeLogo: string;
+  awayLogo: string;
+  homeScore: number;
+  awayScore: number;
+  venue: string | null;
+}
+
+export interface CompetitionClubChip {
+  id: string;
+  name: string;
+  logo: string;
+  position?: number;
+}
+
+export interface CompetitionProfileData {
+  competition: {
+    id: string;
+    name: string;
+    arabicName: string;
+    country: string;
+    type: 'league' | 'cup' | 'international';
+    logo: string;
+    espnSlug: string | null;
+    seasonLabel: string;
+  };
+  statistics: {
+    teamsCount: number;
+    playedMatches: number;
+    totalGoals: number;
+    avgGoalsPerMatch: number;
+    leader: { teamName: string; teamLogo: string; points: number; played: number } | null;
+    bestAttack: { teamName: string; teamLogo: string; goalsFor: number } | null;
+    bestDefense: { teamName: string; teamLogo: string; goalsAgainst: number } | null;
+    topScorer: CompetitionLeaderItem | null;
+    topAssister: CompetitionLeaderItem | null;
+  };
+  clubs: CompetitionClubChip[];
+  standings: StandingEntry[];
+  topScorers: CompetitionLeaderItem[];
+  topAssists: CompetitionLeaderItem[];
+  liveMatches: CompetitionMatchItem[];
+  upcomingMatches: CompetitionMatchItem[];
+  recentMatches: CompetitionMatchItem[];
+  news: TeamNewsItem[];
+}
+
+export async function loadCompetitionProfile(params: {
+  id: string;
+  name?: string;
+  country?: string;
+  logo?: string;
+}): Promise<CompetitionProfileData | null> {
+  const qs = new URLSearchParams();
+  qs.set('id', params.id);
+  if (params.name) qs.set('name', params.name);
+  if (params.country) qs.set('country', params.country);
+  if (params.logo) qs.set('logo', params.logo);
+
+  try {
+    const data = await request<CompetitionProfileData>(`/football/competition-profile?${qs.toString()}`);
+    if (data && data.competition) return data;
+  } catch (err) {
+    console.warn('Backend competition-profile unavailable, using direct ESPN fallback:', err);
+  }
+  return fetchCompetitionProfileDirectFromEspn(params).catch(() => null);
 }
 
 // ============================================================

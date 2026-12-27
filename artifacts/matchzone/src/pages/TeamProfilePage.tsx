@@ -323,10 +323,19 @@ export default function TeamProfilePage() {
           </button>
 
           {team.leagueName && (
-            <span className="mz-team-league-pill">
+            <button
+              type="button"
+              className="mz-team-league-pill"
+              style={{ cursor: team.leagueId ? 'pointer' : 'default' }}
+              onClick={() => {
+                if (team.leagueId) {
+                  setLocation(`/competitions?focus=${encodeURIComponent(String(team.leagueId))}`);
+                }
+              }}
+            >
               <Trophy size={13} />
               <span>{team.leagueName}</span>
-            </span>
+            </button>
           )}
         </div>
 

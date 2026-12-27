@@ -58,6 +58,7 @@ import {
   saveArchivedMatchPart,
 } from "../services/match-archive.service";
 import { getComprehensiveTeamProfile } from "../services/team-profile.service";
+import { getComprehensiveCompetitionProfile } from "../services/competition-profile.service";
 
 const router = Router();
 
@@ -2722,6 +2723,28 @@ router.get(
       league,
       logo,
     });
+    res.json(profile);
+  })
+);
+
+/**
+ * GET /api/football/competition-profile
+ * Comprehensive competition profile: stats, standings, top scorers/assists, matches, news
+ */
+router.get(
+  "/competition-profile",
+  asyncHandler(async (req: Request, res: Response) => {
+    const id = typeof req.query.id === "string" ? req.query.id.trim() : "";
+    const name = typeof req.query.name === "string" ? req.query.name.trim() : undefined;
+    const country = typeof req.query.country === "string" ? req.query.country.trim() : undefined;
+    const logo = typeof req.query.logo === "string" ? req.query.logo.trim() : undefined;
+
+    if (!id) {
+      res.status(400).json({ error: "Competition id is required", code: "MISSING_COMPETITION" });
+      return;
+    }
+
+    const profile = await getComprehensiveCompetitionProfile({ id, name, country, logo });
     res.json(profile);
   })
 );

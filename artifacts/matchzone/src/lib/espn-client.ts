@@ -3,6 +3,10 @@ import type {
   ApiMatchEvent,
   ApiMatchLineup,
   ApiMatchStatistic,
+  CompetitionClubChip,
+  CompetitionLeaderItem,
+  CompetitionMatchItem,
+  CompetitionProfileData,
   LiveNewsArticle,
   StandingEntry,
   TeamProfileData,
@@ -2055,6 +2059,216 @@ export async function fetchTeamProfileDirectFromEspn(params: {
   };
 
   ESPN_TEAM_PROFILE_CACHE.set(key, { data: payload, expiresAt: Date.now() + 5 * 60 * 1000 });
+  return payload;
+}
+
+const ESPN_COMP_PROFILE_CACHE = new Map<string, { data: CompetitionProfileData; expiresAt: number }>();
+
+export async function fetchCompetitionProfileDirectFromEspn(params: {
+  id: string;
+  name?: string;
+  country?: string;
+  logo?: string;
+}): Promise<CompetitionProfileData | null> {
+  const cacheKey = `${params.id}::${params.name || ''}`;
+  const cached = ESPN_COMP_PROFILE_CACHE.get(cacheKey);
+  if (cached && Date.now() < cached.expiresAt) return cached.data;
+
+  const slug = resolveClientEspnSlug(params.id, params.name);
+  const compInfo = formatCompetitionInfo({
+    id: params.id,
+    name: params.name || '',
+    country: params.country || '',
+    logo: params.logo,
+  });
+
+  const now = new Date();
+  const fromYmd = new Date(now.getTime() - 8 * 86400000).toISOString().slice(0, 10).replace(/-/g, '');
+  const toYmd = new Date(now.getTime() + 14 * 86400000).toISOString().slice(0, 10).replace(/-/g, '');
+
+  const [standingsRaw, statsJson, scoreboardJson, newsJson] = await Promise.all([
+    fetchStandingsDirectFromEspn(params.id, params.name).catch((): StandingEntry[] => []),
+    slug
+      ? fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(slug)}/statistics`, {
+          signal: AbortSignal.timeout(6500),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null)
+      : Promise.resolve(null),
+    slug
+      ? fetch(
+          `https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(slug)}/scoreboard?dates=${fromYmd}-${toYmd}&limit=100`,
+          { signal: AbortSignal.timeout(6500) }
+        )
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null)
+      : Promise.resolve(null),
+    slug
+      ? fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(slug)}/news?limit=15`, {
+          signal: AbortSignal.timeout(5500),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null)
+      : Promise.resolve(null),
+  ]);
+  const standings: StandingEntry[] = Array.isArray(standingsRaw) ? standingsRaw : [];
+
+  const parseLeaders = (leaders: any[]): CompetitionLeaderItem[] => {
+    if (!Array.isArray(leaders)) return [];
+    return leaders
+      .filter((l) => l?.athlete?.id && l?.athlete?.displayName)
+      .slice(0, 25)
+      .map((l) => {
+        const a = l.athlete;
+        const stats: any[] = Array.isArray(a.statistics) ? a.statistics : [];
+        const statVal = (names: string[]) =>
+          Number(stats.find((s) => names.includes(String(s?.name || '').toLowerCase()))?.value || 0);
+        const tRaw = a.team?.displayName || '';
+        const tAr = getArabicTeamName(tRaw);
+        return {
+          id: String(a.id),
+          name: String(a.displayName).trim(),
+          photo: `https://a.espncdn.com/i/headshots/soccer/players/full/${a.id}.png`,
+          jersey: String(a.jersey || '-'),
+          teamId: String(a.team?.id || ''),
+          teamName: tAr,
+          teamLogo: resolveTeamLogo(tAr, a.team?.logos?.[0]?.href, a.team?.id),
+          appearances: statVal(['appearances', 'gamesplayed']),
+          goals: statVal(['totalgoals', 'goals']),
+          assists: statVal(['goalassists', 'assists']),
+        };
+      });
+  };
+
+  const statsCats: any[] = Array.isArray(statsJson?.stats) ? statsJson.stats : [];
+  const topScorers = parseLeaders(
+    statsCats.find((c) => String(c?.name || '').toLowerCase().includes('goal'))?.leaders || []
+  );
+  const topAssists = parseLeaders(
+    statsCats.find((c) => String(c?.name || '').toLowerCase().includes('assist'))?.leaders || []
+  );
+
+  const allMatches: CompetitionMatchItem[] = [];
+  for (const ev of scoreboardJson?.events || []) {
+    const m = mapEspnEventToMatch(ev, {
+      id: params.id,
+      name: compInfo.competitionName,
+      country: compInfo.competitionCountry,
+      logo: compInfo.competitionLogo || undefined,
+    });
+    if (!m) continue;
+    allMatches.push({
+      id: String(m.id),
+      date: m.date,
+      rawDate: m.rawDate || m.date,
+      timeMorocco: m.time || m.kickoffTime || '00:00',
+      status: m.status === 'live' ? 'live' : m.status === 'finished' ? 'finished' : 'upcoming',
+      minute: m.minute || null,
+      round: m.round || '',
+      homeId: String(m.home),
+      awayId: String(m.away),
+      homeName: m.homeName || '',
+      awayName: m.awayName || '',
+      homeLogo: m.homeLogo || '',
+      awayLogo: m.awayLogo || '',
+      homeScore: Number(m.homeScore ?? 0),
+      awayScore: Number(m.awayScore ?? 0),
+      venue: m.venue || null,
+    });
+  }
+
+  const liveMatches = allMatches.filter((m) => m.status === 'live');
+  const upcomingMatches = allMatches
+    .filter((m) => m.status === 'upcoming')
+    .sort((a, b) => new Date(a.rawDate).getTime() - new Date(b.rawDate).getTime());
+  const recentMatches = allMatches
+    .filter((m) => m.status === 'finished')
+    .sort((a, b) => new Date(b.rawDate).getTime() - new Date(a.rawDate).getTime());
+
+  const clubs: CompetitionClubChip[] = standings.map((s) => ({
+    id: String(s.teamId || ''),
+    name: getArabicTeamName(s.teamName),
+    logo: resolveTeamLogo(s.teamName, s.teamLogo, s.teamId),
+    position: s.position,
+  }));
+
+  const totalTeamApps = standings.reduce((acc, s) => acc + (s.played || 0), 0);
+  const playedMatches = totalTeamApps > 0 ? Math.round(totalTeamApps / 2) : recentMatches.length;
+  const totalGoals =
+    standings.reduce((acc, s) => acc + (s.goalsFor || 0), 0) ||
+    recentMatches.reduce((acc, m) => acc + m.homeScore + m.awayScore, 0);
+
+  const leaderRow = standings[0] || null;
+  const bestAttackRow =
+    standings.length > 0 ? [...standings].sort((a, b) => (b.goalsFor || 0) - (a.goalsFor || 0))[0] : null;
+  const playedRows = standings.filter((s) => (s.played || 0) > 0);
+  const bestDefenseRow =
+    playedRows.length > 0 ? [...playedRows].sort((a, b) => (a.goalsAgainst || 0) - (b.goalsAgainst || 0))[0] : null;
+
+  const news: TeamNewsItem[] = (newsJson?.articles || []).map((art: any, idx: number) => ({
+    id: `espn-cn-${art.dataSourceIdentifier || idx}`,
+    title: art.headline || 'خبر رياضي',
+    excerpt: art.description || art.headline || '',
+    source: 'ESPN',
+    url: art.links?.web?.href || '',
+    imageUrl: art.images?.[0]?.url || null,
+    pubDate: art.published || new Date().toISOString(),
+    timeAgo: fmtTimeAgoClient(art.published),
+  }));
+
+  const yr = new Date().getUTCFullYear();
+  const payload: CompetitionProfileData = {
+    competition: {
+      id: params.id,
+      name: params.name || compInfo.competitionName,
+      arabicName: compInfo.competitionName,
+      country: compInfo.competitionCountry,
+      type: 'league',
+      logo: compInfo.competitionLogo || params.logo || '',
+      espnSlug: slug,
+      seasonLabel: statsJson?.season?.displayName || `${yr}/${yr + 1}`,
+    },
+    statistics: {
+      teamsCount: clubs.length,
+      playedMatches,
+      totalGoals,
+      avgGoalsPerMatch: playedMatches > 0 ? Number((totalGoals / playedMatches).toFixed(2)) : 0,
+      leader: leaderRow
+        ? {
+            teamName: getArabicTeamName(leaderRow.teamName),
+            teamLogo: resolveTeamLogo(leaderRow.teamName, leaderRow.teamLogo, leaderRow.teamId),
+            points: leaderRow.points,
+            played: leaderRow.played,
+          }
+        : null,
+      bestAttack: bestAttackRow
+        ? {
+            teamName: getArabicTeamName(bestAttackRow.teamName),
+            teamLogo: resolveTeamLogo(bestAttackRow.teamName, bestAttackRow.teamLogo, bestAttackRow.teamId),
+            goalsFor: bestAttackRow.goalsFor,
+          }
+        : null,
+      bestDefense: bestDefenseRow
+        ? {
+            teamName: getArabicTeamName(bestDefenseRow.teamName),
+            teamLogo: resolveTeamLogo(bestDefenseRow.teamName, bestDefenseRow.teamLogo, bestDefenseRow.teamId),
+            goalsAgainst: bestDefenseRow.goalsAgainst,
+          }
+        : null,
+      topScorer: topScorers[0] || null,
+      topAssister: topAssists[0] || null,
+    },
+    clubs,
+    standings,
+    topScorers,
+    topAssists,
+    liveMatches,
+    upcomingMatches,
+    recentMatches,
+    news,
+  };
+
+  ESPN_COMP_PROFILE_CACHE.set(cacheKey, { data: payload, expiresAt: Date.now() + 5 * 60 * 1000 });
   return payload;
 }
 
