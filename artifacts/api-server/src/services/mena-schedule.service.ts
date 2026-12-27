@@ -1267,7 +1267,9 @@ export async function getKoooraTodayFixtures(dateStr?: string): Promise<ApiFootb
         if (utcDate.toISOString().slice(0, 10) !== targetDate) continue;
 
         const rawStatus = String(m?.status || "FIXTURE").toUpperCase();
-        const rawPeriod = String(m?.period || "").toUpperCase();
+        const rawPeriod = String(
+          m?.period?.type || (typeof m?.period === "string" ? m.period : "") || ""
+        ).toUpperCase();
         let shortStatus = "NS";
         let longStatus = "Not Started";
         let elapsed: number | null = null;
@@ -1279,7 +1281,13 @@ export async function getKoooraTodayFixtures(dateStr?: string): Promise<ApiFootb
         } else if (rawStatus === "POSTPONED") {
           shortStatus = "PST";
           longStatus = "Match Postponed";
-        } else if (rawStatus === "LIVE" || rawStatus === "PLAYING" || rawStatus === "IN_PLAY") {
+        } else if (
+          rawStatus === "LIVE" ||
+          rawStatus === "PLAYING" ||
+          rawStatus === "IN_PLAY" ||
+          rawStatus === "HALF_TIME" ||
+          rawStatus === "HT"
+        ) {
           const explicitMin =
             extractNumericMinute(m?.minute) ??
             extractNumericMinute(m?.clock?.minute) ??
@@ -1287,11 +1295,16 @@ export async function getKoooraTodayFixtures(dateStr?: string): Promise<ApiFootb
             extractNumericMinute(m?.period?.minute) ??
             extractNumericMinute(m?.gameTime);
           const periodHint: "1H" | "2H" | "HT" | undefined =
-            rawPeriod.includes("HALF_TIME") || rawPeriod === "HT"
+            rawPeriod.includes("HALF_TIME") ||
+            rawPeriod === "HT" ||
+            rawPeriod.includes("BREAK") ||
+            rawPeriod.includes("INTERVAL") ||
+            rawStatus === "HALF_TIME" ||
+            rawStatus === "HT"
               ? "HT"
-              : rawPeriod.includes("SECOND")
+              : rawPeriod.includes("SECOND") || rawPeriod === "2H" || rawPeriod.includes("EXTRA")
                 ? "2H"
-                : rawPeriod.includes("FIRST")
+                : rawPeriod.includes("FIRST") || rawPeriod === "1H"
                   ? "1H"
                   : undefined;
           const liveClock = resolveLiveMatchClockFromKickoff(utcDate, periodHint, explicitMin);

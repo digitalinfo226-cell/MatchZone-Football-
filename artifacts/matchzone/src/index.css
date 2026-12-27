@@ -5454,6 +5454,17 @@ html.dark .match-status-finished {
   overflow: hidden;
 }
 
+.match-team-profile-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 100%;
+  text-decoration: none;
+  color: inherit;
+}
+
 .match-team-crest {
   width: 72px;
   height: 72px;
@@ -5708,6 +5719,9 @@ html.dark .match-details-tab-btn.active {
     overflow: hidden;
     gap: 5px;
     padding: 0 2px;
+  }
+  .match-team-profile-link {
+    gap: 7px;
   }
   .match-team-crest {
     width: 44px;

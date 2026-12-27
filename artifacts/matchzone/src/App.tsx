@@ -4340,7 +4340,7 @@ function MatchDetailsPage() {
                 league: match.competitionId,
                 logo: homeLogo,
               })}
-              style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textDecoration: 'none', color: 'inherit' }}
+              className="match-team-profile-link"
               title={`عرض ملف ${homeName} والإحصائيات وقائمة اللاعبين`}
               data-testid="link-home-team-profile"
             >
@@ -4441,7 +4441,7 @@ function MatchDetailsPage() {
                 league: match.competitionId,
                 logo: awayLogo,
               })}
-              style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textDecoration: 'none', color: 'inherit' }}
+              className="match-team-profile-link"
               title={`عرض ملف ${awayName} والإحصائيات وقائمة اللاعبين`}
               data-testid="link-away-team-profile"
             >
