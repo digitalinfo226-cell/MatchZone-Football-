@@ -1327,6 +1327,16 @@ export function parseMatchGoalScorers(events: any[], match: any): MatchGoalScore
   const seenHome = new Set<string>();
   const seenAway = new Set<string>();
 
+  type ParsedGoalEntry = {
+    playerName: string;
+    minute: string;
+    isPenalty: boolean;
+    isOwnGoal: boolean;
+    defaultIsHome: boolean;
+    dedupeKey: string;
+  };
+  const parsedEntries: ParsedGoalEntry[] = [];
+
   if (Array.isArray(events) && events.length > 0) {
     // Track distinct event team IDs in case one team matches cleanly and the other can be inferred
     const goalTeamIds = Array.from(
@@ -1417,17 +1427,71 @@ export function parseMatchGoalScorers(events: any[], match: any): MatchGoalScore
 
       if (isHome === null) continue;
 
-      const assignToHome = isOwnGoal ? !isHome : isHome;
-      const dedupeKey = `${playerName.toLowerCase()}::${minute}`;
+      parsedEntries.push({
+        playerName,
+        minute,
+        isPenalty,
+        isOwnGoal,
+        defaultIsHome: isHome,
+        dedupeKey: `${playerName.toLowerCase()}::${minute}`,
+      });
+    }
 
+    // Event providers (Kooora, Yallakora, API-Football, ESPN) already credit Own Goal
+    // events under the benefiting team's side (`defaultIsHome`). Only invert if an
+    // external provider ever credited the conceding club and flipping matches the score.
+    let shouldFlipOwnGoals = false;
+    const hasOwnGoal = parsedEntries.some((g) => g.isOwnGoal);
+    const hasNumericScore =
+      typeof match.homeScore === 'number' &&
+      Number.isFinite(match.homeScore) &&
+      typeof match.awayScore === 'number' &&
+      Number.isFinite(match.awayScore);
+
+    if (hasOwnGoal && hasNumericScore) {
+      const countSides = (flipOwn: boolean) => {
+        const sH = new Set<string>();
+        const sA = new Set<string>();
+        for (const g of parsedEntries) {
+          const toHome = g.isOwnGoal && flipOwn ? !g.defaultIsHome : g.defaultIsHome;
+          if (toHome) sH.add(g.dedupeKey);
+          else sA.add(g.dedupeKey);
+        }
+        return { h: sH.size, a: sA.size };
+      };
+      const defCounts = countSides(false);
+      const flipCounts = countSides(true);
+      const defErr =
+        Math.abs(defCounts.h - Number(match.homeScore)) +
+        Math.abs(defCounts.a - Number(match.awayScore));
+      const flipErr =
+        Math.abs(flipCounts.h - Number(match.homeScore)) +
+        Math.abs(flipCounts.a - Number(match.awayScore));
+      if (flipErr === 0 && defErr > 0) {
+        shouldFlipOwnGoals = true;
+      }
+    }
+
+    for (const g of parsedEntries) {
+      const assignToHome = g.isOwnGoal && shouldFlipOwnGoals ? !g.defaultIsHome : g.defaultIsHome;
       if (assignToHome) {
-        if (seenHome.has(dedupeKey)) continue;
-        seenHome.add(dedupeKey);
-        homeGoals.push({ playerName, minute, isPenalty, isOwnGoal });
+        if (seenHome.has(g.dedupeKey)) continue;
+        seenHome.add(g.dedupeKey);
+        homeGoals.push({
+          playerName: g.playerName,
+          minute: g.minute,
+          isPenalty: g.isPenalty,
+          isOwnGoal: g.isOwnGoal,
+        });
       } else {
-        if (seenAway.has(dedupeKey)) continue;
-        seenAway.add(dedupeKey);
-        awayGoals.push({ playerName, minute, isPenalty, isOwnGoal });
+        if (seenAway.has(g.dedupeKey)) continue;
+        seenAway.add(g.dedupeKey);
+        awayGoals.push({
+          playerName: g.playerName,
+          minute: g.minute,
+          isPenalty: g.isPenalty,
+          isOwnGoal: g.isOwnGoal,
+        });
       }
     }
   }
