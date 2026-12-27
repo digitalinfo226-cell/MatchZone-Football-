@@ -657,7 +657,8 @@ function toClientPhoneticSkeleton(raw: string): string {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\b(الرياضي|الرياضية|نادي|اتحاد|شباب|أمل|امل|مستقبل|fc|cf|sc|ac|as|afc|kv|kvc|rc|ud|sv|vk)\b/gi, ' ')
+    .replace(/(^|\s)(al|el)[\s-]+/gi, '$1')
+    .replace(/\b(الرياضي|الرياضية|البيضاوي|التونسي|المصري|المغربي|نادي|اتحاد|شباب|أمل|امل|مستقبل|سي|إس|اس|كي|في|fc|cf|sc|ac|as|afc|kv|kvc|rc|ud|sv|vk|st)\b/gi, ' ')
     .replace(/(^|\s)ال/g, '$1')
     .replace(/(^|\s)ب(?=[أإآا])/g, '$1');
 
@@ -699,7 +700,13 @@ function clientPhoneticMatch(a: string, b: string): boolean {
   return (2 * inter) / (setA.size + setB.size) >= 0.78;
 }
 
-export function areClientMatchesSame(homeA?: string, awayA?: string, homeB?: string, awayB?: string): boolean {
+export function areClientMatchesSame(
+  homeA?: string,
+  awayA?: string,
+  homeB?: string,
+  awayB?: string,
+  meta?: { dateA?: string; leagueA?: string | number; dateB?: string; leagueB?: string | number }
+): boolean {
   const hA = normTeam(homeA || '');
   const aA = normTeam(awayA || '');
   const hB = normTeam(homeB || '');
@@ -714,10 +721,32 @@ export function areClientMatchesSame(homeA?: string, awayA?: string, homeB?: str
   const skHB = toClientPhoneticSkeleton(homeB || '');
   const skAB = toClientPhoneticSkeleton(awayB || '');
   if (skHA.length >= 3 && skAA.length >= 3 && skHB.length >= 3 && skAB.length >= 3) {
-    return (
+    if (
       (clientPhoneticMatch(skHA, skHB) && clientPhoneticMatch(skAA, skAB)) ||
       (clientPhoneticMatch(skHA, skAB) && clientPhoneticMatch(skAA, skHB))
-    );
+    ) {
+      return true;
+    }
+  }
+  if (meta?.dateA && meta?.dateB) {
+    const tsA = new Date(meta.dateA).getTime();
+    const tsB = new Date(meta.dateB).getTime();
+    const sameKickoff = !isNaN(tsA) && !isNaN(tsB) && Math.abs(tsA - tsB) <= 20 * 60 * 1000;
+    const sameLeague =
+      meta.leagueA != null && meta.leagueB != null && String(meta.leagueA) === String(meta.leagueB);
+    if (sameKickoff && sameLeague) {
+      const sameOne = (x: string, y: string, sx: string, sy: string) =>
+        (x && y && (x === y || (x.length >= 4 && y.length >= 4 && (x.includes(y) || y.includes(x))))) ||
+        (sx.length >= 3 && sy.length >= 3 && clientPhoneticMatch(sx, sy));
+      if (
+        sameOne(hA, hB, skHA, skHB) ||
+        sameOne(aA, aB, skAA, skAB) ||
+        sameOne(hA, aB, skHA, skAB) ||
+        sameOne(aA, hB, skAA, skHB)
+      ) {
+        return true;
+      }
+    }
   }
   return false;
 }
@@ -746,6 +775,17 @@ export function normTeam(s: string): string {
   if (str === 'الترجي' || str === 'الترجيالرياضي' || str === 'esperance' || str === 'esperancetunis') return 'esperancetunis';
   if (str === 'شباببلوزداد' || str === 'belouizdad' || str === 'crbelouizdad') return 'crbelouizdad';
   if (str === 'شبيبهالقبائل' || str === 'kabylie' || str === 'jskabylie') return 'jskabylie';
+  if (str === 'hearts' || str === 'heartofmidlothian' || str === 'هارتس' || str === 'هارتاوفميدلوثيان') return 'hearts';
+  if (str === 'hibernian' || str === 'هيبرنيان') return 'hibernian';
+  if (str === 'wolves' || str === 'wolverhamptonwanderers' || str === 'wolverhampton' || str === 'وولفرهامبتون') return 'wolves';
+  if (str === 'brighton' || str === 'brightonhovealbion' || str === 'برايتون') return 'brighton';
+  if (str === 'الودادالرياضي' || str === 'الودادالبيضاوي' || str === 'الوداد' || str === 'wydad' || str === 'wydadcasablanca') return 'wydad';
+  if (str === 'حسنيهأغادير' || str === 'حسنيهأكادير' || str === 'حسنيهأغادير' || str === 'hassaniaagadir') return 'hassaniaagadir';
+  if (str === 'الدفاعالحسنيالجديدي' || str === 'الدفاعالجديدي') return 'dhj';
+  if (str === 'الناديالافريقي' || str === 'الافريقيالتونسي' || str === 'clubafricain') return 'clubafricain';
+  if (str === 'سياسهامامليف' || str === 'حمامالانف' || str === 'cshammamlif') return 'hammamlif';
+  if (str === 'النصر' || str === 'alnassr' || str === 'alnasr') return 'alnassr';
+  if (str === 'الوصل' || str === 'alwasl') return 'alwasl';
 
   if (
     str === 'usa' ||
@@ -908,7 +948,13 @@ export async function loadRemoteData(): Promise<{
         f.teams?.home?.name || '',
         f.teams?.away?.name || '',
         ex.teams?.home?.name || '',
-        ex.teams?.away?.name || ''
+        ex.teams?.away?.name || '',
+        {
+          dateA: f.fixture?.date,
+          leagueA: f.league?.id,
+          dateB: ex.fixture?.date,
+          leagueB: ex.league?.id,
+        }
       );
     });
 
@@ -1183,7 +1229,13 @@ export async function loadFixturesByDate(date: string): Promise<Match[]> {
           m.homeName || m.home,
           m.awayName || m.away,
           ex.homeName || ex.home,
-          ex.awayName || ex.away
+          ex.awayName || ex.away,
+          {
+            dateA: m.rawDate,
+            leagueA: m.competitionId,
+            dateB: ex.rawDate,
+            leagueB: ex.competitionId,
+          }
         );
       });
       if (!existing) {

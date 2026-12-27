@@ -219,7 +219,8 @@ export function isMajorCompetition(f: ApiFootballFixture): boolean {
     name.includes("national league") || name.includes("league 1") || name.includes("league 2") ||
     (name.includes("championship") && leagueId !== 40 && !name.includes("efl championship") && !name.includes("english league championship") && !name.includes("دوري البطولة")) ||
     name.includes("league one") || name.includes("league two") || name.includes("ligue 2") || name.includes("2. bundesliga") ||
-    home.includes("chemal") || away.includes("pompier") || name.includes("mauritan");
+    home.includes("chemal") || away.includes("pompier") || name.includes("mauritan") ||
+    ["cremonese", "ascoli", "avellino", "juve stabia", "lommel"].some((t) => home.includes(t) || away.includes(t));
 
   if (isYouthOrLower) return false;
 
@@ -823,6 +824,57 @@ const CANONICAL_TEAM_KEYS: Record<string, string> = {
   "الأمل الرياضي بحمام سوسة": "hammamsousse",
   "امل حمام سوسه": "hammamsousse",
   "مستقبل المرسى": "marsa",
+  // Short vs Full official names + Dec 27 cross-source aliases
+  "hearts": "hearts",
+  "heartofmidlothian": "hearts",
+  "هارتس": "hearts",
+  "هارت أوف ميدلوثيان": "hearts",
+  "hibernian": "hibernian",
+  "هيبرنيان": "hibernian",
+  "wolves": "wolves",
+  "wolverhamptonwanderers": "wolves",
+  "wolverhampton": "wolves",
+  "وولفرهامبتون": "wolves",
+  "brighton": "brighton",
+  "brightonhovealbion": "brighton",
+  "برايتون": "brighton",
+  "qpr": "qpr",
+  "queensparkrangers": "qpr",
+  "westbrom": "westbrom",
+  "westbromwichalbion": "westbrom",
+  "nottinghamforest": "nottinghamforest",
+  "nottmforest": "nottinghamforest",
+  "نوتنغهام فورست": "nottinghamforest",
+  "crystalpalace": "crystalpalace",
+  "كريستال بالاس": "crystalpalace",
+  "alnasr": "alnassr",
+  "alwasl": "alwasl",
+  "الوصل": "alwasl",
+  "anderlecht": "anderlecht",
+  "أندرلخت": "anderlecht",
+  "اندرلخت": "anderlecht",
+  "sinttruiden": "sinttruiden",
+  "سانت ترويدن": "sinttruiden",
+  "mechelen": "mechelen",
+  "kvmechelen": "mechelen",
+  "كي في ميكيلين": "mechelen",
+  "ميكيلين": "mechelen",
+  "zultewaregem": "zultewaregem",
+  "زولتي فيريجيم": "zultewaregem",
+  "الوداد البيضاوي": "wydad",
+  "حسنية أغادير": "husaagadir",
+  "الدفاع الجديدي": "dhjeljadida",
+  "النادي الإفريقي": "clubafricain",
+  "الافريقي التونسي": "clubafricain",
+  "الإفريقي التونسي": "clubafricain",
+  "سي إس هامام ليف": "hammamlif",
+  "حمام الأنف": "hammamlif",
+  "حمام الانف": "hammamlif",
+  "beveren": "waaslandbeveren",
+  "waaslandbeveren": "waaslandbeveren",
+  "واسلاند": "waaslandbeveren",
+  "raallalouviere": "raallalouviere",
+  "رايل لا لوفيير": "raallalouviere",
 };
 
 function toPhoneticSkeleton(raw: string): string {
@@ -831,9 +883,10 @@ function toPhoneticSkeleton(raw: string): string {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
 
-  // Strip common Arabic & Latin club prefixes/noise
+  // Strip common Arabic & Latin club prefixes/noise (including hyphenated al- / el- / cs / kv)
   s = s
-    .replace(/\b(الرياضي|الرياضية|نادي|اتحاد|شباب|أمل|امل|مستقبل|fc|cf|sc|ac|as|afc|kv|kvc|rc|ud|sv|vk)\b/gi, " ")
+    .replace(/(^|\s)(al|el)[\s-]+/gi, "$1")
+    .replace(/\b(الرياضي|الرياضية|البيضاوي|التونسي|المصري|المغربي|نادي|اتحاد|شباب|أمل|امل|مستقبل|سي|إس|اس|كي|في|fc|cf|sc|ac|as|afc|kv|kvc|rc|ud|sv|vk|st)\b/gi, " ")
     .replace(/(^|\s)ال/g, "$1")
     .replace(/(^|\s)ب(?=[أإآا])/g, "$1");
 
@@ -911,11 +964,24 @@ function stringSimilarityScore(a: string, b: string): number {
   return (2.0 * intersection) / (setA.size + setB.size);
 }
 
+function singleTeamMatchesStrong(teamA: string, teamB: string): boolean {
+  const cA = getCanonicalTeamKey(teamA);
+  const cB = getCanonicalTeamKey(teamB);
+  if (cA && cB && (cA === cB || (cA.length >= 4 && cB.length >= 4 && (cA.includes(cB) || cB.includes(cA))))) {
+    return true;
+  }
+  if (stringSimilarityScore(cA, cB) >= 0.78) return true;
+  const skA = toPhoneticSkeleton(teamA);
+  const skB = toPhoneticSkeleton(teamB);
+  return skA.length >= 3 && skB.length >= 3 && stringSimilarityScore(skA, skB) >= 0.80;
+}
+
 export function areMatchesSame(
   homeA: string,
   awayA: string,
   homeB: string,
-  awayB: string
+  awayB: string,
+  meta?: { dateA?: string; leagueA?: number | string; dateB?: string; leagueB?: number | string }
 ): boolean {
   const cHA = getCanonicalTeamKey(homeA);
   const cAA = getCanonicalTeamKey(awayA);
@@ -948,6 +1014,25 @@ export function areMatchesSame(
     const phRev =
       stringSimilarityScore(skHA, skAB) >= 0.78 && stringSimilarityScore(skAA, skHB) >= 0.78;
     if (phDirect || phRev) return true;
+  }
+
+  // Golden rule: At the exact same kickoff time (<= 20m), a club cannot play two matches in the same league!
+  if (meta?.dateA && meta?.dateB) {
+    const tsA = new Date(meta.dateA).getTime();
+    const tsB = new Date(meta.dateB).getTime();
+    const sameKickoff = !isNaN(tsA) && !isNaN(tsB) && Math.abs(tsA - tsB) <= 20 * 60 * 1000;
+    const sameLeague =
+      meta.leagueA != null && meta.leagueB != null && String(meta.leagueA) === String(meta.leagueB);
+    if (sameKickoff && sameLeague) {
+      if (
+        singleTeamMatchesStrong(homeA, homeB) ||
+        singleTeamMatchesStrong(awayA, awayB) ||
+        singleTeamMatchesStrong(homeA, awayB) ||
+        singleTeamMatchesStrong(awayA, homeB)
+      ) {
+        return true;
+      }
+    }
   }
 
   return false;
@@ -1271,6 +1356,34 @@ export function normalizeFixtureLeague(fixture: ApiFootballFixture): void {
     fixture.league.country = "Qatar";
     fixture.league.id = 305;
     fixture.league.logo = "https://media.api-sports.io/football/leagues/305.png";
+    return;
+  }
+
+  // Known English Premier League clubs guard (fixes Matchora mislabeling Crystal Palace vs Arsenal as Primeira Liga 94)
+  const homeNorm = (fixture.teams?.home?.name || "").toLowerCase();
+  const awayNorm = (fixture.teams?.away?.name || "").toLowerCase();
+  const EPL_CLUB_TOKENS = [
+    "arsenal", "crystal palace", "chelsea", "liverpool", "manchester city", "manchester united",
+    "tottenham", "everton", "newcastle", "aston villa", "fulham", "brentford", "brighton",
+    "bournemouth", "nottingham forest", "west ham", "wolves", "wolverhampton", "leeds", "sunderland", "ipswich",
+  ];
+  const isEplPair =
+    EPL_CLUB_TOKENS.some((t) => homeNorm.includes(t)) &&
+    EPL_CLUB_TOKENS.some((t) => awayNorm.includes(t));
+  if (
+    isEplPair &&
+    !rawName.includes("fa cup") &&
+    !rawName.includes("carabao") &&
+    !rawName.includes("efl cup") &&
+    !rawName.includes("community") &&
+    !rawName.includes("champions league") &&
+    !rawName.includes("europa") &&
+    !rawName.includes("conference")
+  ) {
+    fixture.league.name = "الدوري الإنجليزي الممتاز";
+    fixture.league.country = "England";
+    fixture.league.id = 39;
+    fixture.league.logo = "https://media.api-sports.io/football/leagues/39.png";
     return;
   }
 
@@ -1668,7 +1781,13 @@ export function deduplicateFixtures(fixtures: ApiFootballFixture[]): ApiFootball
         homeName,
         awayName,
         existing.teams?.home?.name || "",
-        existing.teams?.away?.name || ""
+        existing.teams?.away?.name || "",
+        {
+          dateA: fixture.fixture?.date,
+          leagueA: fixture.league?.id,
+          dateB: existing.fixture?.date,
+          leagueB: existing.league?.id,
+        }
       );
     });
 
@@ -1692,22 +1811,25 @@ export function deduplicateFixtures(fixtures: ApiFootballFixture[]): ApiFootball
       const isNewMatchora = newId < 10000000;
       const isExistingMatchora = existingId < 10000000;
 
+      const isWeakBadge = (url?: string | null) =>
+        !url || url.includes("placeholder") || url.includes("53.png") || url.includes("leaguelogos");
+
       // Prefer live data over non-live
       if (isNewLive && !isExistingLive) {
-        if (!fixture.teams.home.logo || fixture.teams.home.logo.includes("53.png")) {
+        if (isWeakBadge(fixture.teams.home.logo) && !isWeakBadge(existing.teams.home.logo)) {
           fixture.teams.home.logo = existing.teams.home.logo;
         }
-        if (!fixture.teams.away.logo || fixture.teams.away.logo.includes("53.png")) {
+        if (isWeakBadge(fixture.teams.away.logo) && !isWeakBadge(existing.teams.away.logo)) {
           fixture.teams.away.logo = existing.teams.away.logo;
         }
         normalizeFixtureLeague(fixture);
         result[existingIndex] = fixture;
         continue;
       } else if (!isNewLive && isExistingLive) {
-        if (!existing.teams.home.logo || existing.teams.home.logo.includes("53.png")) {
+        if (isWeakBadge(existing.teams.home.logo) && !isWeakBadge(fixture.teams.home.logo)) {
           existing.teams.home.logo = fixture.teams.home.logo;
         }
-        if (!existing.teams.away.logo || existing.teams.away.logo.includes("53.png")) {
+        if (isWeakBadge(existing.teams.away.logo) && !isWeakBadge(fixture.teams.away.logo)) {
           existing.teams.away.logo = fixture.teams.away.logo;
         }
         normalizeFixtureLeague(existing);
@@ -1717,10 +1839,10 @@ export function deduplicateFixtures(fixtures: ApiFootballFixture[]): ApiFootball
       // If one fixture is Matchora (stream-bearing) and the other is ESPN/API-Football (rich metadata):
       // Merge best of both: Matchora ID (for streaming) + ESPN/Kooora authoritative league & badges & clock!
       if (isNewMatchora && !isExistingMatchora) {
-        if (existing.teams.home.logo && !existing.teams.home.logo.includes("53.png")) {
+        if (!isWeakBadge(existing.teams.home.logo)) {
           fixture.teams.home.logo = existing.teams.home.logo;
         }
-        if (existing.teams.away.logo && !existing.teams.away.logo.includes("53.png")) {
+        if (!isWeakBadge(existing.teams.away.logo)) {
           fixture.teams.away.logo = existing.teams.away.logo;
         }
         if (existing.league?.id) {
@@ -1735,10 +1857,10 @@ export function deduplicateFixtures(fixtures: ApiFootballFixture[]): ApiFootball
         normalizeFixtureLeague(fixture);
         result[existingIndex] = fixture;
       } else if (isExistingMatchora && !isNewMatchora) {
-        if (fixture.teams.home.logo && !fixture.teams.home.logo.includes("53.png")) {
+        if (!isWeakBadge(fixture.teams.home.logo)) {
           existing.teams.home.logo = fixture.teams.home.logo;
         }
-        if (fixture.teams.away.logo && !fixture.teams.away.logo.includes("53.png")) {
+        if (!isWeakBadge(fixture.teams.away.logo)) {
           existing.teams.away.logo = fixture.teams.away.logo;
         }
         if (fixture.league?.id) {
@@ -1752,15 +1874,11 @@ export function deduplicateFixtures(fixtures: ApiFootballFixture[]): ApiFootball
         }
         normalizeFixtureLeague(existing);
       } else {
-        if (!existing.teams.home.logo || existing.teams.home.logo.includes("53.png")) {
-          if (fixture.teams.home.logo && !fixture.teams.home.logo.includes("53.png")) {
-            existing.teams.home.logo = fixture.teams.home.logo;
-          }
+        if (isWeakBadge(existing.teams.home.logo) && !isWeakBadge(fixture.teams.home.logo)) {
+          existing.teams.home.logo = fixture.teams.home.logo;
         }
-        if (!existing.teams.away.logo || existing.teams.away.logo.includes("53.png")) {
-          if (fixture.teams.away.logo && !fixture.teams.away.logo.includes("53.png")) {
-            existing.teams.away.logo = fixture.teams.away.logo;
-          }
+        if (isWeakBadge(existing.teams.away.logo) && !isWeakBadge(fixture.teams.away.logo)) {
+          existing.teams.away.logo = fixture.teams.away.logo;
         }
         if (isNewLive && (!isExistingLive || (fixture.fixture.status.elapsed && !existing.fixture.status.elapsed))) {
           normalizeFixtureLeague(fixture);

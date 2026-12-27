@@ -429,7 +429,8 @@ function toPhoneticSkeletonFrontend(raw: string): string {
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\b(الرياضي|الرياضية|نادي|اتحاد|شباب|أمل|امل|مستقبل|fc|cf|sc|ac|as|afc|kv|kvc|rc|ud|sv|vk)\b/gi, ' ')
+    .replace(/(^|\s)(al|el)[\s-]+/gi, '$1')
+    .replace(/\b(الرياضي|الرياضية|البيضاوي|التونسي|المصري|المغربي|نادي|اتحاد|شباب|أمل|امل|مستقبل|سي|إس|اس|كي|في|fc|cf|sc|ac|as|afc|kv|kvc|rc|ud|sv|vk|st)\b/gi, ' ')
     .replace(/(^|\s)ال/g, '$1')
     .replace(/(^|\s)ب(?=[أإآا])/g, '$1');
 
@@ -472,7 +473,13 @@ function frontendDiceSim(a: string, b: string): number {
   return (2 * inter) / (setA.size + setB.size);
 }
 
-function areMatchesSameFrontend(homeA?: string, awayA?: string, homeB?: string, awayB?: string): boolean {
+function areMatchesSameFrontend(
+  homeA?: string,
+  awayA?: string,
+  homeB?: string,
+  awayB?: string,
+  meta?: { dateA?: string; leagueA?: string | number; dateB?: string; leagueB?: string | number }
+): boolean {
   const hA = normalizeMatchTeamName(homeA || '');
   const aA = normalizeMatchTeamName(awayA || '');
   const hB = normalizeMatchTeamName(homeB || '');
@@ -497,40 +504,73 @@ function areMatchesSameFrontend(homeA?: string, awayA?: string, homeB?: string, 
     if (frontendDiceSim(skHA, skAB) >= 0.78 && frontendDiceSim(skAA, skHB) >= 0.78) return true;
   }
 
+  if (meta?.dateA && meta?.dateB) {
+    const tsA = new Date(meta.dateA).getTime();
+    const tsB = new Date(meta.dateB).getTime();
+    const sameKickoff = !isNaN(tsA) && !isNaN(tsB) && Math.abs(tsA - tsB) <= 20 * 60 * 1000;
+    const sameLeague =
+      meta.leagueA != null && meta.leagueB != null && String(meta.leagueA) === String(meta.leagueB);
+    if (sameKickoff && sameLeague) {
+      const sameOne = (x: string, y: string, sx: string, sy: string) =>
+        (x && y && (x === y || (x.length >= 4 && y.length >= 4 && (x.includes(y) || y.includes(x))))) ||
+        (sx.length >= 3 && sy.length >= 3 && frontendDiceSim(sx, sy) >= 0.80);
+      if (
+        sameOne(hA, hB, skHA, skHB) ||
+        sameOne(aA, aB, skAA, skAB) ||
+        sameOne(hA, aB, skHA, skAB) ||
+        sameOne(aA, hB, skAA, skHB)
+      ) {
+        return true;
+      }
+    }
+  }
+
   return false;
 }
 
 function deduplicateMatchesList(list: Match[]): Match[] {
   const result: Match[] = [];
+  const isWeakBadge = (u?: string | null) =>
+    !u || u.includes('placeholder') || u.includes('53.png') || u.includes('leaguelogos');
 
   for (const m of list) {
     const existingIdx = result.findIndex((r) => {
       if (r.id === m.id) return true;
-      return areMatchesSameFrontend(m.homeName, m.awayName, r.homeName, r.awayName);
+      return areMatchesSameFrontend(m.homeName, m.awayName, r.homeName, r.awayName, {
+        dateA: m.rawDate,
+        leagueA: m.competitionId,
+        dateB: r.rawDate,
+        leagueB: r.competitionId,
+      });
     });
 
     if (existingIdx === -1) {
       result.push(m);
     } else {
       const ex = result[existingIdx];
+      const bestHomeLogo = !isWeakBadge(ex.homeLogo) ? ex.homeLogo : !isWeakBadge(m.homeLogo) ? m.homeLogo : ex.homeLogo || m.homeLogo;
+      const bestAwayLogo = !isWeakBadge(ex.awayLogo) ? ex.awayLogo : !isWeakBadge(m.awayLogo) ? m.awayLogo : ex.awayLogo || m.awayLogo;
       if (m.status === 'live' && ex.status !== 'live') {
         result[existingIdx] = {
           ...m,
-          homeLogo: m.homeLogo || ex.homeLogo,
-          awayLogo: m.awayLogo || ex.awayLogo,
+          homeLogo: bestHomeLogo,
+          awayLogo: bestAwayLogo,
         };
       } else if (m.status !== 'live' && ex.status === 'live') {
-        if (!ex.homeLogo && m.homeLogo) ex.homeLogo = m.homeLogo;
-        if (!ex.awayLogo && m.awayLogo) ex.awayLogo = m.awayLogo;
+        ex.homeLogo = bestHomeLogo;
+        ex.awayLogo = bestAwayLogo;
       } else {
         const isMStream = Number(m.id) < 10000000;
         const isExStream = Number(ex.id) < 10000000;
         if (isMStream && !isExStream) {
           result[existingIdx] = {
             ...m,
-            homeLogo: m.homeLogo || ex.homeLogo,
-            awayLogo: m.awayLogo || ex.awayLogo,
+            homeLogo: bestHomeLogo,
+            awayLogo: bestAwayLogo,
           };
+        } else {
+          ex.homeLogo = bestHomeLogo;
+          ex.awayLogo = bestAwayLogo;
         }
       }
     }
