@@ -438,41 +438,11 @@ export function Header() {
 }
 
 export function Footer() {
-  const [downloadingApk, setDownloadingApk] = useState(false);
-
-  const handleAndroidDirectDownload = async () => {
-    if (downloadingApk) return;
-    setDownloadingApk(true);
-    const fallbackApkUrl =
-      (typeof import.meta !== 'undefined' && import.meta.env?.VITE_ANDROID_APK_URL
-        ? String(import.meta.env.VITE_ANDROID_APK_URL).trim()
-        : '') ||
-      'https://github.com/digitalinfo226-cell/MatchZone-Football-/releases/download/apk-latest/MatchZone.apk';
-
-    let targetUrl = fallbackApkUrl;
-    try {
-      const headRes = await fetch('/downloads/MatchZone.apk', {
-        method: 'HEAD',
-        signal: AbortSignal.timeout(2500),
-      });
-      const ct = (headRes.headers.get('content-type') || '').toLowerCase();
-      if (headRes.ok && (ct.includes('android') || ct.includes('octet-stream') || ct.includes('zip'))) {
-        targetUrl = '/downloads/MatchZone.apk';
-      }
-    } catch {
-      // Fallback to GitHub Release direct APK URL
-    } finally {
-      setDownloadingApk(false);
-    }
-
-    const a = document.createElement('a');
-    a.href = targetUrl;
-    a.download = 'MatchZone.apk';
-    a.rel = 'noopener noreferrer';
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  };
+  const apkDownloadUrl =
+    (typeof import.meta !== 'undefined' && import.meta.env?.VITE_ANDROID_APK_URL
+      ? String(import.meta.env.VITE_ANDROID_APK_URL).trim()
+      : '') ||
+    'https://github.com/digitalinfo226-cell/MatchZone-Football-/releases/download/apk-latest/MatchZone.apk';
 
   return (
     <footer className="app-footer" data-testid="app-footer">
@@ -570,25 +540,24 @@ export function Footer() {
           <Link href="/competitions?focus=94">الدوري البرتغالي</Link>
         </nav>
 
-        {/* Store Download Badges (Google Play, App Store & Direct Android App) */}
+        {/* Store Download Badges (Google Play, App Store & Direct Android APK) */}
         <div className="footer-store-badges" dir="ltr" aria-label="تحميل تطبيق MatchZone">
-          <button
-            type="button"
-            onClick={handleAndroidDirectDownload}
+          <a
+            href={apkDownloadUrl}
+            download="MatchZone.apk"
+            rel="noopener noreferrer"
             className="footer-store-badge android-direct"
-            title="تحميل وتثبيت تطبيق MatchZone لأجهزة أندرويد مباشرة من الموقع"
+            title="تحميل تطبيق MatchZone بصيغة APK لأجهزة أندرويد مباشرة"
             data-testid="btn-android-direct-install"
           >
             <svg className="footer-store-icon android" viewBox="0 0 24 24" fill="#3DDC84" aria-hidden="true">
               <path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4483-.9993.9993-.9993c.5511 0 .9993.4483.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4483.9993.9993 0 .5511-.4483.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.2439 13.8533 7.8508 12 7.8508s-3.5902.3931-5.1367 1.0989L4.841 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3435-4.1021-2.6892-7.5743-6.1185-9.4396" />
             </svg>
             <span className="footer-store-text">
-              <span className="footer-store-sub" style={{ color: '#3DDC84' }}>
-                {downloadingApk ? 'PREPARING...' : 'DIRECT DOWNLOAD'}
-              </span>
+              <span className="footer-store-sub" style={{ color: '#3DDC84' }}>DIRECT DOWNLOAD</span>
               <span className="footer-store-main">Android APK</span>
             </span>
-          </button>
+          </a>
 
           <a
             href="https://play.google.com/store/apps"
