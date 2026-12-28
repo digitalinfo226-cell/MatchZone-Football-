@@ -3,17 +3,14 @@ import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'wouter';
 import {
   CalendarDays,
-  CheckCircle2,
   ChevronRight,
   Clock,
   Clock3,
-  Download,
   Heart,
   Home,
   Menu,
   Radio,
   Search,
-  Smartphone,
   Star,
   Sun,
   Moon,

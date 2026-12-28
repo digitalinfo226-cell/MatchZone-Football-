@@ -75,8 +75,3 @@ jobs:
               --title "MatchZone Android APK" \
               --notes "Latest MatchZone Android APK build"
           fi
-
-      - name: Trigger Firebase Hosting deploy with updated APK
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh workflow run firebase-hosting-merge.yml || true
