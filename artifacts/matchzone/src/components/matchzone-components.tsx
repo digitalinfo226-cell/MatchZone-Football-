@@ -3,14 +3,17 @@ import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'wouter';
 import {
   CalendarDays,
+  CheckCircle2,
   ChevronRight,
   Clock,
   Clock3,
+  Download,
   Heart,
   Home,
   Menu,
   Radio,
   Search,
+  Smartphone,
   Star,
   Sun,
   Moon,
@@ -438,6 +441,85 @@ export function Header() {
 }
 
 export function Footer() {
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(() =>
+    typeof window !== 'undefined' ? (window as any).__mzDeferredPrompt || null : null
+  );
+  const [installModalMode, setInstallModalMode] = useState<'guide' | 'installed' | null>(null);
+
+  useEffect(() => {
+    const onPrompt = (e: Event) => {
+      e.preventDefault();
+      (window as any).__mzDeferredPrompt = e;
+      setDeferredPrompt(e);
+    };
+    const onInstalled = () => {
+      (window as any).__mzDeferredPrompt = null;
+      setDeferredPrompt(null);
+      setInstallModalMode('installed');
+    };
+    window.addEventListener('beforeinstallprompt', onPrompt);
+    window.addEventListener('appinstalled', onInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onPrompt);
+      window.removeEventListener('appinstalled', onInstalled);
+    };
+  }, []);
+
+  const handleAndroidDirectDownload = async () => {
+    const configuredApkUrl =
+      typeof import.meta !== 'undefined' ? import.meta.env?.VITE_ANDROID_APK_URL : undefined;
+    if (configuredApkUrl && String(configuredApkUrl).trim()) {
+      const a = document.createElement('a');
+      a.href = String(configuredApkUrl).trim();
+      a.download = 'MatchZone.apk';
+      a.rel = 'noopener noreferrer';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      return;
+    }
+
+    // Check if an APK binary exists on the host (avoiding SPA HTML fallback via Content-Type check)
+    try {
+      const headRes = await fetch('/downloads/MatchZone.apk', {
+        method: 'HEAD',
+        signal: AbortSignal.timeout(1800),
+      });
+      const ct = (headRes.headers.get('content-type') || '').toLowerCase();
+      if (headRes.ok && (ct.includes('android') || ct.includes('octet-stream') || ct.includes('zip'))) {
+        const a = document.createElement('a');
+        a.href = '/downloads/MatchZone.apk';
+        a.download = 'MatchZone.apk';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        return;
+      }
+    } catch {
+      // Fall through to native PWA install prompt
+    }
+
+    const promptEvent = deferredPrompt || (window as any).__mzDeferredPrompt;
+    if (promptEvent && typeof promptEvent.prompt === 'function') {
+      try {
+        await promptEvent.prompt();
+        const choice = await promptEvent.userChoice;
+        if (choice?.outcome === 'accepted') {
+          (window as any).__mzDeferredPrompt = null;
+          setDeferredPrompt(null);
+          return;
+        }
+      } catch {
+        // Fallback to manual install guide modal
+      }
+    }
+
+    const isStandalone =
+      typeof window !== 'undefined' &&
+      (window.matchMedia?.('(display-mode: standalone)').matches || (navigator as any).standalone === true);
+    setInstallModalMode(isStandalone ? 'installed' : 'guide');
+  };
+
   return (
     <footer className="app-footer" data-testid="app-footer">
       <div className="footer-centered-container">
@@ -534,8 +616,24 @@ export function Footer() {
           <Link href="/competitions?focus=94">الدوري البرتغالي</Link>
         </nav>
 
-        {/* Store Download Badges (Google Play & App Store) */}
+        {/* Store Download Badges (Google Play, App Store & Direct Android App) */}
         <div className="footer-store-badges" dir="ltr" aria-label="تحميل تطبيق MatchZone">
+          <button
+            type="button"
+            onClick={handleAndroidDirectDownload}
+            className="footer-store-badge android-direct"
+            title="تحميل وتثبيت تطبيق MatchZone لأجهزة أندرويد مباشرة من الموقع"
+            data-testid="btn-android-direct-install"
+          >
+            <svg className="footer-store-icon android" viewBox="0 0 24 24" fill="#3DDC84" aria-hidden="true">
+              <path d="M17.523 15.3414c-.5511 0-.9993-.4486-.9993-.9997s.4483-.9993.9993-.9993c.5511 0 .9993.4483.9993.9993.0001.5511-.4482.9997-.9993.9997m-11.046 0c-.5511 0-.9993-.4486-.9993-.9997s.4482-.9993.9993-.9993c.5511 0 .9993.4483.9993.9993 0 .5511-.4483.9997-.9993.9997m11.4045-6.02l1.9973-3.4592a.416.416 0 00-.1521-.5676.416.416 0 00-.5676.1521l-2.0223 3.503C15.5902 8.2439 13.8533 7.8508 12 7.8508s-3.5902.3931-5.1367 1.0989L4.841 5.4467a.4161.4161 0 00-.5677-.1521.4157.4157 0 00-.1521.5676l1.9973 3.4592C2.6889 11.1867.3432 14.6589 0 18.761h24c-.3435-4.1021-2.6892-7.5743-6.1185-9.4396" />
+            </svg>
+            <span className="footer-store-text">
+              <span className="footer-store-sub" style={{ color: '#3DDC84' }}>DIRECT DOWNLOAD</span>
+              <span className="footer-store-main">Android App</span>
+            </span>
+          </button>
+
           <a
             href="https://play.google.com/store/apps"
             target="_blank"
@@ -580,6 +678,70 @@ export function Footer() {
           </p>
         </div>
       </div>
+
+      {installModalMode &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="mz-install-modal-backdrop"
+            dir="rtl"
+            onClick={() => setInstallModalMode(null)}
+          >
+            <div
+              className="mz-install-modal-card"
+              onClick={(e) => e.stopPropagation()}
+              data-testid="android-install-modal"
+            >
+              <button
+                type="button"
+                className="mz-install-modal-close"
+                onClick={() => setInstallModalMode(null)}
+                aria-label="إغلاق"
+              >
+                <X size={18} />
+              </button>
+
+              <div className="mz-install-modal-icon">
+                {installModalMode === 'installed' ? (
+                  <CheckCircle2 size={30} color="#3DDC84" />
+                ) : (
+                  <Smartphone size={30} color="#3DDC84" />
+                )}
+              </div>
+
+              <h3>
+                {installModalMode === 'installed'
+                  ? 'تطبيق MatchZone مثبت بالفعل'
+                  : 'تثبيت تطبيق MatchZone لأجهزة أندرويد'}
+              </h3>
+
+              {installModalMode === 'installed' ? (
+                <p>التطبيق مثبت ويعمل مباشرة على جهازك بأقصى سرعة وبدون متصفح.</p>
+              ) : (
+                <>
+                  <p>يمكنك تثبيت التطبيق مباشرة على هاتفك الأندرويد من الموقع خلال ثوانٍ:</p>
+                  <ol className="mz-install-steps">
+                    <li>افتح الموقع عبر متصفح <strong>Chrome</strong> على هاتف أندرويد.</li>
+                    <li>اضغط على أيقونة القائمة <strong>(⋮)</strong> في أعلى الزاوية.</li>
+                    <li>
+                      اختر <strong>«تثبيت التطبيق»</strong> أو <strong>«الإضافة إلى الشاشة الرئيسية»</strong> ليظهر مع تطبيقات هاتفك.
+                    </li>
+                  </ol>
+                </>
+              )}
+
+              <button
+                type="button"
+                className="btn btn-primary"
+                style={{ width: '100%', marginTop: 12, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                onClick={() => setInstallModalMode(null)}
+              >
+                <Download size={15} /> حسناً، فهمت
+              </button>
+            </div>
+          </div>,
+          document.body
+        )}
     </footer>
   );
 }

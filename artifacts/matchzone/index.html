@@ -39,6 +39,11 @@
       })();
     </script>
     <script>
+      window.__mzDeferredPrompt = null;
+      window.addEventListener('beforeinstallprompt', function(e) {
+        e.preventDefault();
+        window.__mzDeferredPrompt = e;
+      });
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('/sw.js');
       }
