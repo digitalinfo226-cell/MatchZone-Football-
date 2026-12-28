@@ -14,7 +14,7 @@
       "purpose": "any"
     },
     {
-      "src": "/app-logo-hd-192.png",
+      "src": "/app-logo-square-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "maskable"
@@ -26,7 +26,7 @@
       "purpose": "any"
     },
     {
-      "src": "/app-logo-hd-512.png",
+      "src": "/app-logo-square-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
