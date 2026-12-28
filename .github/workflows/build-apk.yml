@@ -1,0 +1,82 @@
+name: Build MatchZone Android APK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'android-app/**'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  build_apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build Android Release APK
+        working-directory: android-app
+        run: gradle assembleRelease --no-daemon
+
+      - name: Sign Release APK
+        run: |
+          KEYSTORE_PATH="/tmp/matchzone-release.jks"
+          keytool -genkeypair -v \
+            -keystore "$KEYSTORE_PATH" \
+            -alias matchzone \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass matchzone2026 \
+            -keypass matchzone2026 \
+            -dname "CN=MatchZone, OU=Mobile, O=MatchZone, L=Casablanca, ST=Casablanca, C=MA"
+
+          BUILD_TOOLS_DIR=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          RAW_APK="android-app/app/build/outputs/apk/release/app-release-unsigned.apk"
+          ALIGNED_APK="/tmp/MatchZone-aligned.apk"
+          FINAL_APK="/tmp/MatchZone.apk"
+
+          "$BUILD_TOOLS_DIR/zipalign" -v -p 4 "$RAW_APK" "$ALIGNED_APK"
+          "$BUILD_TOOLS_DIR/apksigner" sign \
+            --ks "$KEYSTORE_PATH" \
+            --ks-key-alias matchzone \
+            --ks-pass pass:matchzone2026 \
+            --key-pass pass:matchzone2026 \
+            --out "$FINAL_APK" \
+            "$ALIGNED_APK"
+          "$BUILD_TOOLS_DIR/apksigner" verify "$FINAL_APK"
+          ls -lh "$FINAL_APK"
+
+      - name: Publish MatchZone.apk to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view apk-latest >/dev/null 2>&1; then
+            gh release upload apk-latest /tmp/MatchZone.apk --clobber
+          else
+            gh release create apk-latest /tmp/MatchZone.apk \
+              --title "MatchZone Android APK" \
+              --notes "Latest MatchZone Android APK build"
+          fi
+
+      - name: Trigger Firebase Hosting deploy with updated APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run firebase-hosting-merge.yml || true
