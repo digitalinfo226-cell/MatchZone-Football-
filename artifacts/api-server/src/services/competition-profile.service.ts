@@ -310,27 +310,33 @@ async function fetchCompetitionMatches(
   espnSlug: string | null
 ): Promise<CompetitionMatchItem[]> {
   const now = new Date();
-  const fromDate = new Date(now.getTime() - 8 * 86400000).toISOString().slice(0, 10);
-  const toDate = new Date(now.getTime() + 14 * 86400000).toISOString().slice(0, 10);
   const todayStr = now.toISOString().slice(0, 10);
   const tomorrowStr = new Date(now.getTime() + 86400000).toISOString().slice(0, 10);
-
   const espnTask: Promise<ApiFootballFixture[]> = espnSlug
     ? withTimeout(
-        fetch(
-          `https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(espnSlug)}/scoreboard?dates=${fromDate.replace(/-/g, "")}-${toDate.replace(/-/g, "")}&limit=100`,
-          {
-            headers: { "User-Agent": "MatchZone/1.0", Accept: "application/json" },
-            signal: AbortSignal.timeout(4500),
+        (async () => {
+          const urls = [`https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(espnSlug)}/scoreboard`];
+          for (const offset of [-3, -2, -1, 0, 1, 2, 3, 4, 5]) {
+            const ymd = new Date(now.getTime() + offset * 86400000).toISOString().slice(0, 10).replace(/-/g, "");
+            urls.push(`https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(espnSlug)}/scoreboard?dates=${ymd}`);
           }
-        )
-          .then((r) => (r.ok ? r.json() : null))
-          .then((data: any) =>
-            (data?.events || [])
-              .map((ev: any) => espnEventToFixture(ev, espnSlug))
-              .filter(Boolean) as ApiFootballFixture[]
-          ),
-        4800,
+          const resList = await Promise.all(
+            urls.map((u) =>
+              fetch(u, { headers: { "User-Agent": "MatchZone/1.0", Accept: "application/json" }, signal: AbortSignal.timeout(3500) })
+                .then((r) => (r.ok ? r.json() : null))
+                .catch(() => null)
+            )
+          );
+          const out: ApiFootballFixture[] = [];
+          for (const data of resList) {
+            for (const ev of (data as any)?.events || []) {
+              const f = espnEventToFixture(ev, espnSlug);
+              if (f) out.push(f);
+            }
+          }
+          return out;
+        })(),
+        4500,
         []
       )
     : Promise.resolve([]);

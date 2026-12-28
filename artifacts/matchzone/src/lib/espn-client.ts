@@ -2083,10 +2083,7 @@ export async function fetchCompetitionProfileDirectFromEspn(params: {
   });
 
   const now = new Date();
-  const fromYmd = new Date(now.getTime() - 8 * 86400000).toISOString().slice(0, 10).replace(/-/g, '');
-  const toYmd = new Date(now.getTime() + 14 * 86400000).toISOString().slice(0, 10).replace(/-/g, '');
-
-  const [standingsRaw, statsJson, scoreboardJson, newsJson] = await Promise.all([
+  const [standingsRaw, statsJson, scoreboardEvents, newsJson] = await Promise.all([
     fetchStandingsDirectFromEspn(params.id, params.name).catch((): StandingEntry[] => []),
     slug
       ? fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(slug)}/statistics`, {
@@ -2096,13 +2093,19 @@ export async function fetchCompetitionProfileDirectFromEspn(params: {
           .catch(() => null)
       : Promise.resolve(null),
     slug
-      ? fetch(
-          `https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(slug)}/scoreboard?dates=${fromYmd}-${toYmd}&limit=100`,
-          { signal: AbortSignal.timeout(6500) }
-        )
-          .then((r) => (r.ok ? r.json() : null))
-          .catch(() => null)
-      : Promise.resolve(null),
+      ? Promise.all(
+          [-2, -1, 0, 1, 2, 3, 4].map((offset) => {
+            const ymd = new Date(now.getTime() + offset * 86400000).toISOString().slice(0, 10).replace(/-/g, '');
+            return fetch(
+              `https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(slug)}/scoreboard?dates=${ymd}`,
+              { signal: AbortSignal.timeout(5000) }
+            )
+              .then((r) => (r.ok ? r.json() : null))
+              .then((d) => (Array.isArray(d?.events) ? d.events : []))
+              .catch(() => []);
+          })
+        ).then((batches) => batches.flat())
+      : Promise.resolve([]),
     slug
       ? fetch(`https://site.api.espn.com/apis/site/v2/sports/soccer/${encodeURIComponent(slug)}/news?limit=15`, {
           signal: AbortSignal.timeout(5500),
@@ -2149,7 +2152,11 @@ export async function fetchCompetitionProfileDirectFromEspn(params: {
   );
 
   const allMatches: CompetitionMatchItem[] = [];
-  for (const ev of scoreboardJson?.events || []) {
+  const seenEvIds = new Set<string>();
+  for (const ev of scoreboardEvents || []) {
+    const eid = String(ev?.id || '');
+    if (eid && seenEvIds.has(eid)) continue;
+    if (eid) seenEvIds.add(eid);
     const m = mapEspnEventToMatch(ev, {
       id: params.id,
       name: compInfo.competitionName,
