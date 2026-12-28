@@ -651,7 +651,15 @@ export function MatchCard({
       style={{ cursor: 'pointer' }}
     >
       <div className="match-top">
-        <span className="competition-label">
+        <span
+          className="competition-label"
+          style={{ cursor: 'pointer' }}
+          title={`عرض إحصائيات ${compInfo.competitionName}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            setLocation(`/competitions?focus=${encodeURIComponent(String(match.competitionId))}`);
+          }}
+        >
           <i
             className="competition-dot"
             style={{ background: competition.accent || 'hsl(var(--primary))' }}

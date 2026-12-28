@@ -842,7 +842,11 @@ function Home() {
             {featuredMatch && featuredCompInfo ? (
               <div className="mz-spotlight-card" data-testid="home-spotlight-card">
                 <div className="mz-spotlight-top">
-                  <div className="mz-spotlight-comp">
+                  <Link
+                    href={`/competitions?focus=${encodeURIComponent(String(featuredMatch.competitionId))}`}
+                    className="mz-spotlight-comp"
+                    style={{ textDecoration: 'none', color: 'inherit' }}
+                  >
                     {featuredCompInfo.competitionLogo ? (
                       <img
                         src={featuredCompInfo.competitionLogo}
@@ -853,7 +857,7 @@ function Home() {
                       <Trophy size={15} />
                     )}
                     <span>{featuredCompInfo.competitionName}</span>
-                  </div>
+                  </Link>
 
                   {featuredMatch.status === 'live' ? (
                     <span className="mz-spotlight-status is-live">
@@ -1587,7 +1591,12 @@ function MatchesPage() {
               >
                 {/* Competition Header */}
                 <div className="dimalive-comp-header">
-                  <div className="dimalive-comp-identity">
+                  <Link
+                    href={`/competitions?focus=${encodeURIComponent(String(group.competitionId))}`}
+                    className="dimalive-comp-identity"
+                    style={{ textDecoration: 'none', color: 'inherit' }}
+                    title={`عرض إحصائيات وترتيب ${compInfo.competitionName}`}
+                  >
                     {compInfo.competitionLogo ? (
                       <img
                         src={compInfo.competitionLogo}
@@ -1605,7 +1614,7 @@ function MatchesPage() {
                       <h2 className="dimalive-comp-name">{compInfo.competitionName}</h2>
                       <span className="dimalive-comp-country">{compInfo.competitionCountry}</span>
                     </div>
-                  </div>
+                  </Link>
                 </div>
 
                 {/* Round Sub-bar */}
@@ -2485,18 +2494,18 @@ function CompetitionsPage() {
     }
   }, [selectedComp]);
 
-  // When a league card is clicked: show full Kooora-style Competition Profile & Statistics page!
-  if (focused) {
+  // When ANY competition ID is selected: show full Kooora-style Competition Profile & Statistics page!
+  if (selectedComp) {
     const compInfo = formatCompetitionInfo({
-      id: focused.id,
-      name: focused.name,
-      country: focused.country,
-      logo: focused.logoUrl,
+      id: focused?.id || selectedComp,
+      name: focused?.name || '',
+      country: focused?.country || '',
+      logo: focused?.logoUrl,
     });
 
     return (
       <CompetitionProfileView
-        competitionId={focused.id}
+        competitionId={focused?.id || selectedComp}
         competitionName={compInfo.competitionName}
         competitionCountry={compInfo.competitionCountry}
         competitionLogo={compInfo.competitionLogo}
@@ -4261,7 +4270,12 @@ function MatchDetailsPage() {
       <div className="match-details-hero" data-testid={`match-details-${match.id}`}>
         {/* Header: [Competition] [Country] on Right (RTL), [Status] on Left */}
         <div className="match-details-topbar">
-          <div className="match-comp-identity">
+          <Link
+            href={`/competitions?focus=${encodeURIComponent(String(match.competitionId))}`}
+            className="match-comp-identity"
+            style={{ textDecoration: 'none', color: 'inherit' }}
+            title={`عرض إحصائيات وترتيب ${compInfo.competitionName}`}
+          >
             {compInfo.competitionLogo ? (
               <img
                 src={compInfo.competitionLogo}
@@ -4275,7 +4289,7 @@ function MatchDetailsPage() {
               <Trophy size={20} className="text-amber-500" />
             )}
             <span className="match-comp-name">{compInfo.competitionName}</span>
-          </div>
+          </Link>
 
           <div className="match-status-wrap">
             {isPostponed ? (
@@ -4493,7 +4507,14 @@ function MatchDetailsPage() {
               <h3>معلومات اللقاء</h3>
               <div className="info-row">
                 <span>البطولة</span>
-                <b>{compInfo.competitionName}</b>
+                <b>
+                  <Link
+                    href={`/competitions?focus=${encodeURIComponent(String(match.competitionId))}`}
+                    style={{ color: '#10b981', textDecoration: 'none' }}
+                  >
+                    {compInfo.competitionName}
+                  </Link>
+                </b>
               </div>
               <div className="info-row">
                 <span>الدولة / الاتحاد</span>
@@ -4853,24 +4874,49 @@ function WatchPage() {
 }
 
 function FavoritesPage() {
-  const { matches } = useMatchZoneData();
+  const { matches, competitions } = useMatchZoneData();
   const { favorites, toggleFavorite } = useFavorites();
   const saved = matches.filter((match) => favorites.includes(match.id));
+  const savedCompIds = favorites
+    .filter((f) => f.startsWith('comp:'))
+    .map((f) => f.slice(5))
+    .filter(Boolean);
 
   return (
     <div className="page-frame">
       <PageHeading
         eyebrow="قائمتك الخاصة"
-        title="المباريات المفضلة"
-        subtitle="المباريات والفرق التي اخترت متابعتها والاهتمام بها."
+        title="المباريات والبطولات المفضلة"
+        subtitle="المباريات والبطولات والفرق التي اخترت متابعتها والاهتمام بها."
       />
+      {savedCompIds.length > 0 && (
+        <div style={{ marginTop: 22 }}>
+          <h3 style={{ fontSize: 16, fontWeight: 800, marginBottom: 12 }}>البطولات المتابَعة</h3>
+          <div className="competition-grid">
+            {savedCompIds.map((cid) => {
+              const found = competitions.find((c) => String(c.id) === cid);
+              const sc = SUPPORTED_COMPETITIONS.find((c) => String(c.id) === cid);
+              const compObj: Competition = found || {
+                id: cid,
+                name: sc?.arabicName || sc?.name || cid,
+                short: (sc?.slug || cid).slice(0, 3).toUpperCase(),
+                country: sc?.country || '',
+                matches: 0,
+                accent: '#10b981',
+                logoUrl: `https://media.api-sports.io/football/leagues/${cid}.png`,
+              };
+              return <CompetitionCard key={cid} competition={compObj} />;
+            })}
+          </div>
+        </div>
+      )}
       {saved.length ? (
         <div className="match-grid" style={{ marginTop: 30 }}>
           {saved.map((match) => (
             <MatchCard key={match.id} match={match} favorite onFavorite={toggleFavorite} />
           ))}
         </div>
-      ) : (
+      ) : savedCompIds.length === 0 ? (
         <div style={{ marginTop: 28 }}>
           <EmptyState
             icon={<Heart size={19} />}
@@ -4883,7 +4929,7 @@ function FavoritesPage() {
             }
           />
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

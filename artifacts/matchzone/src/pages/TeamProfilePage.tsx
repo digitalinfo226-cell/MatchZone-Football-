@@ -715,7 +715,17 @@ export default function TeamProfilePage() {
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'hsl(var(--muted-foreground))', marginBottom: 8 }}>
-                      <span>{m.competitionName}</span>
+                      <span
+                        style={{ color: '#10b981', fontWeight: 700, cursor: 'pointer' }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (m.competitionId) {
+                            setLocation(`/competitions?focus=${encodeURIComponent(String(m.competitionId))}`);
+                          }
+                        }}
+                      >
+                        {m.competitionName}
+                      </span>
                       <span dir="ltr">{m.date} • {m.timeMorocco}</span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontWeight: 800, fontSize: 14 }}>
@@ -758,7 +768,17 @@ export default function TeamProfilePage() {
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'hsl(var(--muted-foreground))', marginBottom: 8 }}>
-                      <span>{m.competitionName}</span>
+                      <span
+                        style={{ color: '#10b981', fontWeight: 700, cursor: 'pointer' }}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (m.competitionId) {
+                            setLocation(`/competitions?focus=${encodeURIComponent(String(m.competitionId))}`);
+                          }
+                        }}
+                      >
+                        {m.competitionName}
+                      </span>
                       <span>{m.date}</span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontWeight: 800, fontSize: 14 }}>

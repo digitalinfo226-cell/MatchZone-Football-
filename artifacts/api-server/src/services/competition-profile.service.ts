@@ -310,6 +310,7 @@ async function fetchCompetitionMatches(
   espnSlug: string | null
 ): Promise<CompetitionMatchItem[]> {
   const now = new Date();
+  const yesterStr = new Date(now.getTime() - 86400000).toISOString().slice(0, 10);
   const todayStr = now.toISOString().slice(0, 10);
   const tomorrowStr = new Date(now.getTime() + 86400000).toISOString().slice(0, 10);
   const espnTask: Promise<ApiFootballFixture[]> = espnSlug
@@ -342,6 +343,9 @@ async function fetchCompetitionMatches(
     : Promise.resolve([]);
 
   const isArabComp = [200, 201, 202, 186, 233, 234, 301, 305, 307, 308, 826].includes(compIdNum);
+  const menaYestTask = isArabComp
+    ? withTimeout(getMenaAndScheduleFixtures(yesterStr), 3500, [])
+    : Promise.resolve([] as ApiFootballFixture[]);
   const menaTodayTask = withTimeout(
     isArabComp ? getMenaAndScheduleFixtures(todayStr) : getKoooraTodayFixtures(todayStr),
     4200,
@@ -351,8 +355,9 @@ async function fetchCompetitionMatches(
     ? withTimeout(getMenaAndScheduleFixtures(tomorrowStr), 3800, [])
     : Promise.resolve([] as ApiFootballFixture[]);
 
-  const [espnList, todayList, tomorrowList] = await Promise.all([
+  const [espnList, yestList, todayList, tomorrowList] = await Promise.all([
     espnTask,
+    menaYestTask,
     menaTodayTask,
     menaTomorrowTask,
   ]);
@@ -370,13 +375,35 @@ async function fetchCompetitionMatches(
   };
 
   ingest(espnList, true);
+  ingest(yestList, false);
   ingest(todayList, false);
   ingest(tomorrowList, false);
 
   return Array.from(merged.values());
 }
 
+const COMP_NEWS_ALIASES: Record<number, string[]> = {
+  200: ["المغرب", "المغربي", "الاحترافية", "الوداد", "الرجاء", "بركان", "الجيش الملكي", "إنوي"],
+  201: ["كأس العرش", "المغرب", "الوداد", "الرجاء"],
+  233: ["المصري", "مصر", "الأهلي", "الزمالك", "بيراميدز", "نايل"],
+  202: ["التونسي", "التونسية", "تونس", "الترجي", "الإفريقي", "الصفاقسي", "النجم الساحلي"],
+  186: ["الجزائري", "الجزائرية", "الجزائر", "مولودية", "شباب بلوزداد", "اتحاد العاصمة"],
+  307: ["روشن", "السعودي", "السعودية", "الهلال", "النصر", "الاتحاد", "الأهلي"],
+  301: ["أدنوك", "الإماراتي", "الإمارات", "العين", "الوصل"],
+  305: ["نجوم قطر", "القطري", "السد", "الدحيل"],
+  12: ["أبطال إفريقيا", "أفريقيا", "الأهلي", "الوداد", "الترجي", "صن داونز"],
+  17: ["أبطال آسيا", "الهلال", "النصر", "العين"],
+  2: ["أبطال أوروبا", "الأبطال", "ريال مدريد", "برشلونة", "سيتي", "بايرن"],
+  3: ["الدوري الأوروبي", "يوروبا ليغ"],
+  39: ["الإنجليزي", "إنجلترا", "أرسنال", "ليفربول", "سيتي", "تشيلسي", "يونايتد"],
+  140: ["الإسباني", "إسبانيا", "ريال مدريد", "برشلونة", "أتلتيكو"],
+  135: ["الإيطالي", "إيطاليا", "إنتر", "ميلان", "يوفنتوس", "نابولي"],
+  78: ["الألماني", "ألمانيا", "بايرن", "دورتموند", "ليفركوزن"],
+  61: ["الفرنسي", "فرنسا", "باريس", "مارسيليا", "موناكو"],
+};
+
 async function fetchCompetitionNews(
+  compIdNum: number,
   espnSlug: string | null,
   compArabic: string,
   compEn: string
@@ -398,7 +425,11 @@ async function fetchCompetitionNews(
     withTimeout(getLiveFootballNews(), 2800, []),
   ]);
 
-  const keywords = [compArabic.toLowerCase(), compEn.toLowerCase()].filter((k) => k.length >= 3);
+  const cleanAr = compArabic.replace(/\([^)]*\)/g, "").trim().toLowerCase();
+  const extraAliases = (COMP_NEWS_ALIASES[compIdNum] || []).map((k) => k.toLowerCase());
+  const keywords = Array.from(
+    new Set([cleanAr, compEn.toLowerCase(), ...extraAliases].filter((k) => k.length >= 3))
+  );
 
   for (const art of arabicNews || []) {
     const text = `${art.title || ""} ${art.excerpt || ""} ${art.category || ""}`.toLowerCase();
@@ -444,24 +475,37 @@ async function fetchCompetitionNews(
   return results.slice(0, 20);
 }
 
+const COMP_ID_ALIASES: Record<string, number> = {
+  "2021": 39, "eng.1": 39,
+  "2014": 140, "esp.1": 140,
+  "2019": 135, "ita.1": 135,
+  "2002": 78, "ger.1": 78,
+  "2015": 61, "fra.1": 61,
+  "2001": 2, "uefa.champions": 2,
+  "2146": 3, "uefa.europa": 3,
+  "2000": 1, "fifa.world": 1,
+  "mar.1": 200, "ksa.1": 307, "egy.1": 233, "tun.1": 202, "alg.1": 186,
+};
+
 export async function getComprehensiveCompetitionProfile(params: {
   id: string;
   name?: string;
   country?: string;
   logo?: string;
 }): Promise<CompetitionProfileResponse> {
-  const numericId = parseInt(params.id, 10) || 0;
+  const rawKey = String(params.id || "").trim().toLowerCase();
+  const numericId = COMP_ID_ALIASES[rawKey] || parseInt(params.id, 10) || 0;
   const sc = SUPPORTED_COMPETITIONS.find((c) => c.id === numericId);
   const compNameEn = sc?.name || params.name || `Competition ${params.id}`;
   const compNameAr = sc?.arabicName || params.name || compNameEn;
   const country = sc?.country || params.country || "";
   const compType = sc?.type || "league";
-  const espnSlug = resolveEspnSlug(params.id, compNameEn || compNameAr);
+  const espnSlug = resolveEspnSlug(numericId || params.id, compNameEn || compNameAr);
   const compLogo =
     params.logo ||
     (numericId > 0 ? `https://media.api-sports.io/football/leagues/${numericId}.png` : "");
 
-  const cacheKey = `${params.id}::${espnSlug || ""}`;
+  const cacheKey = `${numericId || params.id}::${espnSlug || ""}`;
   const cached = compProfileCache.get(cacheKey);
   if (cached && Date.now() < cached.expiresAt) {
     return cached.data;
@@ -475,7 +519,7 @@ export async function getComprehensiveCompetitionProfile(params: {
       seasonLabel: null,
     }),
     fetchCompetitionMatches(numericId, espnSlug),
-    fetchCompetitionNews(espnSlug, compNameAr, compNameEn),
+    fetchCompetitionNews(numericId, espnSlug, compNameAr, compNameEn),
   ]);
 
   const standings: StandingEntry[] = (standingsRaw || []).map((row) => {
