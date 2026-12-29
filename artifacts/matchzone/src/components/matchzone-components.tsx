@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'wouter';
 import {
@@ -148,10 +148,43 @@ export function Header() {
   const [location, setLocation] = useLocation();
   const [search, setSearch] = useState('');
   const [isBurgerOpen, setIsBurgerOpen] = useState(false);
+  const [isNavHidden, setIsNavHidden] = useState(false);
+  const lastScrollYRef = useRef(0);
   const { user } = useAuth();
   const { matches, competitions } = useMatchZoneData();
   const { theme, toggleTheme } = useTheme();
   const liveCount = matches.filter((m) => m.status === 'live').length;
+
+  useEffect(() => {
+    setIsNavHidden(false);
+    lastScrollYRef.current = typeof window !== 'undefined' ? window.scrollY || 0 : 0;
+  }, [location]);
+
+  useEffect(() => {
+    let ticking = false;
+    const handleScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      window.requestAnimationFrame(() => {
+        const currentY = Math.max(0, window.scrollY || window.pageYOffset || 0);
+        const delta = currentY - lastScrollYRef.current;
+
+        if (isBurgerOpen || currentY <= 24) {
+          setIsNavHidden(false);
+        } else if (currentY > 64 && delta > 6) {
+          setIsNavHidden(true);
+        } else if (delta < -6) {
+          setIsNavHidden(false);
+        }
+
+        lastScrollYRef.current = currentY;
+        ticking = false;
+      });
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [isBurgerOpen]);
 
   // Arabic Navigation
   const nav: Array<[string, string, any]> = [
@@ -187,7 +220,7 @@ export function Header() {
   }, [isBurgerOpen]);
 
   return (
-    <header className="topbar">
+    <header className={`topbar ${isNavHidden && !isBurgerOpen ? 'topbar-hidden' : ''}`}>
       <div className="topbar-inner">
         <Link href="/" className="brand" data-testid="link-brand" onClick={closeBurger}>
           <span className="brand-mark" />
