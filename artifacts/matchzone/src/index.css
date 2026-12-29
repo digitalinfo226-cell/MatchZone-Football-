@@ -6166,17 +6166,13 @@ html:not(.dark) .footer-copyright {
   }
 
   .footer-store-badges {
-    gap: 10px;
+    display: none !important;
   }
+}
 
-  .footer-store-badge {
-    min-width: 148px;
-    padding: 7px 13px;
-    gap: 9px;
-  }
-
-  .footer-store-main {
-    font-size: 14.5px;
+@media (max-width: 768px) {
+  .footer-store-badges {
+    display: none !important;
   }
 }
 
