@@ -17,7 +17,8 @@ import {
   User,
   Users,
 } from 'lucide-react';
-import { loadTeamProfile, type TeamPlayerProfile, type TeamProfileData } from '@/lib/api';
+import { loadTeamProfile, type TeamPlayerProfile, type TeamProfileData, type TeamScheduleMatchItem } from '@/lib/api';
+import { getArabicCompetitionName, getArabicTeamName } from '@/lib/arabic-helpers';
 import { useFavorites } from '@/lib/app-state';
 import { resolveTeamLogo } from '@/lib/competitions-map';
 
@@ -56,6 +57,52 @@ function normTeamMatch(s?: string): string {
     .replace(/ة/g, 'ه')
     .replace(/[^\w\u0600-\u06FF]/g, '')
     .trim();
+}
+
+function cleanCompLabel(name?: string): string {
+  const cleaned = (name || '')
+    .replace(/\b20\d{2}[-/]\d{2,4}\b/g, '')
+    .replace(/\b20\d{2}\b/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return getArabicCompetitionName(cleaned || name);
+}
+
+function dedupeScheduleList(items: TeamScheduleMatchItem[]): TeamScheduleMatchItem[] {
+  const out: TeamScheduleMatchItem[] = [];
+  for (const item of items) {
+    const normalized: TeamScheduleMatchItem = {
+      ...item,
+      competitionName: cleanCompLabel(item.competitionName),
+      homeName: getArabicTeamName(item.homeName),
+      awayName: getArabicTeamName(item.awayName),
+    };
+    const tsNew = new Date(normalized.rawDate || normalized.date).getTime();
+    const existingIdx = out.findIndex((prev) => {
+      const tsPrev = new Date(prev.rawDate || prev.date).getTime();
+      return (
+        (!isNaN(tsNew) && !isNaN(tsPrev) && Math.abs(tsNew - tsPrev) < 36 * 3600 * 1000) ||
+        (prev.date && normalized.date && prev.date === normalized.date)
+      );
+    });
+    if (existingIdx === -1) {
+      out.push(normalized);
+    } else {
+      const prev = out[existingIdx];
+      // Prefer item with Arabic names or live status
+      const prevHasAr = /[\u0600-\u06FF]/.test(prev.homeName) || /[\u0600-\u06FF]/.test(prev.awayName);
+      const newHasAr = /[\u0600-\u06FF]/.test(normalized.homeName) || /[\u0600-\u06FF]/.test(normalized.awayName);
+      if (normalized.status === 'live' || (newHasAr && !prevHasAr)) {
+        out[existingIdx] = {
+          ...prev,
+          ...normalized,
+          homeLogo: prev.homeLogo || normalized.homeLogo,
+          awayLogo: prev.awayLogo || normalized.awayLogo,
+        };
+      }
+    }
+  }
+  return out;
 }
 
 export default function TeamProfilePage() {
@@ -162,7 +209,9 @@ export default function TeamProfilePage() {
     );
   }
 
-  const { team, statistics: st, topScorers, squad, upcomingMatches, recentMatches, standings = [], news } = profile;
+  const { team, statistics: st, topScorers, squad, standings = [], news } = profile;
+  const upcomingMatches = dedupeScheduleList(profile.upcomingMatches || []);
+  const recentMatches = dedupeScheduleList(profile.recentMatches || []);
   const displayLogo = resolveTeamLogo(team.arabicName || team.name, team.logo, team.id);
   const accent = team.color && /^#[0-9a-f]{3,6}$/i.test(team.color) ? team.color : '#10b981';
   const teamFavKey = `team:${team.id}`;
@@ -492,7 +541,7 @@ export default function TeamProfilePage() {
                     >
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div style={{ fontSize: 11, color: 'hsl(var(--muted-foreground))', marginBottom: 4 }}>
-                          {m.competitionName} • {m.date} • <span dir="ltr">{m.timeMorocco}</span>
+                          {m.competitionName} • <span dir="ltr">{m.date}</span> • <span dir="ltr">{m.timeMorocco}</span>
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 700, flexWrap: 'wrap' }}>
                           <img src={resolveTeamLogo(m.homeName, m.homeLogo)} alt={m.homeName} style={{ width: 20, height: 20, objectFit: 'contain' }} />

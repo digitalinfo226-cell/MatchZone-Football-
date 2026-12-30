@@ -1929,7 +1929,12 @@ export async function fetchTeamProfileDirectFromEspn(params: {
       status,
       minute: status === 'live' ? comp.status?.displayClock || 'LIVE' : status === 'finished' ? 'FT' : null,
       competitionId: String(ev.league?.id || comp.league?.id || ''),
-      competitionName: getArabicCompetitionName(ev.season?.displayName || ev.league?.name || teamInfo?.defaultLeague?.name || 'مباراة'),
+      competitionName: getArabicCompetitionName(
+        (ev.season?.displayName || ev.league?.name || teamInfo?.defaultLeague?.name || 'مباراة')
+          .replace(/\b20\d{2}[-/]\d{2,4}\b/g, '')
+          .replace(/\b20\d{2}\b/g, '')
+          .trim()
+      ),
       competitionLogo: null,
       homeName: getArabicTeamName(hComp.team?.displayName || hComp.team?.name || ''),
       awayName: getArabicTeamName(aComp.team?.displayName || aComp.team?.name || ''),

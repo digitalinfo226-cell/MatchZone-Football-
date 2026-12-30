@@ -222,6 +222,45 @@ function mapPositionAr(pos: string): string {
   return "لاعب";
 }
 
+function cleanCompetitionTitle(raw?: string): string {
+  const s = (raw || "")
+    .replace(/\b20\d{2}[-/]\d{2,4}\b/g, "")
+    .replace(/\b20\d{2}\b/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  const low = s.toLowerCase();
+  if (low.includes("copa del rey")) return "كأس ملك إسبانيا";
+  if (low.includes("supercopa de espa") || low.includes("spanish super")) return "كأس السوبر الإسباني";
+  if (low.includes("laliga") || low.includes("la liga") || low.includes("primera")) return "الدوري الإسباني";
+  if (low.includes("premier league")) return "الدوري الإنجليزي الممتاز";
+  if (low.includes("fa cup")) return "كأس الاتحاد الإنجليزي";
+  if (low.includes("carabao") || low.includes("efl cup")) return "كأس الرابطة الإنجليزية";
+  if (low.includes("serie a")) return "الدوري الإيطالي";
+  if (low.includes("coppa italia")) return "كأس إيطاليا";
+  if (low.includes("bundesliga")) return "الدوري الألماني";
+  if (low.includes("dfb")) return "كأس ألمانيا";
+  if (low.includes("ligue 1")) return "الدوري الفرنسي";
+  if (low.includes("coupe de france")) return "كأس فرنسا";
+  if (low.includes("uefa champions") || low === "champions league") return "دوري أبطال أوروبا";
+  if (low.includes("europa league")) return "الدوري الأوروبي";
+  if (low.includes("conference league")) return "دوري المؤتمر الأوروبي";
+  if (low.includes("world cup")) return "كأس العالم";
+  if (low.includes("nations league")) return "دوري الأمم الأوروبية";
+  return s || "مباراة";
+}
+
+function isSameTeamScheduleFixture(a: TeamScheduleMatchItem, b: TeamScheduleMatchItem): boolean {
+  const tsA = new Date(a.rawDate || a.date).getTime();
+  const tsB = new Date(b.rawDate || b.date).getTime();
+  const closeInTime =
+    (!isNaN(tsA) && !isNaN(tsB) && Math.abs(tsA - tsB) < 36 * 3600 * 1000) ||
+    (a.date && b.date && a.date === b.date);
+  if (!closeInTime) return false;
+
+  // A football team never plays two official fixtures within 36 hours
+  return true;
+}
+
 function formatMoroccoTimeOnly(iso: string): string {
   try {
     return new Intl.DateTimeFormat("en-GB", {
@@ -602,7 +641,9 @@ export async function getComprehensiveTeamProfile(params: {
       status,
       minute: status === "live" ? comp.status?.displayClock || "LIVE" : status === "finished" ? "FT" : null,
       competitionId: String(ev.league?.id || comp.league?.id || ""),
-      competitionName: ev.season?.displayName || ev.league?.name || espnTeamInfo?.defaultLeague?.name || "مباراة",
+      competitionName: cleanCompetitionTitle(
+        ev.season?.displayName || ev.league?.name || espnTeamInfo?.defaultLeague?.name || "مباراة"
+      ),
       competitionLogo: null,
       homeName: hComp.team?.displayName || hComp.team?.name || "",
       awayName: aComp.team?.displayName || aComp.team?.name || "",
@@ -615,16 +656,28 @@ export async function getComprehensiveTeamProfile(params: {
     });
   }
 
-  // Merge ESPN + MENA matches cleanly
+  // Merge ESPN + MENA matches cleanly (prefer MENA Arabic names/live IDs when both sources have the same fixture)
   const allMatchesMerged: TeamScheduleMatchItem[] = [...parsedEspnMatches];
   for (const mm of menaMatches) {
-    const dup = allMatchesMerged.some(
-      (em) =>
-        em.date === mm.date &&
-        normalizeTeamTokens(em.homeName) === normalizeTeamTokens(mm.homeName) &&
-        normalizeTeamTokens(em.awayName) === normalizeTeamTokens(mm.awayName)
-    );
-    if (!dup) allMatchesMerged.push(mm);
+    const dupIdx = allMatchesMerged.findIndex((em) => isSameTeamScheduleFixture(em, mm));
+    if (dupIdx === -1) {
+      allMatchesMerged.push(mm);
+    } else {
+      const existing = allMatchesMerged[dupIdx];
+      allMatchesMerged[dupIdx] = {
+        ...existing,
+        id: mm.id || existing.id,
+        status: mm.status === "live" ? "live" : existing.status,
+        minute: mm.minute || existing.minute,
+        competitionId: mm.competitionId || existing.competitionId,
+        competitionName: mm.competitionName || existing.competitionName,
+        competitionLogo: mm.competitionLogo || existing.competitionLogo,
+        homeName: /[\u0600-\u06FF]/.test(mm.homeName) ? mm.homeName : existing.homeName,
+        awayName: /[\u0600-\u06FF]/.test(mm.awayName) ? mm.awayName : existing.awayName,
+        homeLogo: existing.homeLogo || mm.homeLogo,
+        awayLogo: existing.awayLogo || mm.awayLogo,
+      };
+    }
   }
 
   const upcomingMatches = allMatchesMerged
