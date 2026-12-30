@@ -3,6 +3,7 @@ import {
   CalendarDays,
   Camera,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleAlert,
@@ -2523,36 +2524,46 @@ function CompetitionsPage() {
         subtitle="تصفح أقوى الدوريات والكؤوس الأوروبية والعربية والعالمية، جداول الترتيب والمباريات."
       />
 
-      {/* Category Navigation Pills */}
-      <div className="matches-nav-pill-group" style={{ marginBottom: 24, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-        <button
-          type="button"
-          className={`matches-nav-pill ${categoryFilter === 'all' ? 'active' : ''}`}
-          onClick={() => setCategoryFilter('all')}
-        >
-          جميع البطولات
-        </button>
-        <button
-          type="button"
-          className={`matches-nav-pill ${categoryFilter === 'europe' ? 'active' : ''}`}
-          onClick={() => setCategoryFilter('europe')}
-        >
-          الدوريات والكؤوس الأوروبية ⚽
-        </button>
-        <button
-          type="button"
-          className={`matches-nav-pill ${categoryFilter === 'arab' ? 'active' : ''}`}
-          onClick={() => setCategoryFilter('arab')}
-        >
-          الدوريات العربية 🏆
-        </button>
-        <button
-          type="button"
-          className={`matches-nav-pill ${categoryFilter === 'continental' ? 'active' : ''}`}
-          onClick={() => setCategoryFilter('continental')}
-        >
-          البطولات القارية والدولية 🌍
-        </button>
+      {/* Category Combo Box Filter */}
+      <div style={{ marginBottom: 24, display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ position: 'relative', minWidth: 260, maxWidth: '100%' }}>
+          <select
+            aria-label="تصنيف البطولات"
+            data-testid="select-competition-category"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value as 'all' | 'europe' | 'arab' | 'continental')}
+            style={{
+              width: '100%',
+              appearance: 'none',
+              WebkitAppearance: 'none',
+              padding: '10px 14px 10px 38px',
+              borderRadius: 12,
+              background: 'hsl(var(--card))',
+              color: 'hsl(var(--foreground))',
+              border: '1px solid hsl(var(--border))',
+              fontSize: 14,
+              fontWeight: 700,
+              cursor: 'pointer',
+              outline: 'none',
+            }}
+          >
+            <option value="all">جميع البطولات</option>
+            <option value="europe">الدوريات والكؤوس الأوروبية ⚽</option>
+            <option value="arab">البطولات العربية 🏆</option>
+            <option value="continental">البطولات القارية والدولية 🌍</option>
+          </select>
+          <ChevronDown
+            size={16}
+            style={{
+              position: 'absolute',
+              left: 12,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              pointerEvents: 'none',
+              color: 'hsl(var(--muted-foreground))',
+            }}
+          />
+        </div>
       </div>
 
       <div className="competition-grid">
