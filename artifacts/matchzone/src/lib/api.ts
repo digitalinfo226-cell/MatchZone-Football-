@@ -2123,7 +2123,7 @@ export async function loadSingleNewsArticle(id: string): Promise<LiveNewsArticle
   } catch {
     // ignore
   }
-  const direct = await fetchNewsDirectFromEspn().catch(() => []);
+  const direct = await fetchNewsDirectFromEspn().catch((): LiveNewsArticle[] => []);
   return direct.find((a) => a.id === id) || null;
 }
 

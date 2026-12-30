@@ -2173,6 +2173,7 @@ function CupMatchesView({
   competitionId: string;
   competitionName?: string;
 }) {
+  const [, setLocation] = useLocation();
   const [cupMatches, setCupMatches] = useState<Match[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -2509,7 +2510,7 @@ function CompetitionsPage() {
         competitionId={focused?.id || selectedComp}
         competitionName={compInfo.competitionName}
         competitionCountry={compInfo.competitionCountry}
-        competitionLogo={compInfo.competitionLogo}
+        competitionLogo={compInfo.competitionLogo || undefined}
         onBack={() => handleSelectComp(null)}
       />
     );
