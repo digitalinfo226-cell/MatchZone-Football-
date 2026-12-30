@@ -97,6 +97,7 @@ const KOOORA_COMP_IDS = new Map<number, { id: string; slug: string }>([
 
 const koooraMatchLinksById = new Map<number, { slug: string; id: string }>();
 const koooraMatchLinksByTeams = new Map<string, { slug: string; id: string }>();
+const koooraScoreEnrichCache = new Map<string, { homeScore: number; awayScore: number; status: string; expiresAt: number }>();
 const yallakoraMatchLinksById = new Map<number, string>();
 const yallakoraMatchLinksByTeams = new Map<string, string>();
 const menaChannelById = new Map<number, string>();
@@ -1342,6 +1343,10 @@ export async function getKoooraTodayFixtures(dateStr?: string): Promise<ApiFootb
             extraMin = rawExtra;
           }
           }
+        } else if (Date.now() - utcDate.getTime() > 160 * 60 * 1000) {
+          shortStatus = "FT";
+          longStatus = "Match Finished";
+          elapsed = 90;
         }
 
         const homeScore =
@@ -1444,6 +1449,83 @@ export async function getKoooraTodayFixtures(dateStr?: string): Promise<ApiFootb
         }
         fixtures.push(fixture);
       }
+    }
+
+    // Enrich started/finished Kooora matches whose SSR score is still 0-0 or null from their match detail page
+    const candidates = fixtures
+      .filter((fx) => {
+        const ko = fx.fixture?.date ? new Date(fx.fixture.date).getTime() : 0;
+        const st = fx.fixture?.status?.short || "NS";
+        const h = fx.goals?.home;
+        const a = fx.goals?.away;
+        return (
+          ko > 0 &&
+          Date.now() > ko + 10 * 60 * 1000 &&
+          (st === "NS" || ((h === null || h === 0) && (a === null || a === 0))) &&
+          koooraMatchLinksById.has(fx.fixture.id)
+        );
+      })
+      .slice(0, 8);
+
+    if (candidates.length > 0) {
+      await Promise.allSettled(
+        candidates.map(async (fx) => {
+          const link = koooraMatchLinksById.get(fx.fixture.id);
+          if (!link) return;
+          const cachedScore = koooraScoreEnrichCache.get(link.id);
+          if (cachedScore && Date.now() < cachedScore.expiresAt) {
+            fx.goals.home = cachedScore.homeScore;
+            fx.goals.away = cachedScore.awayScore;
+            fx.score.fulltime = { home: cachedScore.homeScore, away: cachedScore.awayScore };
+            if (cachedScore.status === "FT") {
+              fx.fixture.status = { long: "Match Finished", short: "FT", elapsed: 90, extra: null };
+            }
+            return;
+          }
+          try {
+            const kUrl = `https://www.kooora.com/%D9%83%D8%B1%D8%A9-%D8%A7%D9%84%D9%82%D8%AF%D9%85/%D9%85%D8%A8%D8%A7%D8%B1%D8%A7%D8%A9/${encodeURIComponent(link.slug)}/${link.id}`;
+            const r = await fetch(kUrl, {
+              headers: {
+                "User-Agent":
+                  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+              },
+              signal: AbortSignal.timeout(3500),
+            });
+            if (!r.ok) return;
+            const mHtml = await r.text();
+            const nm = mHtml.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/i);
+            if (!nm?.[1]) return;
+            const mj = JSON.parse(nm[1]);
+            const mm = mj?.props?.pageProps?.data?.match;
+            if (!mm) return;
+            let sA = typeof mm?.score?.teamA === "number" ? mm.score.teamA : typeof mm?.score?.home === "number" ? mm.score.home : null;
+            let sB = typeof mm?.score?.teamB === "number" ? mm.score.teamB : typeof mm?.score?.away === "number" ? mm.score.away : null;
+            if ((sA === null || sA === 0) && Array.isArray(mm?.scorers?.teamA) && mm.scorers.teamA.length > 0) {
+              sA = mm.scorers.teamA.reduce((acc: number, e: any) => acc + (Array.isArray(e?.events) && e.events.length > 0 ? e.events.length : 1), 0);
+            }
+            if ((sB === null || sB === 0) && Array.isArray(mm?.scorers?.teamB) && mm.scorers.teamB.length > 0) {
+              sB = mm.scorers.teamB.reduce((acc: number, e: any) => acc + (Array.isArray(e?.events) && e.events.length > 0 ? e.events.length : 1), 0);
+            }
+            const mSt = String(mm?.status || "").toUpperCase();
+            const isFin = mSt === "PLAYED" || mSt === "FINISHED" || Date.now() - new Date(fx.fixture.date).getTime() > 160 * 60 * 1000;
+            if (sA !== null && sB !== null) {
+              fx.goals.home = sA;
+              fx.goals.away = sB;
+              fx.score.fulltime = { home: sA, away: sB };
+              if (isFin) {
+                fx.fixture.status = { long: "Match Finished", short: "FT", elapsed: 90, extra: null };
+              }
+              koooraScoreEnrichCache.set(link.id, {
+                homeScore: sA,
+                awayScore: sB,
+                status: isFin ? "FT" : fx.fixture.status.short,
+                expiresAt: Date.now() + (isFin ? 120_000 : 25_000),
+              });
+            }
+          } catch {}
+        })
+      );
     }
 
     koooraTodayCache = { data: fixtures, timestamp: Date.now(), dateKey: todayStr };
