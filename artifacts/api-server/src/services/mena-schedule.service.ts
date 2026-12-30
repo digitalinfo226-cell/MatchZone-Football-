@@ -1465,7 +1465,7 @@ export async function getKoooraTodayFixtures(dateStr?: string): Promise<ApiFootb
           koooraMatchLinksById.has(fx.fixture.id)
         );
       })
-      .slice(0, 8);
+      .slice(0, 24);
 
     if (candidates.length > 0) {
       await Promise.allSettled(
