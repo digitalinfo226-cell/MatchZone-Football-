@@ -4236,11 +4236,13 @@ function MatchDetailsPage() {
 
   const kickoffMs = match.rawDate ? new Date(match.rawDate).getTime() : 0;
   const isFutureKickoff = kickoffMs > 0 && kickoffMs > Date.now();
+  const displayHomeScore = Math.max(match.homeScore ?? 0, homeGoals.length);
+  const displayAwayScore = Math.max(match.awayScore ?? 0, awayGoals.length);
 
   // Match only goes live once starting whistle blows
   const isLive = match.status === 'live' && !isFutureKickoff;
   const isFinished = match.status === 'finished';
-  const isUpcoming = match.status === 'upcoming' || isFutureKickoff;
+  const isUpcoming = (match.status === 'upcoming' || isFutureKickoff) && homeGoals.length === 0 && awayGoals.length === 0;
   const isPostponed = (match as any).isPostponed || match.minute === 'PST';
 
   // Status-aware tabs: for upcoming matches, show summary, pre-match stats, and predicted lineups
@@ -4380,9 +4382,9 @@ function MatchDetailsPage() {
             ) : (
               <div>
                 <div className={`match-big-score ${isLive ? 'match-score-live-highlight' : ''}`}>
-                  <span>{match.homeScore ?? 0}</span>
+                  <span>{displayHomeScore}</span>
                   <span style={{ opacity: 0.5 }}>-</span>
-                  <span>{match.awayScore ?? 0}</span>
+                  <span>{displayAwayScore}</span>
                 </div>
                 <div className="match-timing-sub" style={{ marginTop: 6 }}>
                   {isLive ? (

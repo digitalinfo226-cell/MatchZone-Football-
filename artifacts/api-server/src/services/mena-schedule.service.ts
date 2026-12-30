@@ -1309,6 +1309,11 @@ export async function getKoooraTodayFixtures(dateStr?: string): Promise<ApiFootb
           rawStatus === "HALF_TIME" ||
           rawStatus === "HT"
         ) {
+          if (Date.now() - utcDate.getTime() > 160 * 60 * 1000) {
+            shortStatus = "FT";
+            longStatus = "Match Finished";
+            elapsed = 90;
+          } else {
           const explicitMin =
             extractNumericMinute(m?.minute) ??
             extractNumericMinute(m?.clock?.minute) ??
@@ -1335,6 +1340,7 @@ export async function getKoooraTodayFixtures(dateStr?: string): Promise<ApiFootb
           const rawExtra = extractNumericMinute(m?.period?.extra);
           if (shortStatus !== "HT" && rawExtra && rawExtra > 0) {
             extraMin = rawExtra;
+          }
           }
         }
 
@@ -1821,6 +1827,23 @@ export async function getMenaMatchEvents(
         if (nextMatch?.[1]) {
           const parsed = JSON.parse(nextMatch[1]);
           const m = parsed?.props?.pageProps?.data?.match;
+          if (m && validId) {
+            const cachedEntry = menaFixtureById.get(validId);
+            if (cachedEntry) {
+              const fix = cachedEntry.fixture;
+              const sA = typeof m?.score?.teamA === "number" ? m.score.teamA : typeof m?.score?.home === "number" ? m.score.home : null;
+              const sB = typeof m?.score?.teamB === "number" ? m.score.teamB : typeof m?.score?.away === "number" ? m.score.away : null;
+              if (sA !== null && sB !== null) {
+                fix.goals.home = sA;
+                fix.goals.away = sB;
+                fix.score.fulltime = { home: sA, away: sB };
+              }
+              const st = String(m?.status || "").toUpperCase();
+              if (st === "PLAYED" || st === "FINISHED") {
+                fix.fixture.status = { long: "Match Finished", short: "FT", elapsed: 90, extra: null };
+              }
+            }
+          }
           if (m?.scorers) {
             const teamAName = String(m?.teamA?.name || opts?.home || "الفريق المضيف").trim();
             const teamBName = String(m?.teamB?.name || opts?.away || "الفريق الضيف").trim();
