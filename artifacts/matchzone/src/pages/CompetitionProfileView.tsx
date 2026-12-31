@@ -349,62 +349,47 @@ export default function CompetitionProfileView({
       <header className="mz-team-banner">
         <div className="mz-team-banner-top">
           <button onClick={handleBack} className="mz-team-back-pill" data-testid="btn-comp-back">
-            <ArrowRight size={14} /> العودة إلى قائمة البطولات
+            <ArrowRight size={14} /> العودة
           </button>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            {compInfo.competitionCountry && (
-              <span className="mz-team-league-pill">
-                {compInfo.countryFlagUrl ? (
-                  <img
-                    src={compInfo.countryFlagUrl}
-                    alt={compInfo.competitionCountry}
-                    style={{ width: 16, height: 12, borderRadius: 2, objectFit: 'cover' }}
-                  />
-                ) : (
-                  <span>{compInfo.countryFlag}</span>
-                )}
-                <span>{compInfo.competitionCountry}</span>
-              </span>
-            )}
-            {profile?.competition.seasonLabel && (
-              <span
-                style={{
-                  padding: '5px 11px',
-                  borderRadius: 999,
-                  fontSize: 11.5,
-                  fontWeight: 700,
-                  background: 'rgba(255,255,255,0.08)',
-                  color: '#E2E8F0',
-                }}
-              >
-                موسم {profile.competition.seasonLabel}
-              </span>
-            )}
-          </div>
         </div>
 
         <div className="mz-team-banner-body">
           <div className="mz-team-identity">
-            <div className="mz-team-crest-box">
+            <div
+              className="mz-team-crest-box"
+              style={{ background: 'rgba(255, 255, 255, 0.94)', padding: 6 }}
+            >
               {compInfo.competitionLogo ? (
-                <img src={compInfo.competitionLogo} alt={compInfo.competitionName} />
+                <img
+                  src={compInfo.competitionLogo}
+                  alt={compInfo.competitionName}
+                  onError={(e) => {
+                    (e.currentTarget as HTMLImageElement).style.display = 'none';
+                  }}
+                />
               ) : (
                 <Trophy size={38} style={{ color: '#10b981' }} />
               )}
             </div>
 
             <div style={{ minWidth: 0 }}>
-              <h1 className="mz-team-title">
-                {compInfo.competitionName}{' '}
-                <span style={{ fontWeight: 600, fontSize: '0.68em', color: '#94A3B8' }}>
-                  {COMP_TAB_LABELS[activeTab]}
-                </span>
-              </h1>
-              <div className="mz-team-active-sub">
-                {stats && stats.teamsCount > 0 && <span>{stats.teamsCount} فريق مشارك</span>}
-                {stats?.leader && <span>• المتصدر: {stats.leader.teamName} ({stats.leader.points} نقطة)</span>}
-              </div>
+              <h1 className="mz-team-title">{compInfo.competitionName}</h1>
+              {compInfo.competitionCountry && (
+                <div className="mz-team-active-sub" style={{ marginTop: 6 }}>
+                  <span className="mz-team-league-pill">
+                    {compInfo.countryFlagUrl ? (
+                      <img
+                        src={compInfo.countryFlagUrl}
+                        alt={compInfo.competitionCountry}
+                        style={{ width: 16, height: 12, borderRadius: 2, objectFit: 'cover' }}
+                      />
+                    ) : (
+                      <span>{compInfo.countryFlag}</span>
+                    )}
+                    <span>{compInfo.competitionCountry}</span>
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
