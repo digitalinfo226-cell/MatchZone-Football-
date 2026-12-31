@@ -190,12 +190,11 @@ export function Header() {
   return (
     <header className="topbar">
       <div className="topbar-inner">
-        <Link href="/" className="brand" data-testid="link-brand" onClick={closeBurger}>
-          MatchZone
+        <Link href="/" className="brand" data-testid="link-brand" onClick={closeBurger} aria-label="MatchZone">
           <img
-            src="/app-logo-transparent.png"
+            src="/matchzone-wordmark-logo.png"
             alt="MatchZone"
-            style={{ width: 44, height: 44, objectFit: 'contain', flexShrink: 0 }}
+            style={{ height: 52, width: 'auto', objectFit: 'contain', flexShrink: 0 }}
           />
         </Link>
 
@@ -283,12 +282,11 @@ export function Header() {
           <div className="mobile-drawer-overlay" onClick={closeBurger} data-testid="mobile-drawer-overlay">
             <aside className="mobile-drawer-content" onClick={(e) => e.stopPropagation()}>
               <div className="mobile-drawer-header">
-                <Link href="/" className="brand" onClick={closeBurger}>
-                  MatchZone
+                <Link href="/" className="brand" onClick={closeBurger} aria-label="MatchZone">
                   <img
-                    src="/app-logo-transparent.png"
+                    src="/matchzone-wordmark-logo.png"
                     alt="MatchZone"
-                    style={{ width: 40, height: 40, objectFit: 'contain', flexShrink: 0 }}
+                    style={{ height: 46, width: 'auto', objectFit: 'contain', flexShrink: 0 }}
                   />
                 </Link>
                 <button
@@ -527,13 +525,12 @@ export function Footer() {
       <div className="footer-centered-container">
         {/* Centered Brand */}
         <div className="footer-brand-center">
-          <Link href="/" className="footer-logo">
+          <Link href="/" className="footer-logo" aria-label="MatchZone">
             <img
-              src="/app-logo-192.png"
+              src="/matchzone-wordmark-logo.png"
               alt="MatchZone"
-              style={{ width: 34, height: 34, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }}
+              style={{ height: 64, width: 'auto', objectFit: 'contain', flexShrink: 0 }}
             />
-            <span className="footer-logo-text">MatchZone</span>
           </Link>
           <p className="footer-bio">
             منصتك الرياضية الأولى لمتابعة البث المباشر، جداول المباريات، والنتائج الحية لأقوى الدوريات العالمية والعربية.
