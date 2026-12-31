@@ -1197,22 +1197,15 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
                             <tr key={v.id}>
                               <td>
                                 {v.userEmail ? (
-                                  <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                                    <span className="mz-admin-gmail-pill" style={{ width: 'fit-content' }}>
-                                      <Mail size={11} /> {v.userEmail}
-                                    </span>
-                                    <span className="mz-admin-submeta" dir="ltr" title={v.visitorId}>
-                                      {v.userName ? `${v.userName} · ` : ''}ID: {v.visitorId}
-                                    </span>
-                                  </div>
+                                  <span className="mz-admin-gmail-pill" style={{ width: 'fit-content' }}>
+                                    <Mail size={11} /> {v.userEmail}
+                                  </span>
                                 ) : (
                                   <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                                    <span style={{ fontWeight: 700, fontSize: 12.5, color: '#e2e8f0' }}>
-                                      {v.deviceModel || (v.deviceType === 'mobile' ? 'هاتف غير مسجل' : 'زائر غير مسجل')}
-                                    </span>
-                                    <span className="mz-admin-submeta" dir="ltr" title={v.visitorId}>
+                                    <span style={{ fontWeight: 700, fontSize: 12.5, color: '#e2e8f0' }} dir="ltr">
                                       ID: {v.visitorId}
                                     </span>
+                                    <span className="mz-admin-submeta">غير مسجل بـ Gmail</span>
                                   </div>
                                 )}
                               </td>
