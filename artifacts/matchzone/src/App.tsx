@@ -4266,7 +4266,7 @@ function MatchDetailsPage() {
       ]
     : [
         { key: 'summary', label: 'نظرة عامة' },
-        { key: 'stats', label: 'الأحداث والإحصائيات' },
+        { key: 'stats', label: 'الإحصائيات' },
         { key: 'lineups', label: 'التشكيلة الرسمية' },
       ];
 
