@@ -6166,6 +6166,16 @@ html:not(.dark) .footer-copyright {
   }
 }
 
+@media (max-width: 768px) {
+  .app-footer {
+    display: none !important;
+  }
+
+  .app-shell main {
+    padding-bottom: calc(82px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 @media all and (display-mode: standalone) {
   .footer-store-badges {
     display: none !important;
