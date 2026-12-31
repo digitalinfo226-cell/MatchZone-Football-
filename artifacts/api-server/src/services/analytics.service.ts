@@ -626,7 +626,10 @@ export async function recordPageVisit(
           last_seen_at = VALUES(last_seen_at),
           last_path = VALUES(last_path),
           device_type = VALUES(device_type),
-          device_model = COALESCE(VALUES(device_model), device_model),
+          device_model = CASE
+            WHEN VALUES(device_model) IS NOT NULL AND VALUES(device_model) NOT IN ('iPhone', 'هاتف ذكي', '') THEN VALUES(device_model)
+            ELSE COALESCE(device_model, VALUES(device_model))
+          END,
           os = VALUES(os),
           browser = VALUES(browser),
           user_email = COALESCE(VALUES(user_email), user_email),
@@ -774,8 +777,18 @@ export async function getAdminAnalyticsOverview() {
           `SELECT path, COUNT(*) AS views FROM analytics_visits GROUP BY path ORDER BY views DESC LIMIT 10`
         ),
         queryRows<RowDataPacket>(
-          `SELECT id, visitor_id, path, country_code, country_name, device_type, device_model, os, browser, user_email, user_name, visited_at
-           FROM analytics_visits ORDER BY id DESC LIMIT 30`
+          `SELECT v.id, v.visitor_id, v.path, v.country_code, v.country_name, v.device_type,
+                  CASE
+                    WHEN v.device_model IS NOT NULL AND v.device_model NOT IN ('iPhone', 'هاتف ذكي', '') THEN v.device_model
+                    ELSE COALESCE(av.device_model, v.device_model)
+                  END AS device_model,
+                  v.os, v.browser,
+                  COALESCE(v.user_email, av.user_email) AS user_email,
+                  COALESCE(v.user_name, av.user_name) AS user_name,
+                  v.visited_at
+           FROM analytics_visits v
+           LEFT JOIN analytics_visitors av ON av.visitor_id = v.visitor_id
+           ORDER BY v.id DESC LIMIT 30`
         ),
       ]);
 
