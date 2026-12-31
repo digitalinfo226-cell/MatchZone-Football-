@@ -446,7 +446,7 @@ export function MobileNavigation() {
     <nav className="mobile-nav" aria-label="التنقل بالهاتف">
       <Link
         href="/"
-        className={`mobile-link ${location === '/' ? 'active' : ''}`}
+        className={`mobile-nav-item ${location === '/' ? 'active' : ''}`}
         data-testid="link-mobile-home"
       >
         <Home size={18} />
@@ -455,7 +455,7 @@ export function MobileNavigation() {
 
       <Link
         href="/live"
-        className={`mobile-link ${location === '/live' ? 'active' : ''}`}
+        className={`mobile-nav-item ${location === '/live' ? 'active' : ''}`}
         data-testid="link-mobile-live"
       >
         <Radio size={18} />
@@ -464,7 +464,7 @@ export function MobileNavigation() {
 
       <Link
         href="/matches"
-        className={`mobile-link ${location === '/matches' ? 'active' : ''}`}
+        className={`mobile-nav-item ${location === '/matches' ? 'active' : ''}`}
         data-testid="link-mobile-matches"
       >
         <CalendarDays size={18} />
@@ -473,7 +473,7 @@ export function MobileNavigation() {
 
       <Link
         href="/favorites"
-        className={`mobile-link ${location === '/favorites' ? 'active' : ''}`}
+        className={`mobile-nav-item ${location === '/favorites' ? 'active' : ''}`}
         data-testid="link-mobile-favorites"
       >
         <Heart size={18} />
@@ -482,7 +482,7 @@ export function MobileNavigation() {
 
       <Link
         href={user ? '/profile' : '/login'}
-        className={`mobile-link ${location === '/profile' || location === '/login' || location === '/register' ? 'active' : ''}`}
+        className={`mobile-nav-item ${location === '/profile' || location === '/login' || location === '/register' ? 'active' : ''}`}
         data-testid="link-mobile-profile"
       >
         {user ? (
