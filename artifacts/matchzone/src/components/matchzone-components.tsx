@@ -191,7 +191,11 @@ export function Header() {
     <header className="topbar">
       <div className="topbar-inner">
         <Link href="/" className="brand" data-testid="link-brand" onClick={closeBurger}>
-          <span className="brand-mark" />
+          <img
+            src="/app-logo-hd-192.png"
+            alt="MatchZone"
+            style={{ width: 32, height: 32, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }}
+          />
           MatchZone
         </Link>
 
@@ -280,7 +284,11 @@ export function Header() {
             <aside className="mobile-drawer-content" onClick={(e) => e.stopPropagation()}>
               <div className="mobile-drawer-header">
                 <Link href="/" className="brand" onClick={closeBurger}>
-                  <span className="brand-mark" />
+                  <img
+                    src="/app-logo-hd-192.png"
+                    alt="MatchZone"
+                    style={{ width: 32, height: 32, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }}
+                  />
                   MatchZone
                 </Link>
                 <button
@@ -520,9 +528,11 @@ export function Footer() {
         {/* Centered Brand */}
         <div className="footer-brand-center">
           <Link href="/" className="footer-logo">
-            <span className="logo-badge">
-              <span className="logo-icon-dot" />
-            </span>
+            <img
+              src="/app-logo-hd-192.png"
+              alt="MatchZone"
+              style={{ width: 32, height: 32, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }}
+            />
             <span className="footer-logo-text">MatchZone</span>
           </Link>
           <p className="footer-bio">

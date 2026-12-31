@@ -42,73 +42,12 @@ export function SplashScreen() {
           <div className="mz-splash-ripple mz-splash-ripple-3" />
 
           {/* Central Logo Box */}
-          <div className="mz-splash-logo-box">
-            <svg
-              className="mz-splash-logo-svg"
-              viewBox="0 0 64 64"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <defs>
-                <linearGradient id="splash-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#0a0f16" />
-                  <stop offset="100%" stopColor="#070a0f" />
-                </linearGradient>
-                <linearGradient id="splash-neon" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stopColor="#a3ff20" />
-                  <stop offset="100%" stopColor="#6beb00" />
-                </linearGradient>
-                <filter id="splash-drop-glow" x="-25%" y="-25%" width="150%" height="150%">
-                  <feGaussianBlur stdDeviation="2.5" result="blur" />
-                  <feMerge>
-                    <feMergeNode in="blur" />
-                    <feMergeNode in="SourceGraphic" />
-                  </feMerge>
-                </filter>
-              </defs>
-
-              {/* Pitch Card Background */}
-              <rect width="64" height="64" rx="16" fill="url(#splash-bg)" />
-              <rect
-                x="1"
-                y="1"
-                width="62"
-                height="62"
-                rx="15"
-                fill="none"
-                stroke="#223344"
-                strokeWidth="0.8"
-                strokeOpacity="0.4"
-              />
-
-              {/* Glowing Squircle & Target Core */}
-              <g filter="url(#splash-drop-glow)">
-                <rect
-                  x="13.5"
-                  y="13.5"
-                  width="37"
-                  height="37"
-                  rx="11.5"
-                  fill="none"
-                  stroke="url(#splash-neon)"
-                  strokeWidth="4.5"
-                />
-                <circle
-                  cx="32"
-                  cy="32"
-                  r="8.2"
-                  fill="none"
-                  stroke="url(#splash-neon)"
-                  strokeWidth="3.2"
-                />
-                <circle
-                  cx="32"
-                  cy="32"
-                  r="3.5"
-                  fill="#d4ff70"
-                />
-              </g>
-            </svg>
+          <div className="mz-splash-logo-box" style={{ overflow: 'hidden', padding: 0 }}>
+            <img
+              src="/app-logo-hd-192.png"
+              alt="MatchZone"
+              style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 20, display: 'block' }}
+            />
           </div>
         </div>
 
