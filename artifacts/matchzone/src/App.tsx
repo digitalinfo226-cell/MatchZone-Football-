@@ -4258,7 +4258,7 @@ function MatchDetailsPage() {
   const isPostponed = (match as any).isPostponed || match.minute === 'PST';
 
   // Status-aware tabs: for upcoming matches, show summary, pre-match stats, and predicted lineups
-  const tabs: { key: 'summary' | 'events' | 'lineups' | 'stats'; label: string }[] = isUpcoming
+  const tabs: { key: 'summary' | 'lineups' | 'stats'; label: string }[] = isUpcoming
     ? [
         { key: 'summary', label: 'نظرة عامة وموعد المباراة' },
         { key: 'stats', label: 'إحصائيات ما قبل المباراة' },
@@ -4266,8 +4266,7 @@ function MatchDetailsPage() {
       ]
     : [
         { key: 'summary', label: 'نظرة عامة' },
-        { key: 'events', label: 'شريط الأحداث' },
-        { key: 'stats', label: 'الإحصائيات' },
+        { key: 'stats', label: 'الأحداث والإحصائيات' },
         { key: 'lineups', label: 'التشكيلة الرسمية' },
       ];
 
@@ -4669,20 +4668,6 @@ function MatchDetailsPage() {
           </>
         )}
 
-        {activeTab === 'events' && (
-          <div className="info-card" style={{ gridColumn: '1 / -1' }}>
-            <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Target size={16} /> شريط أحداث المباراة
-            </h3>
-            <RealMatchEventTimeline
-              matchId={match.id}
-              homeName={match.homeName || match.home}
-              awayName={match.awayName || match.away}
-              rawDate={match.rawDate}
-            />
-          </div>
-        )}
-
         {activeTab === 'lineups' && (
           <div className="info-card" style={{ gridColumn: '1 / -1' }}>
             <h3>التشكيلات الرسمية المؤكدة</h3>
@@ -4696,30 +4681,46 @@ function MatchDetailsPage() {
         )}
 
         {activeTab === 'stats' && (
-          <div className="info-card" style={{ gridColumn: '1 / -1' }}>
-            <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Trophy size={18} className="text-amber-500" />
-              {isUpcoming ? 'إحصائيات وتحليل ما قبل المباراة' : 'إحصائيات اللقاء الكاملة'}
-            </h3>
-            {isUpcoming ? (
-              <PreMatchStatistics
-                matchId={match.id}
-                homeName={homeName}
-                awayName={awayName}
-                rawHomeName={match.homeName || match.home}
-                rawAwayName={match.awayName || match.away}
-                homeLogo={homeLogo}
-                awayLogo={awayLogo}
-                competitionName={compInfo.competitionName}
-              />
-            ) : (
-              <RealMatchStatistics
-                matchId={match.id}
-                homeName={match.homeName || match.home}
-                awayName={match.awayName || match.away}
-                rawDate={match.rawDate}
-              />
+          <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {!isUpcoming && (
+              <div className="info-card">
+                <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Target size={16} /> شريط أحداث المباراة
+                </h3>
+                <RealMatchEventTimeline
+                  matchId={match.id}
+                  homeName={match.homeName || match.home}
+                  awayName={match.awayName || match.away}
+                  rawDate={match.rawDate}
+                />
+              </div>
             )}
+
+            <div className="info-card">
+              <h3 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Trophy size={18} className="text-amber-500" />
+                {isUpcoming ? 'إحصائيات وتحليل ما قبل المباراة' : 'إحصائيات اللقاء الكاملة'}
+              </h3>
+              {isUpcoming ? (
+                <PreMatchStatistics
+                  matchId={match.id}
+                  homeName={homeName}
+                  awayName={awayName}
+                  rawHomeName={match.homeName || match.home}
+                  rawAwayName={match.awayName || match.away}
+                  homeLogo={homeLogo}
+                  awayLogo={awayLogo}
+                  competitionName={compInfo.competitionName}
+                />
+              ) : (
+                <RealMatchStatistics
+                  matchId={match.id}
+                  homeName={match.homeName || match.home}
+                  awayName={match.awayName || match.away}
+                  rawDate={match.rawDate}
+                />
+              )}
+            </div>
           </div>
         )}
       </div>
