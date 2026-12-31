@@ -351,6 +351,21 @@ export default function CompetitionProfileView({
           <button onClick={handleBack} className="mz-team-back-pill" data-testid="btn-comp-back">
             <ArrowRight size={14} /> العودة
           </button>
+
+          {profile?.competition.seasonLabel && (
+            <span
+              style={{
+                padding: '5px 11px',
+                borderRadius: 999,
+                fontSize: 11.5,
+                fontWeight: 700,
+                background: 'rgba(255,255,255,0.08)',
+                color: '#E2E8F0',
+              }}
+            >
+              موسم {profile.competition.seasonLabel}
+            </span>
+          )}
         </div>
 
         <div className="mz-team-banner-body">
