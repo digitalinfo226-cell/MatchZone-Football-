@@ -16,9 +16,12 @@ export interface VisitorRecord {
   countryName: string;
   city?: string;
   deviceType: DeviceType;
+  deviceModel?: string;
   os: string;
   browser: string;
   lastPath: string;
+  userEmail?: string | null;
+  userName?: string | null;
 }
 
 export interface RecentVisitEvent {
@@ -28,8 +31,11 @@ export interface RecentVisitEvent {
   countryCode: string;
   countryName: string;
   deviceType: DeviceType;
+  deviceModel?: string;
   os: string;
   browser: string;
+  userEmail?: string | null;
+  userName?: string | null;
   timestamp: string;
 }
 
@@ -155,8 +161,65 @@ function getArabicCountry(code: string, fallbackName?: string): string {
   return fallbackName || "غير محدد";
 }
 
-export function parseDeviceInfo(userAgentRaw?: string, screenWidth?: number): {
+function normalizeReadableDeviceModel(rawModel: string, uaRaw: string, os: string, deviceType: DeviceType): string {
+  const clean = (rawModel || "").trim();
+  const ua = uaRaw || "";
+
+  // 1. Check explicit model from UA-CH or Android UA
+  const candidate = clean || (() => {
+    const m = ua.match(/Android[^;)]*;\s*([^;)]+?)(?:\s+Build\/|[;)])/i);
+    const token = m?.[1]?.trim() || "";
+    if (!token || /^k$/i.test(token) || /^linux/i.test(token)) return "";
+    return token;
+  })();
+
+  if (candidate) {
+    const up = candidate.toUpperCase();
+    if (up.startsWith("SM-S92")) return `Samsung Galaxy S24 (${candidate})`;
+    if (up.startsWith("SM-S91")) return `Samsung Galaxy S23 (${candidate})`;
+    if (up.startsWith("SM-S90")) return `Samsung Galaxy S22 (${candidate})`;
+    if (up.startsWith("SM-A")) return `Samsung Galaxy A (${candidate})`;
+    if (up.startsWith("SM-G")) return `Samsung Galaxy (${candidate})`;
+    if (up.startsWith("SM-")) return `Samsung (${candidate})`;
+    if (up.includes("IPHONE")) return "iPhone";
+    if (up.includes("IPAD")) return "iPad";
+    if (up.startsWith("CPH")) return `OPPO (${candidate})`;
+    if (up.startsWith("RMX")) return `Realme (${candidate})`;
+    if (up.startsWith("M2") || up.startsWith("22") || up.startsWith("23") || up.startsWith("24")) {
+      return `Xiaomi / Redmi (${candidate})`;
+    }
+    if (up.startsWith("PIXEL")) return `Google ${candidate}`;
+    return candidate;
+  }
+
+  // 2. Fallback from User-Agent
+  const uaLow = ua.toLowerCase();
+  if (uaLow.includes("iphone")) return "iPhone";
+  if (uaLow.includes("ipad")) return "iPad";
+  if (uaLow.includes("ipod")) return "iPod";
+  if (uaLow.includes("samsung")) return "هاتف Samsung";
+  if (uaLow.includes("redmi")) return "هاتف Redmi";
+  if (uaLow.includes("xiaomi") || uaLow.includes("mi ")) return "هاتف Xiaomi";
+  if (uaLow.includes("huawei") || uaLow.includes("honor")) return "هاتف Huawei";
+  if (uaLow.includes("oppo")) return "هاتف OPPO";
+  if (uaLow.includes("realme")) return "هاتف Realme";
+  if (uaLow.includes("pixel")) return "Google Pixel";
+  if (uaLow.includes("infinix")) return "هاتف Infinix";
+  if (uaLow.includes("tecno")) return "هاتف Tecno";
+  if (uaLow.includes("android")) return "هاتف Android";
+  if (deviceType === "desktop") {
+    if (os === "Windows") return "حاسوب Windows";
+    if (os === "macOS") return "جهاز Mac";
+    if (os === "Linux") return "حاسوب Linux";
+    return "حاسوب PC";
+  }
+  if (deviceType === "tablet") return "جهاز لوحي (Tablet)";
+  return "هاتف ذكي";
+}
+
+export function parseDeviceInfo(userAgentRaw?: string, screenWidth?: number, clientDeviceModel?: string): {
   deviceType: DeviceType;
+  deviceModel: string;
   os: string;
   browser: string;
 } {
@@ -216,7 +279,8 @@ export function parseDeviceInfo(userAgentRaw?: string, screenWidth?: number): {
     else deviceType = "desktop";
   }
 
-  return { deviceType, os, browser };
+  const deviceModel = normalizeReadableDeviceModel(clientDeviceModel || "", userAgentRaw || "", os, deviceType);
+  return { deviceType, deviceModel, os, browser };
 }
 
 function extractClientIp(req: Request): string {
@@ -386,6 +450,9 @@ export async function recordPageVisit(
     screenWidth?: number;
     timezone?: string;
     heartbeatOnly?: boolean;
+    deviceModel?: string;
+    userEmail?: string;
+    userName?: string;
   }
 ) {
   const rawPath = (payload.path || "/").split("?")[0] || "/";
@@ -402,7 +469,7 @@ export async function recordPageVisit(
 
   const nowIso = new Date().toISOString();
   const todayKey = getTodayDateKey();
-  const device = parseDeviceInfo(ua, payload.screenWidth);
+  const device = parseDeviceInfo(ua, payload.screenWidth, payload.deviceModel);
   const visitorId =
     (payload.visitorId && payload.visitorId.trim().slice(0, 80)) ||
     `ip-${extractClientIp(req) || "anon"}`;
@@ -413,12 +480,18 @@ export async function recordPageVisit(
       ? { countryCode: existing.countryCode, countryName: existing.countryName, city: existing.city }
       : await resolveRequestCountry(req, payload.timezone);
 
+  const cleanEmail = payload.userEmail?.trim() || existing?.userEmail || null;
+  const cleanName = payload.userName?.trim() || existing?.userName || null;
+
   if (existing) {
     existing.lastSeenAt = nowIso;
     existing.lastPath = rawPath;
     existing.deviceType = device.deviceType;
+    existing.deviceModel = device.deviceModel;
     existing.os = device.os;
     existing.browser = device.browser;
+    existing.userEmail = cleanEmail;
+    existing.userName = cleanName;
     if (!payload.heartbeatOnly) {
       existing.visitsCount += 1;
     }
@@ -432,9 +505,12 @@ export async function recordPageVisit(
       countryName: geo.countryName,
       city: geo.city,
       deviceType: device.deviceType,
+      deviceModel: device.deviceModel,
       os: device.os,
       browser: device.browser,
       lastPath: rawPath,
+      userEmail: cleanEmail,
+      userName: cleanName,
     };
   }
 
@@ -457,8 +533,11 @@ export async function recordPageVisit(
       countryCode: geo.countryCode,
       countryName: geo.countryName,
       deviceType: device.deviceType,
+      deviceModel: device.deviceModel,
       os: device.os,
       browser: device.browser,
+      userEmail: cleanEmail,
+      userName: cleanName,
       timestamp: nowIso,
     });
     if (store.recentVisits.length > MAX_RECENT_VISITS) {

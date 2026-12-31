@@ -53,6 +53,9 @@ router.post(
       screenWidth?: number;
       timezone?: string;
       heartbeatOnly?: boolean;
+      deviceModel?: string;
+      userEmail?: string;
+      userName?: string;
     };
 
     const result = await recordPageVisit(req, {
@@ -61,6 +64,9 @@ router.post(
       screenWidth: typeof body.screenWidth === "number" ? body.screenWidth : undefined,
       timezone: typeof body.timezone === "string" ? body.timezone : undefined,
       heartbeatOnly: Boolean(body.heartbeatOnly),
+      deviceModel: typeof body.deviceModel === "string" ? body.deviceModel.slice(0, 120) : undefined,
+      userEmail: typeof body.userEmail === "string" ? body.userEmail.slice(0, 160) : undefined,
+      userName: typeof body.userName === "string" ? body.userName.slice(0, 120) : undefined,
     });
 
     res.json({ ok: true, ...result });

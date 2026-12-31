@@ -93,13 +93,13 @@ function formatPageLabelAr(pagePath: string): string {
   return pagePath;
 }
 
-function DeviceBadge({ deviceType, os, browser }: { deviceType: DeviceType; os?: string; browser?: string }) {
+function DeviceBadge({ deviceType, deviceModel, os, browser }: { deviceType: DeviceType; deviceModel?: string; os?: string; browser?: string }) {
   const meta =
     deviceType === 'mobile'
-      ? { label: 'هاتف', icon: Smartphone, cls: 'is-mobile' }
+      ? { label: deviceModel || 'هاتف', icon: Smartphone, cls: 'is-mobile' }
       : deviceType === 'tablet'
-        ? { label: 'تابلت', icon: Tablet, cls: 'is-tablet' }
-        : { label: 'حاسوب PC', icon: Monitor, cls: 'is-desktop' };
+        ? { label: deviceModel || 'تابلت', icon: Tablet, cls: 'is-tablet' }
+        : { label: deviceModel || 'حاسوب PC', icon: Monitor, cls: 'is-desktop' };
   const Icon = meta.icon;
 
   return (
@@ -1185,20 +1185,40 @@ export function AdminDashboardPage({ initialTab = 'overview' }: { initialTab?: A
                       <table className="mz-admin-table">
                         <thead>
                           <tr>
+                            <th>الزائر / Gmail</th>
                             <th>الدولة</th>
-                            <th>الجهاز</th>
+                            <th>الهاتف / الجهاز</th>
                             <th>الصفحة</th>
                             <th>الوقت</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {(data?.recentVisits || []).slice(0, 15).map((v) => (
+                          {(data?.recentVisits || []).slice(0, 30).map((v) => (
                             <tr key={v.id}>
+                              <td>
+                                {v.userEmail ? (
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                                    <span className="mz-admin-gmail-pill" style={{ width: 'fit-content' }}>
+                                      <Mail size={11} /> {v.userEmail}
+                                    </span>
+                                    {v.userName && (
+                                      <span className="mz-admin-submeta">{v.userName}</span>
+                                    )}
+                                  </div>
+                                ) : (
+                                  <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                                    <span style={{ fontWeight: 700, fontSize: 12.5, color: '#e2e8f0' }}>
+                                      {v.deviceModel || (v.deviceType === 'mobile' ? 'هاتف غير مسجل' : 'زائر غير مسجل')}
+                                    </span>
+                                    <span className="mz-admin-submeta">غير مسجل بـ Gmail</span>
+                                  </div>
+                                )}
+                              </td>
                               <td>
                                 <CountryFlag code={v.countryCode} name={v.countryName} />
                               </td>
                               <td>
-                                <DeviceBadge deviceType={v.deviceType} os={v.os} browser={v.browser} />
+                                <DeviceBadge deviceType={v.deviceType} deviceModel={v.deviceModel} os={v.os} browser={v.browser} />
                               </td>
                               <td>
                                 <span className="mz-admin-path-pill" title={v.path}>

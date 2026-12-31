@@ -6188,8 +6188,27 @@ function ScrollToTop() {
   return null;
 }
 
+let cachedClientDeviceModel: string | null = null;
+async function detectClientDeviceModel(): Promise<string | undefined> {
+  if (cachedClientDeviceModel) return cachedClientDeviceModel;
+  try {
+    const uaData = (navigator as any).userAgentData;
+    if (uaData && typeof uaData.getHighEntropyValues === 'function') {
+      const hints = await uaData.getHighEntropyValues(['model']);
+      if (hints?.model && String(hints.model).trim()) {
+        cachedClientDeviceModel = String(hints.model).trim();
+        return cachedClientDeviceModel;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return undefined;
+}
+
 function AnalyticsTracker() {
   const [location] = useLocation();
+  const { user } = useAuth();
   const lastTrackedRef = useRef<{ path: string; ts: number }>({ path: '', ts: 0 });
 
   const getVisitorId = useCallback(() => {
@@ -6222,13 +6241,18 @@ function AnalyticsTracker() {
       tz = undefined;
     }
 
-    trackSiteVisit({
-      visitorId: getVisitorId(),
-      path: location,
-      screenWidth: window.innerWidth,
-      timezone: tz,
+    void detectClientDeviceModel().then((deviceModel) => {
+      trackSiteVisit({
+        visitorId: getVisitorId(),
+        path: location,
+        screenWidth: window.innerWidth,
+        timezone: tz,
+        deviceModel,
+        userEmail: user?.email || null,
+        userName: user?.displayName || null,
+      });
     });
-  }, [location, getVisitorId]);
+  }, [location, getVisitorId, user?.email, user?.displayName]);
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -6241,17 +6265,22 @@ function AnalyticsTracker() {
       } catch {
         tz = undefined;
       }
-      trackSiteVisit({
-        visitorId: getVisitorId(),
-        path: currentPath,
-        screenWidth: window.innerWidth,
-        timezone: tz,
-        heartbeatOnly: true,
+      void detectClientDeviceModel().then((deviceModel) => {
+        trackSiteVisit({
+          visitorId: getVisitorId(),
+          path: currentPath,
+          screenWidth: window.innerWidth,
+          timezone: tz,
+          heartbeatOnly: true,
+          deviceModel,
+          userEmail: user?.email || null,
+          userName: user?.displayName || null,
+        });
       });
     }, 120_000);
 
     return () => clearInterval(interval);
-  }, [getVisitorId]);
+  }, [getVisitorId, user?.email, user?.displayName]);
 
   return null;
 }

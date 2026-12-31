@@ -2387,8 +2387,11 @@ export interface RecentVisitEvent {
   countryCode: string;
   countryName: string;
   deviceType: DeviceType;
+  deviceModel?: string;
   os: string;
   browser: string;
+  userEmail?: string | null;
+  userName?: string | null;
   timestamp: string;
 }
 
@@ -2438,6 +2441,9 @@ export function trackSiteVisit(payload: {
   screenWidth?: number;
   timezone?: string;
   heartbeatOnly?: boolean;
+  deviceModel?: string;
+  userEmail?: string | null;
+  userName?: string | null;
 }) {
   try {
     void fetch(`${API_BASE}/analytics/track`, {
