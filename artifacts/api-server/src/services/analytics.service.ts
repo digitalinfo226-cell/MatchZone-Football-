@@ -2,6 +2,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Request } from "express";
+import type { RowDataPacket } from "mysql2/promise";
+import { execute, isDatabaseConnected, pool, queryRows } from "../database/mysql";
 import { listAllUsers } from "../models/user.model";
 import { logger } from "../lib/logger";
 
@@ -438,6 +440,54 @@ function scheduleSave() {
 // Initialize on import
 loadStoreFromDisk();
 
+let analyticsTablesReady = false;
+
+async function ensureAnalyticsDbReady(): Promise<boolean> {
+  if (analyticsTablesReady) return true;
+  if (!isDatabaseConnected) return false;
+  try {
+    await pool.query(`CREATE TABLE IF NOT EXISTS analytics_visitors (
+      visitor_id VARCHAR(100) NOT NULL PRIMARY KEY,
+      first_seen_at VARCHAR(40) NOT NULL,
+      last_seen_at VARCHAR(40) NOT NULL,
+      visits_count INT NOT NULL DEFAULT 1,
+      country_code VARCHAR(10) NOT NULL DEFAULT 'MA',
+      country_name VARCHAR(100) NOT NULL DEFAULT 'المغرب',
+      city VARCHAR(100) NULL,
+      device_type VARCHAR(20) NOT NULL DEFAULT 'desktop',
+      device_model VARCHAR(140) NULL,
+      os VARCHAR(60) NOT NULL DEFAULT 'غير معروف',
+      browser VARCHAR(60) NOT NULL DEFAULT 'متصفح آخر',
+      last_path VARCHAR(255) NOT NULL DEFAULT '/',
+      user_email VARCHAR(255) NULL,
+      user_name VARCHAR(140) NULL,
+      INDEX idx_av_last_seen (last_seen_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    await pool.query(`CREATE TABLE IF NOT EXISTS analytics_visits (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      visitor_id VARCHAR(100) NOT NULL,
+      path VARCHAR(255) NOT NULL DEFAULT '/',
+      country_code VARCHAR(10) NOT NULL DEFAULT 'MA',
+      country_name VARCHAR(100) NOT NULL DEFAULT 'المغرب',
+      device_type VARCHAR(20) NOT NULL DEFAULT 'desktop',
+      device_model VARCHAR(140) NULL,
+      os VARCHAR(60) NOT NULL DEFAULT 'غير معروف',
+      browser VARCHAR(60) NOT NULL DEFAULT 'متصفح آخر',
+      user_email VARCHAR(255) NULL,
+      user_name VARCHAR(140) NULL,
+      visited_at VARCHAR(40) NOT NULL,
+      date_key VARCHAR(12) NOT NULL,
+      INDEX idx_avis_date (date_key),
+      INDEX idx_avis_path (path)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`);
+    analyticsTablesReady = true;
+    return true;
+  } catch (err) {
+    logger.warn({ err }, "ensureAnalyticsDbReady failed");
+    return false;
+  }
+}
+
 function getTodayDateKey(): string {
   return new Date().toISOString().slice(0, 10);
 }
@@ -546,6 +596,73 @@ export async function recordPageVisit(
   }
 
   scheduleSave();
+
+  // Persist to shared TiDB/MySQL so all serverless instances see the exact same analytics
+  if (await ensureAnalyticsDbReady()) {
+    try {
+      const incrementVisits = payload.heartbeatOnly ? 0 : 1;
+      await execute(
+        `INSERT INTO analytics_visitors (
+          visitor_id, first_seen_at, last_seen_at, visits_count,
+          country_code, country_name, city, device_type, device_model,
+          os, browser, last_path, user_email, user_name
+        ) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+          last_seen_at = VALUES(last_seen_at),
+          last_path = VALUES(last_path),
+          device_type = VALUES(device_type),
+          device_model = COALESCE(VALUES(device_model), device_model),
+          os = VALUES(os),
+          browser = VALUES(browser),
+          user_email = COALESCE(VALUES(user_email), user_email),
+          user_name = COALESCE(VALUES(user_name), user_name),
+          visits_count = visits_count + ?`,
+        [
+          visitorId,
+          nowIso,
+          nowIso,
+          geo.countryCode,
+          geo.countryName,
+          geo.city || null,
+          device.deviceType,
+          device.deviceModel,
+          device.os,
+          device.browser,
+          rawPath.slice(0, 255),
+          cleanEmail,
+          cleanName,
+          incrementVisits,
+        ]
+      );
+
+      if (!payload.heartbeatOnly) {
+        await execute(
+          `INSERT INTO analytics_visits (
+            visitor_id, path, country_code, country_name,
+            device_type, device_model, os, browser,
+            user_email, user_name, visited_at, date_key
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            visitorId,
+            rawPath.slice(0, 255),
+            geo.countryCode,
+            geo.countryName,
+            device.deviceType,
+            device.deviceModel,
+            device.os,
+            device.browser,
+            cleanEmail,
+            cleanName,
+            nowIso,
+            todayKey,
+          ]
+        );
+      }
+    } catch (err) {
+      logger.warn({ err }, "Failed to persist analytics visit to DB");
+    }
+  }
+
   return { tracked: true };
 }
 
@@ -614,16 +731,106 @@ export async function recordUserAuthEvent(
 export async function getAdminAnalyticsOverview() {
   const nowMs = Date.now();
   const todayKey = getTodayDateKey();
-  const allVisitors = Object.values(store.visitors);
+
+  let allVisitors: VisitorRecord[] = Object.values(store.visitors);
+  let totalPageViews = store.totalPageViews;
+  let todayVisitors = store.daily[todayKey]?.uniqueVisitorIds.length ?? 0;
+  let todayPageViews = store.daily[todayKey]?.pageViews ?? 0;
+  let recentVisitsOut: RecentVisitEvent[] = store.recentVisits.slice(0, 30);
+  let topPagesOut: Array<{ path: string; views: number }> = [];
+  let dailyTrendOut: Array<{ date: string; visitors: number; pageViews: number }> = [];
+
+  const dbReady = await ensureAnalyticsDbReady();
+  if (dbReady) {
+    try {
+      const sevenDaysAgoKey = new Date(nowMs - 6 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const [visitorRows, totalViewsRows, dailyRows, topPageRows, recentRows] = await Promise.all([
+        queryRows<RowDataPacket>(
+          `SELECT visitor_id, first_seen_at, last_seen_at, visits_count, country_code, country_name, city, device_type, device_model, os, browser, last_path, user_email, user_name
+           FROM analytics_visitors ORDER BY last_seen_at DESC LIMIT 5000`
+        ),
+        queryRows<RowDataPacket>(`SELECT COUNT(*) AS cnt FROM analytics_visits`),
+        queryRows<RowDataPacket>(
+          `SELECT date_key, COUNT(*) AS page_views, COUNT(DISTINCT visitor_id) AS unique_visitors
+           FROM analytics_visits WHERE date_key >= ? GROUP BY date_key`,
+          [sevenDaysAgoKey]
+        ),
+        queryRows<RowDataPacket>(
+          `SELECT path, COUNT(*) AS views FROM analytics_visits GROUP BY path ORDER BY views DESC LIMIT 10`
+        ),
+        queryRows<RowDataPacket>(
+          `SELECT id, visitor_id, path, country_code, country_name, device_type, device_model, os, browser, user_email, user_name, visited_at
+           FROM analytics_visits ORDER BY id DESC LIMIT 30`
+        ),
+      ]);
+
+      allVisitors = visitorRows.map((r) => ({
+        visitorId: String(r.visitor_id),
+        firstSeenAt: String(r.first_seen_at),
+        lastSeenAt: String(r.last_seen_at),
+        visitsCount: Number(r.visits_count || 1),
+        countryCode: String(r.country_code || "MA"),
+        countryName: String(r.country_name || "المغرب"),
+        city: r.city ? String(r.city) : undefined,
+        deviceType: (r.device_type as DeviceType) || "desktop",
+        deviceModel: r.device_model ? String(r.device_model) : undefined,
+        os: String(r.os || "غير معروف"),
+        browser: String(r.browser || "متصفح آخر"),
+        lastPath: String(r.last_path || "/"),
+        userEmail: r.user_email ? String(r.user_email) : null,
+        userName: r.user_name ? String(r.user_name) : null,
+      }));
+
+      totalPageViews = Number(totalViewsRows[0]?.cnt || 0);
+
+      const dailyMap = new Map<string, { visitors: number; pageViews: number }>();
+      for (const dr of dailyRows) {
+        dailyMap.set(String(dr.date_key), {
+          visitors: Number(dr.unique_visitors || 0),
+          pageViews: Number(dr.page_views || 0),
+        });
+      }
+      todayVisitors = dailyMap.get(todayKey)?.visitors ?? 0;
+      todayPageViews = dailyMap.get(todayKey)?.pageViews ?? 0;
+
+      for (let i = 6; i >= 0; i--) {
+        const key = new Date(nowMs - i * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+        const entry = dailyMap.get(key);
+        dailyTrendOut.push({
+          date: key,
+          visitors: entry ? entry.visitors : 0,
+          pageViews: entry ? entry.pageViews : 0,
+        });
+      }
+
+      topPagesOut = topPageRows.map((p) => ({
+        path: String(p.path || "/"),
+        views: Number(p.views || 0),
+      }));
+
+      recentVisitsOut = recentRows.map((r) => ({
+        id: String(r.id),
+        visitorId: String(r.visitor_id),
+        path: String(r.path || "/"),
+        countryCode: String(r.country_code || "MA"),
+        countryName: String(r.country_name || "المغرب"),
+        deviceType: (r.device_type as DeviceType) || "desktop",
+        deviceModel: r.device_model ? String(r.device_model) : undefined,
+        os: String(r.os || "غير معروف"),
+        browser: String(r.browser || "متصفح آخر"),
+        userEmail: r.user_email ? String(r.user_email) : null,
+        userName: r.user_name ? String(r.user_name) : null,
+        timestamp: String(r.visited_at),
+      }));
+    } catch (err) {
+      logger.warn({ err }, "Failed to read analytics from DB; using in-memory fallback");
+    }
+  }
 
   // Active online users in last 5 minutes
   const onlineNow = allVisitors.filter(
     (v) => nowMs - new Date(v.lastSeenAt).getTime() <= ONLINE_WINDOW_MS
   ).length;
-
-  const todayStat = store.daily[todayKey];
-  const todayVisitors = todayStat ? todayStat.uniqueVisitorIds.length : 0;
-  const todayPageViews = todayStat ? todayStat.pageViews : 0;
 
   // Device breakdown
   const devices: Record<DeviceType, number> = { mobile: 0, desktop: 0, tablet: 0 };
@@ -661,24 +868,26 @@ export async function getAdminAnalyticsOverview() {
     .map(([name, count]) => ({ name, count }))
     .sort((a, b) => b.count - a.count);
 
-  // Last 7 days chart
-  const dailyTrend: Array<{ date: string; visitors: number; pageViews: number }> = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(nowMs - i * 24 * 60 * 60 * 1000);
-    const key = d.toISOString().slice(0, 10);
-    const entry = store.daily[key];
-    dailyTrend.push({
-      date: key,
-      visitors: entry ? entry.uniqueVisitorIds.length : 0,
-      pageViews: entry ? entry.pageViews : 0,
-    });
+  // Fallback daily trend & top pages if DB wasn't ready
+  if (dailyTrendOut.length === 0) {
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(nowMs - i * 24 * 60 * 60 * 1000);
+      const key = d.toISOString().slice(0, 10);
+      const entry = store.daily[key];
+      dailyTrendOut.push({
+        date: key,
+        visitors: entry ? entry.uniqueVisitorIds.length : 0,
+        pageViews: entry ? entry.pageViews : 0,
+      });
+    }
   }
 
-  // Top visited pages
-  const topPages = Object.entries(store.pageCounts)
-    .map(([p, views]) => ({ path: p, views }))
-    .sort((a, b) => b.views - a.views)
-    .slice(0, 10);
+  if (topPagesOut.length === 0) {
+    topPagesOut = Object.entries(store.pageCounts)
+      .map(([p, views]) => ({ path: p, views }))
+      .sort((a, b) => b.views - a.views)
+      .slice(0, 10);
+  }
 
   // Merge tracked accounts + DB users (so any user already in MySQL also appears!)
   const mergedAccounts = new Map<string, TrackedUserAccount>();
@@ -726,7 +935,7 @@ export async function getAdminAnalyticsOverview() {
   return {
     summary: {
       totalVisitors: allVisitors.length,
-      totalPageViews: store.totalPageViews,
+      totalPageViews,
       onlineNow,
       todayVisitors,
       todayPageViews,
@@ -739,9 +948,9 @@ export async function getAdminAnalyticsOverview() {
     operatingSystems,
     browsers,
     countries,
-    dailyTrend,
-    topPages,
-    recentVisits: store.recentVisits.slice(0, 30),
+    dailyTrend: dailyTrendOut,
+    topPages: topPagesOut,
+    recentVisits: recentVisitsOut,
     accounts: accountsList,
   };
 }

@@ -198,6 +198,40 @@ const schemaStatements = [
     INDEX idx_match_archives_date (match_date),
     INDEX idx_match_archives_teams (home_key, away_key, match_date)
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS analytics_visitors (
+    visitor_id VARCHAR(100) NOT NULL PRIMARY KEY,
+    first_seen_at VARCHAR(40) NOT NULL,
+    last_seen_at VARCHAR(40) NOT NULL,
+    visits_count INT NOT NULL DEFAULT 1,
+    country_code VARCHAR(10) NOT NULL DEFAULT 'MA',
+    country_name VARCHAR(100) NOT NULL DEFAULT 'المغرب',
+    city VARCHAR(100) NULL,
+    device_type VARCHAR(20) NOT NULL DEFAULT 'desktop',
+    device_model VARCHAR(140) NULL,
+    os VARCHAR(60) NOT NULL DEFAULT 'غير معروف',
+    browser VARCHAR(60) NOT NULL DEFAULT 'متصفح آخر',
+    last_path VARCHAR(255) NOT NULL DEFAULT '/',
+    user_email VARCHAR(255) NULL,
+    user_name VARCHAR(140) NULL,
+    INDEX idx_av_last_seen (last_seen_at)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
+  `CREATE TABLE IF NOT EXISTS analytics_visits (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    visitor_id VARCHAR(100) NOT NULL,
+    path VARCHAR(255) NOT NULL DEFAULT '/',
+    country_code VARCHAR(10) NOT NULL DEFAULT 'MA',
+    country_name VARCHAR(100) NOT NULL DEFAULT 'المغرب',
+    device_type VARCHAR(20) NOT NULL DEFAULT 'desktop',
+    device_model VARCHAR(140) NULL,
+    os VARCHAR(60) NOT NULL DEFAULT 'غير معروف',
+    browser VARCHAR(60) NOT NULL DEFAULT 'متصفح آخر',
+    user_email VARCHAR(255) NULL,
+    user_name VARCHAR(140) NULL,
+    visited_at VARCHAR(40) NOT NULL,
+    date_key VARCHAR(12) NOT NULL,
+    INDEX idx_avis_date (date_key),
+    INDEX idx_avis_path (path)
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`,
 ];
 
 export let isDatabaseConnected = false;
