@@ -191,12 +191,12 @@ export function Header() {
     <header className="topbar">
       <div className="topbar-inner">
         <Link href="/" className="brand" data-testid="link-brand" onClick={closeBurger}>
-          <img
-            src="/app-logo-192.png"
-            alt="MatchZone"
-            style={{ width: 32, height: 32, borderRadius: 9, objectFit: 'cover', flexShrink: 0 }}
-          />
           MatchZone
+          <img
+            src="/app-logo-transparent.png"
+            alt="MatchZone"
+            style={{ width: 44, height: 44, objectFit: 'contain', flexShrink: 0 }}
+          />
         </Link>
 
         {/* Desktop Navigation */}
@@ -284,12 +284,12 @@ export function Header() {
             <aside className="mobile-drawer-content" onClick={(e) => e.stopPropagation()}>
               <div className="mobile-drawer-header">
                 <Link href="/" className="brand" onClick={closeBurger}>
-                  <img
-                    src="/app-logo-192.png"
-                    alt="MatchZone"
-                    style={{ width: 30, height: 30, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }}
-                  />
                   MatchZone
+                  <img
+                    src="/app-logo-transparent.png"
+                    alt="MatchZone"
+                    style={{ width: 40, height: 40, objectFit: 'contain', flexShrink: 0 }}
+                  />
                 </Link>
                 <button
                   onClick={closeBurger}
