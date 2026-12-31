@@ -2708,17 +2708,44 @@ function NewsPage() {
 
       {/* Category Filter Chips & Search Bar */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', margin: '24px 0 20px', flexWrap: 'wrap', gap: 14 }}>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          {categories.map((c) => (
-            <button
-              key={c.slug}
-              className={`filter-chip ${selectedCategory === c.slug ? 'active' : ''}`}
-              onClick={() => setSelectedCategory(c.slug)}
-              data-testid={`btn-filter-news-${c.slug}`}
-            >
-              {c.label}
-            </button>
-          ))}
+        <div style={{ position: 'relative', minWidth: 240, maxWidth: '100%' }}>
+          <select
+            aria-label="تصنيف الأخبار"
+            data-testid="select-news-category"
+            value={selectedCategory}
+            onChange={(e) => setSelectedCategory(e.target.value)}
+            style={{
+              width: '100%',
+              appearance: 'none',
+              WebkitAppearance: 'none',
+              padding: '10px 14px 10px 38px',
+              borderRadius: 12,
+              background: 'hsl(var(--card))',
+              color: 'hsl(var(--foreground))',
+              border: '1px solid hsl(var(--border))',
+              fontSize: 14,
+              fontWeight: 700,
+              cursor: 'pointer',
+              outline: 'none',
+            }}
+          >
+            {categories.map((c) => (
+              <option key={c.slug} value={c.slug}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown
+            size={16}
+            style={{
+              position: 'absolute',
+              left: 12,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              pointerEvents: 'none',
+              color: 'hsl(var(--muted-foreground))',
+            }}
+          />
         </div>
 
         <div style={{ width: '100%', maxWidth: 300 }}>
