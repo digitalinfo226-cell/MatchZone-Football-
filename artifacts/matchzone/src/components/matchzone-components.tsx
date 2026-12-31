@@ -540,7 +540,14 @@ export function Footer() {
           <Link href="/competitions?focus=94">الدوري البرتغالي</Link>
         </nav>
 
-        {/* Store Download Badges (Google Play, App Store & Direct Android APK) */}
+        {/* Store Download Badges (Google Play, App Store & Direct Android APK) - hidden inside installed mobile app/PWA */}
+        {!(
+          typeof window !== 'undefined' &&
+          (window.matchMedia?.('(display-mode: standalone)').matches ||
+            (window.navigator as any)?.standalone === true ||
+            /; wv\)/i.test(window.navigator?.userAgent || '') ||
+            /MatchZoneApp/i.test(window.navigator?.userAgent || ''))
+        ) && (
         <div className="footer-store-badges" dir="ltr" aria-label="تحميل تطبيق MatchZone">
           <a
             href={apkDownloadUrl}
@@ -594,6 +601,7 @@ export function Footer() {
             </span>
           </a>
         </div>
+        )}
 
         {/* Centered Copyright */}
         <div className="footer-bottom-centered">

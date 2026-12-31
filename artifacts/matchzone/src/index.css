@@ -6164,13 +6164,9 @@ html:not(.dark) .footer-copyright {
   .footer-links-3col a {
     font-size: 12.5px;
   }
-
-  .footer-store-badges {
-    display: none !important;
-  }
 }
 
-@media (max-width: 768px) {
+@media all and (display-mode: standalone) {
   .footer-store-badges {
     display: none !important;
   }
