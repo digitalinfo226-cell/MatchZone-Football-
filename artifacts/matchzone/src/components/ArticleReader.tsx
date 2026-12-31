@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Calendar, Clock, ExternalLink, Share2, Tag, ShieldCheck } from 'lucide-react';
+import { ArrowRight, Share2, Tag } from 'lucide-react';
 import { Link } from 'wouter';
 import type { LiveNewsArticle } from '../lib/api';
 
@@ -162,29 +162,6 @@ export function ArticleReader({ article, onBack, isModal = false }: ArticleReade
             {article.title}
           </h1>
 
-          {/* 3. Source • Date • Reading time */}
-          <div className="article-reader-meta">
-            {/* Real Source from API */}
-            <div className="article-source-item" data-testid="article-source">
-              <ShieldCheck size={16} className="article-source-icon" />
-              <span className="article-source-label">المصدر:</span>
-              <strong className="article-source-name">{sourceName}</strong>
-            </div>
-
-            <span className="article-meta-bullet">•</span>
-
-            <div className="article-meta-item">
-              <Calendar size={14} />
-              <span>{formattedDate}</span>
-            </div>
-
-            <span className="article-meta-bullet">•</span>
-
-            <div className="article-meta-item">
-              <Clock size={14} />
-              <span>{article.readTime || '3 دقائق قراءة'}</span>
-            </div>
-          </div>
         </header>
 
         {/* Clear Separator 1 */}
@@ -237,20 +214,6 @@ export function ArticleReader({ article, onBack, isModal = false }: ArticleReade
               </div>
             )}
 
-            {article.sourceUrl && article.sourceUrl !== '#' && (
-              <div className="article-source-attribution">
-                <a
-                  href={article.sourceUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="article-external-link"
-                  data-testid="link-article-original-source"
-                >
-                  <ExternalLink size={15} />
-                  <span>زيارة المصدر الأصلي ({sourceName})</span>
-                </a>
-              </div>
-            )}
           </footer>
         </div>
       </div>
