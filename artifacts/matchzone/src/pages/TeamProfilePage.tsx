@@ -17,7 +17,7 @@ import {
   User,
   Users,
 } from 'lucide-react';
-import { loadTeamProfile, type TeamPlayerProfile, type TeamProfileData, type TeamScheduleMatchItem } from '@/lib/api';
+import { loadTeamProfile, parseFavoriteKey, saveFavoriteEntityMeta, type TeamPlayerProfile, type TeamProfileData, type TeamScheduleMatchItem } from '@/lib/api';
 import { getArabicCompetitionName, getArabicTeamName } from '@/lib/arabic-helpers';
 import { useFavorites } from '@/lib/app-state';
 import { resolveTeamLogo } from '@/lib/competitions-map';
@@ -214,7 +214,8 @@ export default function TeamProfilePage() {
   const recentMatches = dedupeScheduleList(profile.recentMatches || []);
   const displayLogo = resolveTeamLogo(team.arabicName || team.name, team.logo, team.id);
   const accent = team.color && /^#[0-9a-f]{3,6}$/i.test(team.color) ? team.color : '#10b981';
-  const teamFavKey = `team:${team.id}`;
+  const rawTeamKey = `team:${team.id || team.arabicName || team.name}`;
+  const teamFavKey = `team:${parseFavoriteKey(rawTeamKey).entityId}`;
   const isFav = favorites.includes(teamFavKey);
 
   const topAssists = [...squad]
@@ -426,7 +427,15 @@ export default function TeamProfilePage() {
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 10 }}>
             <button
               className={`mz-team-follow-btn ${isFav ? 'is-following' : ''}`}
-              onClick={() => toggleFavorite(teamFavKey)}
+              onClick={() => {
+                saveFavoriteEntityMeta('team', {
+                  id: String(parseFavoriteKey(teamFavKey).entityId),
+                  name: team.arabicName || team.name,
+                  logo: displayLogo,
+                  league: team.leagueId,
+                });
+                toggleFavorite(teamFavKey);
+              }}
               data-testid="btn-team-follow"
             >
               <Star size={15} fill={isFav ? 'currentColor' : 'none'} />

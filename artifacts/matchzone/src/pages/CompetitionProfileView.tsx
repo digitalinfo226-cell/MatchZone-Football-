@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import {
   loadCompetitionProfile,
+  parseFavoriteKey,
+  saveFavoriteEntityMeta,
   type CompetitionLeaderItem,
   type CompetitionMatchItem,
   type CompetitionProfileData,
@@ -116,7 +118,7 @@ export default function CompetitionProfileView({
     return [...profile.liveMatches, ...profile.upcomingMatches.slice(0, 12), ...profile.recentMatches.slice(0, 15)];
   }, [profile, matchFilter]);
 
-  const compFavKey = `comp:${competitionId}`;
+  const compFavKey = `comp:${parseFavoriteKey(`comp:${competitionId}`).entityId}`;
   const isFav = favorites.includes(compFavKey);
 
   const handleBack = () => {
@@ -410,7 +412,15 @@ export default function CompetitionProfileView({
 
           <button
             className={`mz-team-follow-btn ${isFav ? 'is-following' : ''}`}
-            onClick={() => toggleFavorite(compFavKey)}
+            onClick={() => {
+              saveFavoriteEntityMeta('comp', {
+                id: String(parseFavoriteKey(compFavKey).entityId),
+                name: compInfo.competitionName,
+                logo: compInfo.competitionLogo || undefined,
+                country: compInfo.competitionCountry,
+              });
+              toggleFavorite(compFavKey);
+            }}
             data-testid="btn-comp-follow"
           >
             <Star size={15} fill={isFav ? 'currentColor' : 'none'} />

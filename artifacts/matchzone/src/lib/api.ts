@@ -2066,22 +2066,80 @@ export async function updateCurrentUser(data: { displayName?: string; avatarUrl?
   });
 }
 
-export async function loadFavoriteMatchIds() {
-  const { favorites } = await request<{ favorites: ApiFavorite[] }>('/favorites?entityType=match');
-  return favorites.map((favorite) => String(favorite.entity_id));
+export interface SavedFavoriteEntityMeta {
+  id: string;
+  name: string;
+  logo?: string;
+  league?: string;
+  country?: string;
 }
 
-export async function addFavoriteMatch(matchId: string) {
-  await request('/favorites', {
-    method: 'POST',
-    body: JSON.stringify({ entityType: 'match', entityId: Number(matchId) }),
+function stablePositiveIntId(raw: string): number {
+  const num = Number(raw);
+  if (Number.isInteger(num) && num > 0) return num;
+  let hash = 5381;
+  for (let i = 0; i < raw.length; i++) {
+    hash = ((hash << 5) + hash + raw.charCodeAt(i)) >>> 0;
+  }
+  return (hash % 899999999) + 100000000;
+}
+
+export function parseFavoriteKey(favKey: string): {
+  entityType: 'match' | 'team' | 'competition';
+  entityId: number;
+} {
+  if (favKey.startsWith('comp:')) {
+    return { entityType: 'competition', entityId: stablePositiveIntId(favKey.slice(5)) };
+  }
+  if (favKey.startsWith('team:')) {
+    return { entityType: 'team', entityId: stablePositiveIntId(favKey.slice(5)) };
+  }
+  return { entityType: 'match', entityId: stablePositiveIntId(favKey) };
+}
+
+export function saveFavoriteEntityMeta(kind: 'team' | 'comp', meta: SavedFavoriteEntityMeta) {
+  try {
+    const key = kind === 'team' ? 'mz_fav_teams_meta' : 'mz_fav_comps_meta';
+    const cur = JSON.parse(window.localStorage.getItem(key) || '{}') as Record<string, SavedFavoriteEntityMeta>;
+    const numKey = String(stablePositiveIntId(meta.id));
+    cur[meta.id] = meta;
+    cur[numKey] = { ...meta, id: numKey };
+    window.localStorage.setItem(key, JSON.stringify(cur));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getFavoriteEntityMetaMap(kind: 'team' | 'comp'): Record<string, SavedFavoriteEntityMeta> {
+  try {
+    const key = kind === 'team' ? 'mz_fav_teams_meta' : 'mz_fav_comps_meta';
+    return JSON.parse(window.localStorage.getItem(key) || '{}') as Record<string, SavedFavoriteEntityMeta>;
+  } catch {
+    return {};
+  }
+}
+
+export async function loadFavoriteMatchIds() {
+  const { favorites } = await request<{ favorites: ApiFavorite[] }>('/favorites');
+  return favorites.map((favorite) => {
+    if (favorite.entity_type === 'competition') return `comp:${favorite.entity_id}`;
+    if (favorite.entity_type === 'team') return `team:${favorite.entity_id}`;
+    return String(favorite.entity_id);
   });
 }
 
-export async function removeFavoriteMatch(matchId: string) {
+export async function addFavoriteMatch(favKey: string) {
+  const { entityType, entityId } = parseFavoriteKey(favKey);
   await request('/favorites', {
+    method: 'POST',
+    body: JSON.stringify({ entityType, entityId }),
+  });
+}
+
+export async function removeFavoriteMatch(favKey: string) {
+  const { entityType, entityId } = parseFavoriteKey(favKey);
+  await request(`/favorites/${entityType}/${entityId}`, {
     method: 'DELETE',
-    body: JSON.stringify({ entityType: 'match', entityId: Number(matchId) }),
   });
 }
 

@@ -108,6 +108,7 @@ import {
   getMoroccoDaysList,
   isMatchToday,
   trackSiteVisit,
+  getFavoriteEntityMetaMap,
 } from '@/lib/api';
 import {
   getArabicCompetitionName,
@@ -4890,11 +4891,18 @@ function WatchPage() {
 function FavoritesPage() {
   const { matches, competitions } = useMatchZoneData();
   const { favorites, toggleFavorite } = useFavorites();
+  const [, setLocation] = useLocation();
   const saved = matches.filter((match) => favorites.includes(match.id));
   const savedCompIds = favorites
     .filter((f) => f.startsWith('comp:'))
     .map((f) => f.slice(5))
     .filter(Boolean);
+  const savedTeamIds = favorites
+    .filter((f) => f.startsWith('team:'))
+    .map((f) => f.slice(5))
+    .filter(Boolean);
+  const savedTeamsMeta = getFavoriteEntityMetaMap('team');
+  const savedCompsMeta = getFavoriteEntityMetaMap('comp');
 
   return (
     <div className="page-frame">
@@ -4910,27 +4918,89 @@ function FavoritesPage() {
             {savedCompIds.map((cid) => {
               const found = competitions.find((c) => String(c.id) === cid);
               const sc = SUPPORTED_COMPETITIONS.find((c) => String(c.id) === cid);
+              const meta = savedCompsMeta[cid];
               const compObj: Competition = found || {
                 id: cid,
-                name: sc?.arabicName || sc?.name || cid,
-                short: (sc?.slug || cid).slice(0, 3).toUpperCase(),
-                country: sc?.country || '',
+                name: meta?.name || sc?.arabicName || sc?.name || cid,
+                short: (sc?.slug || meta?.name || cid).slice(0, 3).toUpperCase(),
+                country: meta?.country || sc?.country || '',
                 matches: 0,
                 accent: '#10b981',
-                logoUrl: `https://media.api-sports.io/football/leagues/${cid}.png`,
+                logoUrl: meta?.logo || `https://media.api-sports.io/football/leagues/${cid}.png`,
               };
               return <CompetitionCard key={cid} competition={compObj} />;
             })}
           </div>
         </div>
       )}
-      {saved.length ? (
-        <div className="match-grid" style={{ marginTop: 30 }}>
-          {saved.map((match) => (
-            <MatchCard key={match.id} match={match} favorite onFavorite={toggleFavorite} />
-          ))}
+      {savedTeamIds.length > 0 && (
+        <div style={{ marginTop: 26 }}>
+          <h3 style={{ fontSize: 16, fontWeight: 800, marginBottom: 12 }}>الفرق والمنتخبات المتابَعة</h3>
+          <div className="competition-grid">
+            {savedTeamIds.map((tid) => {
+              const meta = savedTeamsMeta[tid];
+              const teamName = meta?.name || `فريق #${tid}`;
+              const teamLogo = resolveTeamLogo(teamName, meta?.logo, tid);
+              return (
+                <div
+                  key={tid}
+                  className="competition-card"
+                  style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
+                  onClick={() =>
+                    setLocation(
+                      buildTeamProfileUrl({
+                        name: teamName,
+                        id: tid,
+                        league: meta?.league,
+                        logo: teamLogo,
+                      })
+                    )
+                  }
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                    <img
+                      src={teamLogo}
+                      alt={teamName}
+                      style={{ width: 40, height: 40, objectFit: 'contain', flexShrink: 0 }}
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).src = resolveTeamLogo(teamName);
+                      }}
+                    />
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 800, fontSize: 14.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {teamName}
+                      </div>
+                      <div style={{ fontSize: 11.5, color: 'hsl(var(--muted-foreground))' }}>اضغط لعرض الملف والإحصائيات</div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    style={{ padding: '6px 10px', flexShrink: 0 }}
+                    title="إلغاء المتابعة"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleFavorite(`team:${tid}`);
+                    }}
+                  >
+                    <Star size={14} fill="#10b981" color="#10b981" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         </div>
-      ) : savedCompIds.length === 0 ? (
+      )}
+      {saved.length ? (
+        <div style={{ marginTop: 26 }}>
+          <h3 style={{ fontSize: 16, fontWeight: 800, marginBottom: 12 }}>المباريات المفضلة</h3>
+          <div className="match-grid">
+            {saved.map((match) => (
+              <MatchCard key={match.id} match={match} favorite onFavorite={toggleFavorite} />
+            ))}
+          </div>
+        </div>
+      ) : savedCompIds.length === 0 && savedTeamIds.length === 0 ? (
         <div style={{ marginTop: 28 }}>
           <EmptyState
             icon={<Heart size={19} />}
