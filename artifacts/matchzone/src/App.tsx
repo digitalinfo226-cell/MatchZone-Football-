@@ -825,7 +825,6 @@ function Home() {
               <Link href="/live" className="btn btn-primary mz-hero-cta-live" data-testid="link-hero-watch-live">
                 <Radio size={15} />
                 <span>شاهد المباشر الآن</span>
-                {live.length > 0 && <span className="mz-cta-count">{live.length}</span>}
               </Link>
               <Link href="/matches" className="btn btn-secondary mz-hero-cta-schedule" data-testid="link-hero-explore">
                 <CalendarDays size={15} />
