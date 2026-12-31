@@ -192,9 +192,9 @@ export function Header() {
       <div className="topbar-inner">
         <Link href="/" className="brand" data-testid="link-brand" onClick={closeBurger}>
           <img
-            src="/app-logo-hd-192.png"
+            src="/app-logo-192.png"
             alt="MatchZone"
-            style={{ width: 32, height: 32, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }}
+            style={{ width: 32, height: 32, borderRadius: 9, objectFit: 'cover', flexShrink: 0 }}
           />
           MatchZone
         </Link>
@@ -285,9 +285,9 @@ export function Header() {
               <div className="mobile-drawer-header">
                 <Link href="/" className="brand" onClick={closeBurger}>
                   <img
-                    src="/app-logo-hd-192.png"
+                    src="/app-logo-192.png"
                     alt="MatchZone"
-                    style={{ width: 32, height: 32, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }}
+                    style={{ width: 30, height: 30, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }}
                   />
                   MatchZone
                 </Link>
@@ -529,9 +529,9 @@ export function Footer() {
         <div className="footer-brand-center">
           <Link href="/" className="footer-logo">
             <img
-              src="/app-logo-hd-192.png"
+              src="/app-logo-192.png"
               alt="MatchZone"
-              style={{ width: 32, height: 32, borderRadius: 8, objectFit: 'cover', flexShrink: 0 }}
+              style={{ width: 34, height: 34, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }}
             />
             <span className="footer-logo-text">MatchZone</span>
           </Link>

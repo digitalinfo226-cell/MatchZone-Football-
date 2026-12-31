@@ -44,9 +44,9 @@ export function SplashScreen() {
           {/* Central Logo Box */}
           <div className="mz-splash-logo-box" style={{ overflow: 'hidden', padding: 0 }}>
             <img
-              src="/app-logo-hd-192.png"
+              src="/app-logo-192.png"
               alt="MatchZone"
-              style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 20, display: 'block' }}
+              style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: 20 }}
             />
           </div>
         </div>
