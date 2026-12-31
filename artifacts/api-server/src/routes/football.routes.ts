@@ -1296,7 +1296,9 @@ export function normalizeFixtureLeague(fixture: ApiFootballFixture): void {
   if (
     rawName.includes("botola") ||
     rawName.includes("المغربي") ||
-    (rawName.includes("البطولة") && !rawName.includes("العربية") && !rawName.includes("أوروبا")) ||
+    rawName.includes("البطولة الاحترافية") ||
+    rawName.includes("البطولة الوطنية") ||
+    rawName.includes("إنوي") ||
     fixture.league.id === 200
   ) {
     fixture.league.name = "البطولة الوطنية الاحترافية";
