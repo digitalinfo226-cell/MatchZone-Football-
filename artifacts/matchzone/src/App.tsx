@@ -6189,9 +6189,77 @@ function ScrollToTop() {
 }
 
 let cachedClientDeviceModel: string | null = null;
+function detectIphoneModelFromScreen(): string {
+  const w = Math.min(window.screen?.width || 0, window.screen?.height || 0);
+  const h = Math.max(window.screen?.width || 0, window.screen?.height || 0);
+  const dpr = Math.round(window.devicePixelRatio || 1);
+
+  let gpu = '';
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+    if (gl) {
+      const dbg = (gl as WebGLRenderingContext).getExtension('WEBGL_debug_renderer_info');
+      if (dbg) {
+        gpu = String((gl as WebGLRenderingContext).getParameter(dbg.UNMASKED_RENDERER_WEBGL) || '');
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  if (w === 440 && h === 956 && dpr === 3) return 'iPhone 16 Pro Max';
+  if (w === 402 && h === 874 && dpr === 3) return 'iPhone 16 Pro';
+  if (w === 430 && h === 932 && dpr === 3) {
+    if (gpu.includes('A18')) return 'iPhone 16 Plus';
+    if (gpu.includes('A17')) return 'iPhone 15 Pro Max';
+    if (gpu.includes('A16')) return 'iPhone 14 Pro Max / 15 Plus';
+    return 'iPhone 14 Pro Max / 15 Pro Max';
+  }
+  if (w === 393 && h === 852 && dpr === 3) {
+    if (gpu.includes('A18')) return 'iPhone 16';
+    if (gpu.includes('A17')) return 'iPhone 15 Pro';
+    if (gpu.includes('A16')) return 'iPhone 14 Pro / 15';
+    return 'iPhone 14 Pro / 15 / 16';
+  }
+  if (w === 428 && h === 926 && dpr === 3) {
+    if (gpu.includes('A15')) return 'iPhone 13 Pro Max / 14 Plus';
+    if (gpu.includes('A14')) return 'iPhone 12 Pro Max';
+    return 'iPhone 12 / 13 Pro Max';
+  }
+  if (w === 390 && h === 844 && dpr === 3) {
+    if (gpu.includes('A15')) return 'iPhone 13 / 13 Pro / 14';
+    if (gpu.includes('A14')) return 'iPhone 12 / 12 Pro';
+    return 'iPhone 12 / 13 / 14';
+  }
+  if (w === 414 && h === 896 && dpr === 3) {
+    if (gpu.includes('A13')) return 'iPhone 11 Pro Max';
+    if (gpu.includes('A12')) return 'iPhone XS Max';
+    return 'iPhone 11 Pro Max / XS Max';
+  }
+  if (w === 414 && h === 896 && dpr === 2) {
+    if (gpu.includes('A13')) return 'iPhone 11';
+    if (gpu.includes('A12')) return 'iPhone XR';
+    return 'iPhone 11 / XR';
+  }
+  if (w === 375 && h === 812 && dpr === 3) {
+    if (gpu.includes('A13')) return 'iPhone 11 Pro';
+    if (gpu.includes('A12')) return 'iPhone XS';
+    return 'iPhone 11 Pro / XS / X';
+  }
+  if (w === 360 && h === 780 && dpr === 3) return 'iPhone 12 / 13 mini';
+  if (w === 375 && h === 667 && dpr === 2) return 'iPhone SE / 8';
+  if (w === 414 && h === 736 && dpr === 3) return 'iPhone 8 Plus';
+  return 'iPhone';
+}
+
 async function detectClientDeviceModel(): Promise<string | undefined> {
   if (cachedClientDeviceModel) return cachedClientDeviceModel;
   try {
+    if (/iPhone/i.test(navigator.userAgent)) {
+      cachedClientDeviceModel = detectIphoneModelFromScreen();
+      return cachedClientDeviceModel;
+    }
     const uaData = (navigator as any).userAgentData;
     if (uaData && typeof uaData.getHighEntropyValues === 'function') {
       const hints = await uaData.getHighEntropyValues(['model']);

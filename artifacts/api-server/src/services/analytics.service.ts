@@ -177,14 +177,29 @@ function normalizeReadableDeviceModel(rawModel: string, uaRaw: string, os: strin
 
   if (candidate) {
     const up = candidate.toUpperCase();
-    if (up.startsWith("SM-S92")) return `Samsung Galaxy S24 (${candidate})`;
-    if (up.startsWith("SM-S91")) return `Samsung Galaxy S23 (${candidate})`;
-    if (up.startsWith("SM-S90")) return `Samsung Galaxy S22 (${candidate})`;
+    if (up.startsWith("IPHONE") || up.startsWith("IPAD")) return candidate;
+    if (up.startsWith("SM-S928")) return `Samsung Galaxy S24 Ultra`;
+    if (up.startsWith("SM-S926")) return `Samsung Galaxy S24+`;
+    if (up.startsWith("SM-S921")) return `Samsung Galaxy S24`;
+    if (up.startsWith("SM-S918")) return `Samsung Galaxy S23 Ultra`;
+    if (up.startsWith("SM-S916")) return `Samsung Galaxy S23+`;
+    if (up.startsWith("SM-S911")) return `Samsung Galaxy S23`;
+    if (up.startsWith("SM-S908")) return `Samsung Galaxy S22 Ultra`;
+    if (up.startsWith("SM-A556")) return `Samsung Galaxy A55`;
+    if (up.startsWith("SM-A546")) return `Samsung Galaxy A54`;
+    if (up.startsWith("SM-A356")) return `Samsung Galaxy A35`;
+    if (up.startsWith("SM-A346")) return `Samsung Galaxy A34`;
+    if (up.startsWith("SM-A256")) return `Samsung Galaxy A25`;
+    if (up.startsWith("SM-A155") || up.startsWith("SM-A156")) return `Samsung Galaxy A15`;
     if (up.startsWith("SM-A")) return `Samsung Galaxy A (${candidate})`;
+    if (up.startsWith("SM-S")) return `Samsung Galaxy S (${candidate})`;
     if (up.startsWith("SM-G")) return `Samsung Galaxy (${candidate})`;
     if (up.startsWith("SM-")) return `Samsung (${candidate})`;
-    if (up.includes("IPHONE")) return "iPhone";
-    if (up.includes("IPAD")) return "iPad";
+    if (up.startsWith("2312DRA50")) return `Xiaomi Redmi Note 13 Pro`;
+    if (up.startsWith("23090RA98")) return `Xiaomi Redmi Note 13 Pro+`;
+    if (up.startsWith("23129RAA4")) return `Xiaomi Redmi Note 13`;
+    if (up.startsWith("22101316")) return `Xiaomi Redmi Note 12 Pro`;
+    if (up.startsWith("23021RAA")) return `Xiaomi Redmi Note 12`;
     if (up.startsWith("CPH")) return `OPPO (${candidate})`;
     if (up.startsWith("RMX")) return `Realme (${candidate})`;
     if (up.startsWith("M2") || up.startsWith("22") || up.startsWith("23") || up.startsWith("24")) {
