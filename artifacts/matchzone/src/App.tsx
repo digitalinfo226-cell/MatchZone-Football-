@@ -628,12 +628,13 @@ function classifyHomeNewsTopic(article: LiveNewsArticle): { key: Exclude<HomeNew
 }
 
 function Home() {
-  const { matches, error, refresh } = useMatchZoneData();
+  const { matches, loading, error, refresh } = useMatchZoneData();
   const [, setLocation] = useLocation();
   const [newsArticles, setNewsArticles] = useState<LiveNewsArticle[]>([]);
   const [loadingNews, setLoadingNews] = useState(true);
   const [showAllNews, setShowAllNews] = useState(false);
   const [tomorrowMatches, setTomorrowMatches] = useState<Match[]>([]);
+  const [loadingTomorrow, setLoadingTomorrow] = useState(true);
   const [spotlightIdx, setSpotlightIdx] = useState(0);
   const [spotlightPaused, setSpotlightPaused] = useState(false);
 
@@ -652,6 +653,9 @@ function Home() {
       })
       .catch(() => {
         if (isMounted) setTomorrowMatches([]);
+      })
+      .finally(() => {
+        if (isMounted) setLoadingTomorrow(false);
       });
     return () => {
       isMounted = false;
@@ -697,10 +701,14 @@ function Home() {
     [allUniqueMatches, live]
   );
 
-  // Rank top 5 real marquee matches ONLY from: Live now + Today's upcoming + Tomorrow's upcoming (never finished)
+  // Rank top 5 marquee matches: prefer Live + Today's upcoming + Tomorrow's upcoming, fallback to all available matches
   const spotlightMatches = useMemo(() => {
     const activeTomorrow = tomorrowMatches.filter((m) => m.status === 'upcoming');
-    const pool = deduplicateMatchesList([...live, ...upcomingMatches, ...activeTomorrow]);
+    const primaryPool = deduplicateMatchesList([...live, ...upcomingMatches, ...activeTomorrow]);
+    const pool =
+      primaryPool.length > 0
+        ? primaryPool
+        : deduplicateMatchesList([...allUniqueMatches, ...tomorrowMatches]);
     if (pool.length === 0) return [];
 
     const scoreMatch = (m: Match) => {
@@ -1038,16 +1046,12 @@ function Home() {
                   )}
                 </div>
               </div>
-            ) : (
-              <div className="mz-spotlight-card mz-spotlight-placeholder">
-                <Trophy size={32} style={{ color: '#22C55E', marginBottom: 10 }} />
-                <b>مرحباً بك في MatchZone</b>
-                <p>أهم قمم اليوم ستظهر هنا تلقائياً فور تحديث جدول المباريات.</p>
-                <Link href="/competitions" className="mz-spotlight-cta">
-                  <span>تصفح البطولات والدوريات</span>
-                </Link>
+            ) : loading || loadingTomorrow ? (
+              <div className="mz-spotlight-card mz-spotlight-placeholder" aria-busy="true">
+                <div className="w-8 h-8 rounded-full border-2 border-emerald-500/30 border-t-emerald-500 animate-spin mb-3" />
+                <p style={{ margin: 0, fontSize: 13 }}>جاري تحميل أبرز المباريات...</p>
               </div>
-            )}
+            ) : null}
           </div>
         </div>
       </section>
