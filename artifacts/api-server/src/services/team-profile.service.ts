@@ -788,11 +788,6 @@ export async function getComprehensiveTeamProfile(params: {
     }
   }
 
-  const points = recordStats.get("points") ?? wins * 3 + draws;
-  const winRate = played > 0 ? Math.round((wins / played) * 100) : 0;
-  const avgGoalsFor = played > 0 ? Number((goalsFor / played).toFixed(2)) : 0;
-  const avgGoalsAgainst = played > 0 ? Number((goalsAgainst / played).toFixed(2)) : 0;
-
   const totalAssists = squad.reduce((acc, p) => acc + p.assists, 0);
   const totalShots = squad.reduce((acc, p) => acc + p.shots, 0);
   const shotsOnTarget = squad.reduce((acc, p) => acc + p.shotsOnTarget, 0);

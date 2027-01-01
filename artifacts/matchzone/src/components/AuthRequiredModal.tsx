@@ -1,6 +1,6 @@
 import React from 'react';
 import { useLocation } from 'wouter';
-import { X, Star, Lock, UserPlus, LogIn } from 'lucide-react';
+import { X, Star, UserPlus, LogIn } from 'lucide-react';
 import { useAuth, useFavorites } from '@/lib/app-state';
 
 function GoogleIcon() {
@@ -28,7 +28,7 @@ function GoogleIcon() {
 
 export function AuthRequiredModal() {
   const { showAuthModal, setShowAuthModal } = useFavorites();
-  const { signInWithGoogle } = useAuth();
+  useAuth();
   const [, setLocation] = useLocation();
 
   if (!showAuthModal) return null;

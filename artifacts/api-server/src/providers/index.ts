@@ -3,9 +3,7 @@ export * from "./sportsrc.provider";
 export * from "./matchora.provider";
 
 import type { LiveStreamProvider } from "./live-stream-provider.interface";
-import { SportSrcProvider } from "./sportsrc.provider";
 import { MatchoraProvider } from "./matchora.provider";
-import { env } from "../config/env";
 
 /**
  * Registry of active live stream providers.

@@ -8,16 +8,13 @@ import {
   getFixtureLineups,
   getFixtureStatistics,
   getLeagueStandings as getApiFootballLeagueStandings,
-  ApiFootballError,
   type ApiFootballFixture,
 } from "../services/api-football.service";
 import {
   getFootballDataLiveFixtures,
   getFootballDataFixturesByDate,
-  getFootballDataRecentMatches,
   getFootballDataMatchById,
   getFootballDataStandings,
-  FootballDataError,
 } from "../services/football-data.service";
 import {
   getMatchoraLiveFixtures,
@@ -45,7 +42,7 @@ import {
   getMenaMatchEvents,
   getKoooraMatchStandingsContext,
 } from "../services/mena-schedule.service";
-import { SUPPORTED_COMPETITIONS, ACTIVE_COMPETITION_IDS } from "../config/competitions.config";
+import { SUPPORTED_COMPETITIONS } from "../config/competitions.config";
 import { resolveTeamBadge } from "../services/team-logos";
 import { env } from "../config/env";
 import { asyncHandler } from "../utils/async-handler";
@@ -61,23 +58,6 @@ import { getComprehensiveTeamProfile } from "../services/team-profile.service";
 import { getComprehensiveCompetitionProfile } from "../services/competition-profile.service";
 
 const router = Router();
-
-/**
- * Helper error handler for Football calls
- */
-function handleFootballError(err: any, res: Response) {
-  if (err instanceof ApiFootballError || err instanceof FootballDataError) {
-    res.status(err.status).json({
-      error: err.message,
-      code: err.code,
-    });
-    return;
-  }
-  res.status(500).json({
-    error: err.message || "Unable to fetch football data.",
-    code: "INTERNAL_ERROR",
-  });
-}
 
 // Allowed Major Competitions:
 // 1. Big 5 Leagues (Premier League, La Liga, Serie A, Bundesliga, Ligue 1)

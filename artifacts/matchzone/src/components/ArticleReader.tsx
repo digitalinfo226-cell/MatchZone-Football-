@@ -51,25 +51,6 @@ export function ArticleReader({ article, onBack, isModal = false }: ArticleReade
     }
   };
 
-  const formattedDate = React.useMemo(() => {
-    if (!article.pubDate) return article.timeAgo || 'اليوم';
-    try {
-      const d = new Date(article.pubDate);
-      if (isNaN(d.getTime())) return article.timeAgo || 'اليوم';
-      return new Intl.DateTimeFormat('ar-SA', {
-        year: 'numeric',
-        month: 'long',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      }).format(d);
-    } catch {
-      return article.timeAgo || 'اليوم';
-    }
-  }, [article.pubDate, article.timeAgo]);
-
-  const sourceName = article.source?.trim() || 'المصدر الرياضي المعتمد';
-
   // Deduplicate and prepare normal reading paragraphs without repetition or awkward callout boxes
   const readingParagraphs = React.useMemo(() => {
     const cleanList: string[] = [];

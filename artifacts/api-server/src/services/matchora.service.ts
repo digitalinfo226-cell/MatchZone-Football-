@@ -1,8 +1,7 @@
 import { logger } from "../lib/logger";
 import { getFixtureById, type ApiFootballFixture } from "./api-football.service";
 import { resolveTeamBadge } from "./team-logos";
-import { resolveMatchBroadcaster } from "./broadcaster";
-import type { MatchContext, LiveSource } from "../providers/live-stream-provider.interface";
+import type { MatchContext } from "../providers/live-stream-provider.interface";
 
 export interface MatchoraChannel {
   id: string;
@@ -184,7 +183,6 @@ export function isValidMatchoraEmbedUrl(url: any): boolean {
 
 class MatchoraService {
   private static readonly BASE_URL = "https://matchora.pro/api/v1";
-  private static readonly FALLBACK_BASE_URL = "https://matchora.to/api/v1";
   private static readonly TIMEOUT_MS = 10000;
 
   // TTL cache configurations

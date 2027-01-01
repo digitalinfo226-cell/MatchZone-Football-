@@ -1,4 +1,3 @@
-import { env } from "../config/env";
 import { getActiveStreamsForMatch } from "../models/stream.model";
 import { logger } from "../lib/logger";
 import {
@@ -9,7 +8,6 @@ import {
 } from "../providers";
 import { getFixtureById } from "./api-football.service";
 import { matchoraService } from "./matchora.service";
-import { resolveMatchBroadcaster } from "./broadcaster";
 import { getMatchCommentator } from "./commentators.service";
 import { getMenaMatchChannelHint } from "./mena-schedule.service";
 
@@ -347,20 +345,6 @@ export interface LiveSourcesResponse {
  * Supported variables:
  *   {matchId}  → API-Football fixture ID (number)
  *   {home}     → home team name (URL-encoded)
- *   {away}     → away team name (URL-encoded)
- *   {league}   → league/competition name (URL-encoded)
- */
-function resolveServerUrl(
-  template: string,
-  vars: { matchId: number; home?: string; away?: string; league?: string }
-): string {
-  return template
-    .replace(/\{matchId\}/gi, String(vars.matchId))
-    .replace(/\{home\}/gi, encodeURIComponent(vars.home || ""))
-    .replace(/\{away\}/gi, encodeURIComponent(vars.away || ""))
-    .replace(/\{league\}/gi, encodeURIComponent(vars.league || ""));
-}
-
 /**
  * Normalizes stream type into one of 'embed' | 'hls' | 'dash'
  */

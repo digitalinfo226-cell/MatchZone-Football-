@@ -30,14 +30,6 @@ import { buildTeamProfileUrl } from '@/pages/TeamProfilePage';
 type CompTab = 'info' | 'news' | 'matches' | 'standings' | 'best';
 type MatchFilter = 'all' | 'live' | 'upcoming' | 'finished';
 
-const COMP_TAB_LABELS: Record<CompTab, string> = {
-  info: 'معلومات',
-  news: 'الأخبار',
-  matches: 'المباريات',
-  standings: 'ترتيب',
-  best: 'أفضل اللاعبين',
-};
-
 export interface CompetitionProfileViewProps {
   competitionId: string;
   competitionName?: string;

@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
-import { Radio, RefreshCw, AlertCircle, Tv, Play, CheckCircle2, ShieldAlert, ChevronDown, ChevronUp } from 'lucide-react';
+import { RefreshCw, AlertCircle, Tv, Play, CheckCircle2, ChevronDown, ChevronUp } from 'lucide-react';
 import { loadLiveSources, type LiveSource, type MatchChannelItem } from '../lib/api';
 import { IframePlayer } from './IframePlayer';
 import { HlsPlayer } from './HlsPlayer';

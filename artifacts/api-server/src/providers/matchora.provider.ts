@@ -39,7 +39,6 @@ export class MatchoraProvider implements LiveStreamProvider {
     }
 
     // Single source fallback
-    const fallbackIsBein = false;
     return [{
       id: `matchora-${res.eventId || match.fixtureId}-main`,
       name: "بث مباشر (المصدر الرئيسي)",

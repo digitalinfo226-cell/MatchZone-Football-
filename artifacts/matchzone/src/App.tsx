@@ -9,31 +9,25 @@ import {
   CircleAlert,
   Clock,
   Heart,
-  Info,
   KeyRound,
   LockKeyhole,
   Mail,
   Play,
   Radio,
   RefreshCw,
-  Shield,
   Target,
   Trophy,
   UserRound,
-  Users,
   Zap,
   Star,
   Newspaper,
   Flame,
   BookOpen,
-  Share2,
   Eye,
   EyeOff,
   Search,
   X as CloseIcon,
-  ArrowLeft,
   ArrowRight,
-  ExternalLink,
   Tv,
   MapPin,
   Mic,
@@ -53,12 +47,9 @@ import {
   LiveMatchCard,
   LoadingSkeleton,
   MatchCard,
-  TeamCard,
   Toast,
   useFavorites,
 } from '@/components/matchzone-components';
-import { HlsPlayer } from '@/components/HlsPlayer';
-import { IframePlayer } from '@/components/IframePlayer';
 import { LiveSources } from '@/components/LiveSources';
 import { AuthRequiredModal } from '@/components/AuthRequiredModal';
 import { ArticleReader, cacheArticleForNavigation, getCachedArticle } from '@/components/ArticleReader';
@@ -72,7 +63,6 @@ import {
   parseMatchGoalScorers,
   type TeamFormResult,
   type H2HResult,
-  type FormMatchItem,
 } from '@/lib/match-details-helpers';
 import { AdminDashboardPage } from '@/pages/AdminDashboardPage';
 import TeamProfilePage, { buildTeamProfileUrl } from '@/pages/TeamProfilePage';
@@ -80,20 +70,14 @@ import CompetitionProfileView from '@/pages/CompetitionProfileView';
 import { SplashScreen } from '@/components/SplashScreen';
 import { SUPPORTED_COMPETITIONS } from '@/lib/competitions.config';
 import {
-  loadCompetitionStandings,
   loadMatchStandings,
-  loadCompetitionMatches,
   loadRealMatchEvents,
   loadRealMatchLineups,
   loadRealMatchStatistics,
   loadMatchFormAndH2H,
-  loadAuthorizedStream,
-  loadLiveSources,
-  loadRealMatchDetails,
   loadMatchDetailsWithFallback,
   loadMatchCommentator,
   loadFixturesByDate,
-  normalizeApiFootballFixture,
   formatMatchMinute,
   loadLiveFootballNews,
   loadSingleNewsArticle,
@@ -101,18 +85,13 @@ import {
   type ApiMatchEvent,
   type ApiMatchLineup,
   type ApiMatchStatistic,
-  type AuthorizedStream,
   type StandingEntry,
-  type StreamServer,
   getMoroccoDateOnly,
   getMoroccoDaysList,
-  isMatchToday,
   trackSiteVisit,
   getFavoriteEntityMetaMap,
 } from '@/lib/api';
 import {
-  getArabicCompetitionName,
-  getArabicCountryName,
   getArabicRound,
   getArabicTeamName,
 } from '@/lib/arabic-helpers';
@@ -162,22 +141,6 @@ function ErrorBanner({ message, onRetry }: { message: string; onRetry: () => voi
 // NEWS DATA & REUSABLE COMPONENTS
 // ============================================================
 
-interface FootballNewsItem {
-  id: string;
-  title: string;
-  category: string;
-  categorySlug: 'champions' | 'premier' | 'laliga' | 'transfers' | 'international';
-  excerpt: string;
-  content: string[];
-  imageUrl: string;
-  timeAgo: string;
-  readTime: string;
-  isBreaking?: boolean;
-  isFeatured?: boolean;
-  tags: string[];
-}
-
-const FOOTBALL_NEWS_DATA: FootballNewsItem[] = [];
 
 function NewsCardItem({
   article,
@@ -1309,23 +1272,9 @@ function LivePage() {
   );
 }
 
-const ARABIC_DAYS = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-const ARABIC_MONTHS = [
-  'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
-  'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
-];
-
-function isSameDay(d1: Date, d2: Date): boolean {
-  return (
-    d1.getFullYear() === d2.getFullYear() &&
-    d1.getMonth() === d2.getMonth() &&
-    d1.getDate() === d2.getDate()
-  );
-}
 
 function MatchesPage() {
   const { matches, teams, loading, error, refresh } = useMatchZoneData();
-  const { favorites, toggleFavorite } = useFavorites();
   const [, setLocation] = useLocation();
   const [activeStatus, setActiveStatus] = useState('All');
   const [selectedDate, setSelectedDate] = useState<string>(() => getMoroccoDateOnly(new Date()));
@@ -1824,545 +1773,9 @@ function MatchesPage() {
   );
 }
 
-function StandingsTable({
-  competitionId,
-  competitionName,
-}: {
-  competitionId: string;
-  competitionName?: string;
-}) {
-  const [standings, setStandings] = useState<StandingEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedGroup, setSelectedGroup] = useState<string | null>(null);
-  // Default to compact view on mobile (< 768px), full on desktop
-  const [viewMode, setViewMode] = useState<'compact' | 'full'>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 768 ? 'compact' : 'full'
-  );
-
-  useEffect(() => {
-    setLoading(true);
-    loadCompetitionStandings(competitionId, competitionName).then((data) => {
-      setStandings(data);
-      if (data.length > 0 && data[0].groupName) {
-        setSelectedGroup(data[0].groupName);
-      } else {
-        setSelectedGroup(null);
-      }
-      setLoading(false);
-    });
-  }, [competitionId, competitionName]);
-
-  const groups = useMemo(() => {
-    const map = new Map<string, StandingEntry[]>();
-    for (const s of standings) {
-      if (s.groupName) {
-        if (!map.has(s.groupName)) map.set(s.groupName, []);
-        map.get(s.groupName)!.push(s);
-      }
-    }
-    return Array.from(map.entries());
-  }, [standings]);
-
-  if (loading) {
-    return (
-      <div className="standings-loading-wrap" style={{ padding: '24px 0' }}>
-        <LoadingSkeleton rows={6} />
-      </div>
-    );
-  }
-
-  const isFriendly = competitionName?.includes('ودية') || competitionId === '10';
-
-  if (!standings.length) {
-    return (
-      <div style={{ padding: '24px 0', textAlign: 'center' }}>
-        <p style={{ color: 'hsl(var(--muted-foreground))', fontSize: 14 }}>
-          {isFriendly
-            ? 'المباريات الودية لا تتضمن جدول ترتيب أو نقاط.'
-            : 'جدول الترتيب غير متاح لهذه البطولة حالياً.'}
-        </p>
-      </div>
-    );
-  }
-
-  const displayEntries =
-    groups.length > 0 && selectedGroup
-      ? groups.find(([g]) => g === selectedGroup)?.[1] || standings
-      : standings;
-
-  const hasRelegation = displayEntries.length >= 14;
-
-  const cleanCompName = (competitionName || '').toLowerCase().trim();
-  const isTop5League =
-    ['39', '140', '135', '78', '61'].includes(competitionId) ||
-    cleanCompName.includes('premier league') ||
-    cleanCompName.includes('الدوري الإنجليزي') ||
-    ((cleanCompName.includes('la liga') || cleanCompName.includes('laliga') || cleanCompName.includes('الدوري الإسباني')) &&
-      !cleanCompName.includes('segunda') && !cleanCompName.includes('2') && !cleanCompName.includes('الثانية')) ||
-    ((cleanCompName.includes('serie a') || cleanCompName.includes('الدوري الإيطالي')) &&
-      !cleanCompName.includes('brazil') && !cleanCompName.includes('b')) ||
-    cleanCompName.includes('bundesliga') ||
-    cleanCompName.includes('الدوري الألماني') ||
-    cleanCompName.includes('ligue 1') ||
-    cleanCompName.includes('الدوري الفرنسي');
-
-  const isGroupTournament =
-    groups.length > 0 ||
-    ['1', '6', '4', '9', '2', '3', '848'].includes(competitionId) ||
-    cleanCompName.includes('كأس أمم') ||
-    cleanCompName.includes('afcon') ||
-    cleanCompName.includes('world cup') ||
-    cleanCompName.includes('كأس العالم') ||
-    cleanCompName.includes('euro') ||
-    cleanCompName.includes('copa america') ||
-    cleanCompName.includes('كوبا أمريكا') ||
-    cleanCompName.includes('أمم إفريقيا') ||
-    cleanCompName.includes('أمم أوروبا') ||
-    cleanCompName.includes('دوري أبطال أوروبا') ||
-    cleanCompName.includes('الدوري الأوروبي');
-
-  const isAfricanArab =
-    ['200', '233', '202', '186'].includes(competitionId) ||
-    cleanCompName.includes('botola') ||
-    cleanCompName.includes('المغربي') ||
-    cleanCompName.includes('المصري') ||
-    cleanCompName.includes('التونسي') ||
-    cleanCompName.includes('الجزائري');
-
-  const isAsianArab =
-    ['307', '305', '301'].includes(competitionId) ||
-    cleanCompName.includes('roshn') ||
-    cleanCompName.includes('saudi') ||
-    cleanCompName.includes('روشن') ||
-    cleanCompName.includes('السعودي') ||
-    cleanCompName.includes('نجوم قطر') ||
-    cleanCompName.includes('أدنوك') ||
-    cleanCompName.includes('adnoc');
-
-  const isSecondDivision =
-    competitionId === '141' ||
-    cleanCompName.includes('laliga 2') ||
-    cleanCompName.includes('segunda') ||
-    cleanCompName.includes('الدرجة الثانية');
-
-  return (
-    <div className="standings-container">
-      {/* Top Toolbar: Group pills & Compact/Full view switch */}
-      <div className="standings-top-toolbar">
-        {groups.length > 1 ? (
-          <div className="standings-groups-bar">
-            {groups.map(([grpName]) => (
-              <button
-                key={grpName}
-                type="button"
-                className={`standings-group-pill ${selectedGroup === grpName ? 'active' : ''}`}
-                onClick={() => setSelectedGroup(grpName)}
-              >
-                {grpName}
-              </button>
-            ))}
-          </div>
-        ) : <div />}
-
-        <div className="standings-view-switch" role="tablist" aria-label="طريقة عرض الترتيب">
-          <button
-            type="button"
-            className={`standings-switch-btn ${viewMode === 'compact' ? 'active' : ''}`}
-            onClick={() => setViewMode('compact')}
-            title="عرض موجز للموبايل: الترتيب، الفريق، المباريات، الفارق، النقاط"
-          >
-            موجز
-          </button>
-          <button
-            type="button"
-            className={`standings-switch-btn ${viewMode === 'full' ? 'active' : ''}`}
-            onClick={() => setViewMode('full')}
-            title="عرض كامل: جميع الإحصائيات مع سحب أفقي"
-          >
-            تفصيلي
-          </button>
-        </div>
-      </div>
-
-      {viewMode === 'full' && (
-        <div className="standings-scroll-hint mobile-only">
-          <span>⟵ اسحب أفقياً لعرض باقي الأرقام</span>
-        </div>
-      )}
-
-      <div className={`standings-table-wrap ${viewMode === 'full' ? 'is-full-view' : 'is-compact-view'}`}>
-        <table className="standings-table">
-          <thead>
-            <tr>
-              <th className="col-sticky-pos" style={{ width: 34, textAlign: 'center' }}>#</th>
-              <th className="col-sticky-team">الفريق</th>
-              <th className="col-stat" title="المباريات الملعوبة">لعب</th>
-              {viewMode === 'full' && (
-                <>
-                  <th className="col-stat" title="فوز">فاز</th>
-                  <th className="col-stat" title="تعادل">تعادل</th>
-                  <th className="col-stat" title="خسارة">خسر</th>
-                  <th className="col-stat col-desktop-only" title="له (الأهداف المسجلة)">له</th>
-                  <th className="col-stat col-desktop-only" title="عليه (الأهداف المستقبلة)">عليه</th>
-                </>
-              )}
-              <th className="col-stat" title="فارق الأهداف">الفارق</th>
-              <th className="col-stat col-pts-header" title="مجموع النقاط">النقاط</th>
-            </tr>
-          </thead>
-          <tbody>
-            {displayEntries.map((entry, idx) => {
-              const pos = entry.position || idx + 1;
-              let isQualifiedPrimary = false;
-              let isQualifiedSecondary = false;
-              let isRelegation = false;
-
-              if (isTop5League) {
-                isQualifiedPrimary = pos <= 4;
-                isQualifiedSecondary = pos === 5;
-                isRelegation = hasRelegation && pos > displayEntries.length - 3;
-              } else if (isGroupTournament) {
-                isQualifiedPrimary = pos <= 2;
-                isQualifiedSecondary = false;
-                isRelegation = false;
-              } else if (isAfricanArab) {
-                isQualifiedPrimary = pos <= 2;
-                isQualifiedSecondary = pos === 3;
-                isRelegation = hasRelegation && pos > displayEntries.length - 2;
-              } else if (isAsianArab) {
-                isQualifiedPrimary = pos <= 3;
-                isQualifiedSecondary = false;
-                isRelegation = hasRelegation && pos > displayEntries.length - 3;
-              } else if (isSecondDivision) {
-                isQualifiedPrimary = pos <= 2;
-                isQualifiedSecondary = pos >= 3 && pos <= 6;
-                isRelegation = hasRelegation && pos > displayEntries.length - 4;
-              } else {
-                isQualifiedPrimary = pos <= 2;
-                isQualifiedSecondary = false;
-                isRelegation = hasRelegation && pos > displayEntries.length - 3;
-              }
-
-              return (
-                <tr key={`${entry.teamId}-${idx}`} className="standings-row">
-                  <td className="standings-pos col-sticky-pos" style={{ textAlign: 'center' }}>
-                    <span
-                      className={`standings-rank-badge ${
-                        isQualifiedPrimary
-                          ? 'rank-ucl'
-                          : isQualifiedSecondary
-                          ? 'rank-uel'
-                          : isRelegation
-                          ? 'rank-relegation'
-                          : ''
-                      }`}
-                    >
-                      {pos}
-                    </span>
-                  </td>
-                  <td className="standings-team col-sticky-team">
-                    <Link
-                      href={buildTeamProfileUrl({
-                        name: entry.teamName,
-                        id: entry.teamId,
-                        logo: entry.teamLogo,
-                      })}
-                      className="standings-team-inner"
-                      style={{ textDecoration: 'none', color: 'inherit' }}
-                      title={`عرض ملف ${entry.teamName}`}
-                    >
-                      {entry.teamLogo && (
-                        <img
-                          src={entry.teamLogo}
-                          alt={entry.teamName}
-                          className="standings-team-logo"
-                          onError={(e) => {
-                            (e.currentTarget as HTMLElement).style.display = 'none';
-                          }}
-                        />
-                      )}
-                      <span className="standings-team-name" title={entry.teamName}>
-                        {entry.teamName}
-                      </span>
-                    </Link>
-                  </td>
-                  <td className="col-stat col-played">{entry.played}</td>
-                  {viewMode === 'full' && (
-                    <>
-                      <td className="col-stat col-wins">{entry.wins}</td>
-                      <td className="col-stat col-draws">{entry.draws}</td>
-                      <td className="col-stat col-losses">{entry.losses}</td>
-                      <td className="col-stat col-desktop-only">{entry.goalsFor}</td>
-                      <td className="col-stat col-desktop-only">{entry.goalsAgainst}</td>
-                    </>
-                  )}
-                  <td
-                    className="col-stat col-diff"
-                    style={{
-                      color:
-                        entry.goalDifference > 0
-                          ? '#10b981'
-                          : entry.goalDifference < 0
-                          ? '#ef4444'
-                          : 'inherit',
-                      fontWeight: 600,
-                    }}
-                  >
-                    {entry.goalDifference > 0 ? `+${entry.goalDifference}` : entry.goalDifference}
-                  </td>
-                  <td className="col-stat col-pts">
-                    <span className="standings-pts-badge">{entry.points}</span>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-
-      {/* Legend */}
-      <div className="standings-legend">
-        {isTop5League ? (
-          <>
-            <span className="legend-item"><span className="legend-dot dot-ucl" /> دوري أبطال أوروبا</span>
-            <span className="legend-item"><span className="legend-dot dot-uel" /> الدوري الأوروبي</span>
-            {hasRelegation && (
-              <span className="legend-item"><span className="legend-dot dot-relegation" /> الهبوط</span>
-            )}
-          </>
-        ) : isGroupTournament ? (
-          <span className="legend-item"><span className="legend-dot dot-ucl" /> التأهل للدور القادم</span>
-        ) : isAfricanArab ? (
-          <>
-            <span className="legend-item"><span className="legend-dot dot-ucl" /> دوري أبطال إفريقيا</span>
-            <span className="legend-item"><span className="legend-dot dot-uel" /> كأس الكونفيدرالية الإفريقية</span>
-            {hasRelegation && (
-              <span className="legend-item"><span className="legend-dot dot-relegation" /> الهبوط</span>
-            )}
-          </>
-        ) : isAsianArab ? (
-          <>
-            <span className="legend-item"><span className="legend-dot dot-ucl" /> دوري أبطال آسيا للنخبة</span>
-            {hasRelegation && (
-              <span className="legend-item"><span className="legend-dot dot-relegation" /> الهبوط</span>
-            )}
-          </>
-        ) : isSecondDivision ? (
-          <>
-            <span className="legend-item"><span className="legend-dot dot-ucl" /> الصعود المباشر</span>
-            <span className="legend-item"><span className="legend-dot dot-uel" /> تصفيات الصعود</span>
-            {hasRelegation && (
-              <span className="legend-item"><span className="legend-dot dot-relegation" /> الهبوط</span>
-            )}
-          </>
-        ) : (
-          <>
-            <span className="legend-item"><span className="legend-dot dot-ucl" /> التأهل القاري</span>
-            {hasRelegation && (
-              <span className="legend-item"><span className="legend-dot dot-relegation" /> الهبوط</span>
-            )}
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
 
 const KNOCKOUT_CUP_IDS = new Set([1168, 15, 143, 45, 48, 137, 81, 66, 201, 308, 826, 206, 556, 547, 529, 526, 528, 531]);
 
-function CupMatchesView({
-  competitionId,
-  competitionName,
-}: {
-  competitionId: string;
-  competitionName?: string;
-}) {
-  const [, setLocation] = useLocation();
-  const [cupMatches, setCupMatches] = useState<Match[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    loadCompetitionMatches(competitionId, competitionName).then((list) => {
-      if (!cancelled) {
-        setCupMatches(list);
-        setLoading(false);
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [competitionId, competitionName]);
-
-  if (loading) {
-    return (
-      <div className="standings-loading-wrap" style={{ padding: '24px 0' }}>
-        <LoadingSkeleton rows={6} />
-      </div>
-    );
-  }
-
-  if (!cupMatches.length) {
-    return (
-      <div style={{ padding: '32px 16px', textAlign: 'center' }}>
-        <p style={{ color: 'hsl(var(--muted-foreground))', fontSize: 14, margin: 0 }}>
-          لا توجد مباريات مجدولة في هذه البطولة خلال الأيام القريبة حالياً.
-        </p>
-      </div>
-    );
-  }
-
-  return (
-    <div className="dimalive-league-group" style={{ marginTop: 8 }}>
-      <div className="dimalive-matches-list">
-        {cupMatches.map((match) => {
-          const isLive = match.status === 'live';
-          const isFinished = match.status === 'finished';
-          const homeName = getArabicTeamName(match.homeName || match.home);
-          const awayName = getArabicTeamName(match.awayName || match.away);
-          const dateLabel = match.rawDate
-            ? new Date(match.rawDate).toLocaleDateString('ar-MA', {
-                day: 'numeric',
-                month: 'short',
-              })
-            : match.date || '';
-
-          return (
-            <Link
-              key={match.id}
-              href={`/match/${match.id}`}
-              className={`dimalive-match-row ${isLive ? 'is-live' : ''} ${isFinished ? 'is-finished' : ''}`}
-            >
-              <div className="dimalive-row-status">
-                {isLive ? (
-                  <span className="dimalive-status-live">
-                    <span className="dimalive-live-dot" />
-                    <span dir="ltr">{formatMatchMinute(match.minute)}</span>
-                  </span>
-                ) : isFinished ? (
-                  <span className="dimalive-status-finished">انتهت</span>
-                ) : (
-                  <span className="dimalive-status-upcoming">{dateLabel || 'قادمة'}</span>
-                )}
-              </div>
-
-              <div className="dimalive-row-fixture">
-                <div
-                  className="dimalive-team-side home-side"
-                  style={{ cursor: 'pointer' }}
-                  title={`ملف ${homeName} — اللاعبون والإحصائيات والمباريات القادمة`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setLocation(
-                      buildTeamProfileUrl({
-                        name: match.homeName || match.home,
-                        id: match.home,
-                        league: match.competitionId,
-                        logo: match.homeLogo,
-                      })
-                    );
-                  }}
-                >
-                  <span className="dimalive-team-name" title={homeName}>
-                    {homeName}
-                  </span>
-                  <div className="dimalive-team-logo-wrap">
-                    <img
-                      src={resolveTeamLogo(match.homeName, match.homeLogo, match.home)}
-                      alt={homeName}
-                      className="dimalive-team-logo"
-                      loading="lazy"
-                      onError={(e) => {
-                        const img = e.currentTarget as HTMLImageElement;
-                        const fallback = resolveTeamLogo(match.homeName);
-                        if (img.src !== fallback) {
-                          img.src = fallback;
-                        } else {
-                          img.style.display = 'none';
-                        }
-                      }}
-                    />
-                  </div>
-                </div>
-
-                <div className="dimalive-center-wrap">
-                  <div className="dimalive-score-box">
-                    {match.status === 'upcoming' ? (
-                      <span className="dimalive-score-time">
-                        {match.kickoffTime || match.time}
-                      </span>
-                    ) : (
-                      <>
-                        <span className="dimalive-score-num home">{match.homeScore ?? 0}</span>
-                        <span className="dimalive-score-divider" />
-                        <span className="dimalive-score-num away">{match.awayScore ?? 0}</span>
-                      </>
-                    )}
-                  </div>
-                  <div className="dimalive-mobile-status">
-                    {isLive ? (
-                      <span className="dimalive-status-live">
-                        <span className="dimalive-live-dot" />
-                        <span dir="ltr">{formatMatchMinute(match.minute)}</span>
-                      </span>
-                    ) : isFinished ? (
-                      <span className="dimalive-status-finished">انتهت</span>
-                    ) : (
-                      <span className="dimalive-status-upcoming">{dateLabel || 'قادمة'}</span>
-                    )}
-                  </div>
-                </div>
-
-                <div
-                  className="dimalive-team-side away-side"
-                  style={{ cursor: 'pointer' }}
-                  title={`ملف ${awayName} — اللاعبون والإحصائيات والمباريات القادمة`}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    setLocation(
-                      buildTeamProfileUrl({
-                        name: match.awayName || match.away,
-                        id: match.away,
-                        league: match.competitionId,
-                        logo: match.awayLogo,
-                      })
-                    );
-                  }}
-                >
-                  <div className="dimalive-team-logo-wrap">
-                    <img
-                      src={resolveTeamLogo(match.awayName, match.awayLogo, match.away)}
-                      alt={awayName}
-                      className="dimalive-team-logo"
-                      loading="lazy"
-                      onError={(e) => {
-                        const img = e.currentTarget as HTMLImageElement;
-                        const fallback = resolveTeamLogo(match.awayName);
-                        if (img.src !== fallback) {
-                          img.src = fallback;
-                        } else {
-                          img.style.display = 'none';
-                        }
-                      }}
-                    />
-                  </div>
-                  <span className="dimalive-team-name" title={awayName}>
-                    {awayName}
-                  </span>
-                </div>
-              </div>
-
-              <div className="dimalive-row-status-spacer" aria-hidden="true" />
-            </Link>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
 
 function CompetitionsPage() {
   const { competitions } = useMatchZoneData();
@@ -2842,42 +2255,6 @@ function NewsPage() {
   );
 }
 
-function TeamsPage() {
-  const { teams } = useMatchZoneData();
-  const [query, setQuery] = useState('');
-  const visible = teams.filter(
-    (team) =>
-      team.name.toLowerCase().includes(query.toLowerCase()) ||
-      team.country.toLowerCase().includes(query.toLowerCase())
-  );
-
-  return (
-    <div className="page-frame">
-      <PageHeading eyebrow="دليل الأندية" title="الفرق والأندية" subtitle="الأندية والمنتخبات المشاركة في مختلف البطولات الرسمية." />
-      <div style={{ maxWidth: 330, margin: '28px 0 18px' }}>
-        <div className="search-wrap">
-          <UserRound size={15} style={{ position: 'absolute', right: 13, color: 'hsl(var(--muted-foreground))' }} />
-          <input
-            className="search-input"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="ابحث عن نادٍ أو فريق..."
-            data-testid="input-team-search"
-          />
-        </div>
-      </div>
-      {visible.length ? (
-        <div className="teams-grid">
-          {visible.map((team) => (
-            <TeamCard key={team.id} team={team} />
-          ))}
-        </div>
-      ) : (
-        <EmptyState icon={<Users size={19} />} title="لم يتم العثور على أي فريق" copy="جرب البحث باسم نادٍ أو دولة أخرى." />
-      )}
-    </div>
-  );
-}
 
 /**
  * TASK 4: Real events timeline (goals, cards, substitutions) from API-Football
@@ -3308,111 +2685,6 @@ function useMatchCountdown(rawDate?: string) {
 /**
  * Formats commentary language dynamically (عربي، إنجليزي، إسباني، فرنسي، etc.)
  */
-function formatCommentaryLanguage(lang?: string, channelName?: string): string {
-  const chLower = (channelName || '').toLowerCase();
-  const langLower = (lang || '').toLowerCase().trim();
-
-  if (
-    chLower.includes('عربي') ||
-    chLower.includes('معلق عربي') ||
-    chLower.includes('الرياضية') ||
-    chLower.includes('arryadia') ||
-    chLower.includes('riadia') ||
-    chLower.includes('أبوظبي') ||
-    chLower.includes('abudhabi') ||
-    chLower.includes('ad sports') ||
-    chLower.includes('on time') ||
-    chLower.includes('الجزائرية') ||
-    chLower.includes('الوطنية') ||
-    chLower.includes('dubai') ||
-    chLower.includes('ssc') ||
-    chLower.includes('alkass') ||
-    chLower.includes('morocco') ||
-    langLower.includes('arab') ||
-    langLower === 'ar' ||
-    langLower.includes('عرب')
-  ) {
-    return 'معلق عربي 🎙️';
-  }
-
-  if (
-    langLower.includes('eng') ||
-    langLower === 'en' ||
-    langLower.includes('إنجليز') ||
-    langLower.includes('انجليز') ||
-    chLower.includes('ion') ||
-    chLower.includes('espn') ||
-    chLower.includes('one soccer') ||
-    chLower.includes('stan') ||
-    chLower.includes('sky') ||
-    (chLower.includes('tnt') && !chLower.includes('الرياضية') && !chLower.includes('arryadia')) ||
-    chLower.includes('nbc')
-  ) {
-    return 'معلق إنجليزي 🎙️';
-  }
-
-  if (
-    langLower.includes('span') ||
-    langLower === 'es' ||
-    langLower.includes('إسبان') ||
-    langLower.includes('اسبان') ||
-    chLower.includes('movistar') ||
-    chLower.includes('dazn')
-  ) {
-    return 'معلق إسباني 🎙️';
-  }
-
-  if (
-    langLower.includes('fren') ||
-    langLower === 'fr' ||
-    langLower.includes('فرنس') ||
-    chLower.includes('canal')
-  ) {
-    return 'معلق فرنسي 🎙️';
-  }
-
-  if (
-    langLower.includes('port') ||
-    langLower === 'pt' ||
-    langLower.includes('برتغال') ||
-    chLower.includes('sport tv')
-  ) {
-    return 'معلق برتغالي 🎙️';
-  }
-
-  if (
-    langLower.includes('ital') ||
-    langLower === 'it' ||
-    langLower.includes('إيطال') ||
-    langLower.includes('ايطال') ||
-    chLower.includes('sky sport italia')
-  ) {
-    return 'معلق إيطالي 🎙️';
-  }
-
-  if (
-    langLower.includes('germ') ||
-    langLower === 'de' ||
-    langLower.includes('ألمان') ||
-    langLower.includes('المان')
-  ) {
-    return 'معلق ألماني 🎙️';
-  }
-
-  if (
-    langLower.includes('turk') ||
-    langLower === 'tr' ||
-    langLower.includes('ترك')
-  ) {
-    return 'معلق تركي 🎙️';
-  }
-
-  if (lang && lang.toLowerCase() !== 'other') {
-    return `معلق (${lang}) 🎙️`;
-  }
-
-  return 'معلق عربي 🎙️';
-}
 
 interface PreMatchStatisticsProps {
   matchId?: string | number;

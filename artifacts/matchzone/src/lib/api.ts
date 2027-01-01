@@ -251,7 +251,6 @@ import {
   formatMoroccoTime as formatMatchTime,
   formatMoroccoKickoffExact as formatKickoffExact,
   getMoroccoDateOnly,
-  isMatchToday,
 } from './morocco-time';
 
 /**
@@ -468,14 +467,6 @@ export function normalizeApiFootballFixture(f: ApiFootballFixtureRaw): Match {
     minute: minuteText,
   };
 }
-
-const MAJOR_LEAGUE_IDS = new Set([
-  39, 140, 135, 78, 61, 2, 3, 848, 531, 1, 15, 1168, 29, 30, 31, 32, 33, 34, 35, 4, 5, 7, 6, 36, 9, 10, 667, 16, 17, 18, 20, 12, 22, 400, 28,
-  143, 45, 48, 137, 81, 66, 556, 547, 529, 526, 528,
-  94, 88, 203, 206, 144, 179, 197, 71, 128,
-  200, 201, 307, 308, 309, 826, 233, 234, 305, 306, 301, 302, 202, 186, 533,
-  2021, 2014, 2019, 2002, 2015, 2001, 2146, 2000, 2018,
-]);
 
 export function isMajorCompetitionRaw(f: ApiFootballFixtureRaw): boolean {
   if (!f || !f.league) return false;
@@ -939,8 +930,6 @@ export async function loadRemoteData(): Promise<{
   const rawList = [...liveFixtures, ...todayFixtures];
 
   for (const f of rawList) {
-    const h = normTeam(f.teams?.home?.name || '');
-    const a = normTeam(f.teams?.away?.name || '');
     const fId = f.fixture?.id;
 
     const existingIdx = combinedRaw.findIndex((ex) => {

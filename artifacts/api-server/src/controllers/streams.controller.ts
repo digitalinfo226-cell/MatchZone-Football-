@@ -1,7 +1,6 @@
 import type { Request, Response } from "express";
 import {
   listAllStreams,
-  getActiveStreamForMatch,
   createStreamRecord,
   updateStreamRecord,
   deleteStreamRecord,
@@ -9,33 +8,7 @@ import {
 import { AppError } from "../utils/app-error";
 import { env } from "../config/env";
 
-/**
- * Replaces template variables in a stream server URL.
- * Supported variables:
- *   {matchId}  → API-Football fixture ID (number)
- *   {home}     → home team name (URL-encoded)
- *   {away}     → away team name (URL-encoded)
- *   {league}   → league/competition name (URL-encoded)
- *
- * Example template:
- *   https://mystream.com/embed/football/{matchId}
- *   https://mystream.com/watch?home={home}&away={away}
- */
-function resolveServerUrl(
-  template: string,
-  vars: { matchId: number; home?: string; away?: string; league?: string }
-): string {
-  return template
-    .replace(/\{matchId\}/gi, String(vars.matchId))
-    .replace(/\{home\}/gi, encodeURIComponent(vars.home || ""))
-    .replace(/\{away\}/gi, encodeURIComponent(vars.away || ""))
-    .replace(/\{league\}/gi, encodeURIComponent(vars.league || ""));
-}
-
-import {
-  getLiveSourcesForMatch,
-  type LiveSource,
-} from "../services/live-sources.service";
+import { getLiveSourcesForMatch } from "../services/live-sources.service";
 import { getMatchoraSource } from "../services/matchora.service";
 
 /**
