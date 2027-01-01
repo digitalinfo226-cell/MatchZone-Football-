@@ -1139,6 +1139,16 @@ const VERIFIED_CLUB_CRESTS: Record<string, string> = {
   'ليفربول': 'https://media.api-sports.io/football/teams/40.png',
   'arsenal': 'https://media.api-sports.io/football/teams/42.png',
   'آرسنال': 'https://media.api-sports.io/football/teams/42.png',
+  'أرسنال': 'https://media.api-sports.io/football/teams/42.png',
+  'ارسنال': 'https://media.api-sports.io/football/teams/42.png',
+  'ipswich town': 'https://media.api-sports.io/football/teams/57.png',
+  'ipswich': 'https://media.api-sports.io/football/teams/57.png',
+  'إيبسويتش تاون': 'https://media.api-sports.io/football/teams/57.png',
+  'إبسويتش تاون': 'https://media.api-sports.io/football/teams/57.png',
+  'sunderland': 'https://media.api-sports.io/football/teams/746.png',
+  'سندرلاند': 'https://media.api-sports.io/football/teams/746.png',
+  'hull city': 'https://media.api-sports.io/football/teams/322.png',
+  'هال سيتي': 'https://media.api-sports.io/football/teams/322.png',
   'chelsea': 'https://media.api-sports.io/football/teams/49.png',
   'تشيلسي': 'https://media.api-sports.io/football/teams/49.png',
   'manchester united': 'https://media.api-sports.io/football/teams/33.png',
@@ -1320,8 +1330,17 @@ const VERIFIED_CLUB_CRESTS: Record<string, string> = {
  * Resolves a genuine team or national flag, completely eliminating ui-avatars and missing badges.
  */
 export function resolveTeamLogo(name?: string, currentLogo?: string | null, teamId?: string | number): string {
-  // 1. If existing logo is valid and not a placeholder avatar
-  if (
+  const cleanName = (name || '').toLowerCase().trim();
+
+  // 0. Exact verified club or national flag match always takes priority over untrusted third-party logos (e.g. Yallakora)
+  if (NATIONAL_TEAM_FLAGS[cleanName]) {
+    return NATIONAL_TEAM_FLAGS[cleanName];
+  }
+  if (VERIFIED_CLUB_CRESTS[cleanName]) {
+    return VERIFIED_CLUB_CRESTS[cleanName];
+  }
+
+  const hasValidCurrentLogo = Boolean(
     currentLogo &&
     typeof currentLogo === 'string' &&
     currentLogo.startsWith('http') &&
@@ -1330,15 +1349,12 @@ export function resolveTeamLogo(name?: string, currentLogo?: string | null, team
     !currentLogo.includes('rocket-loader') &&
     !currentLogo.includes('/cdn-cgi/') &&
     !/\.(js|css)(\?|$)/i.test(currentLogo)
-  ) {
-    return currentLogo;
-  }
+  );
+  const isYallakoraLogo = Boolean(currentLogo && /yallakora|mediayk\.gemini\.media/i.test(currentLogo));
 
-  const cleanName = (name || '').toLowerCase().trim();
-
-  // 2. Check national team flags (exact match)
-  if (NATIONAL_TEAM_FLAGS[cleanName]) {
-    return NATIONAL_TEAM_FLAGS[cleanName];
+  // 1. Trust non-Yallakora existing logo (ESPN, API-Sports, etc.)
+  if (hasValidCurrentLogo && !isYallakoraLogo) {
+    return currentLogo!;
   }
 
   // Substring match for national teams
@@ -1358,7 +1374,12 @@ export function resolveTeamLogo(name?: string, currentLogo?: string | null, team
     }
   }
 
-  // 4. If team ID is provided and numeric
+  // 4. Fallback to Yallakora logo if no verified crest matched
+  if (hasValidCurrentLogo) {
+    return currentLogo!;
+  }
+
+  // 5. If team ID is provided and numeric
   const numericId = Number(teamId);
   if (numericId && numericId > 0 && numericId < 100000) {
     return `https://media.api-sports.io/football/teams/${numericId}.png`;

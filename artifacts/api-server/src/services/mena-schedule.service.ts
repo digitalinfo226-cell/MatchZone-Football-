@@ -1,5 +1,6 @@
 import type { ApiFootballFixture } from "./api-football.service";
 import { logger } from "../lib/logger";
+import { resolveTeamBadge } from "./team-logos";
 
 const YALLAKORA_CACHE_TTL_TODAY_MS = 20 * 1000;
 const YALLAKORA_CACHE_TTL_OTHER_MS = 3 * 60 * 1000;
@@ -1058,8 +1059,10 @@ export async function getYallakoraFixturesByDate(dateStr: string): Promise<ApiFo
         const awayName = decodeHtmlEntities(teamBMatch[1].match(/<p>([\s\S]*?)<\/p>/i)?.[1] || "");
         if (!homeName || !awayName) continue;
 
-        const homeLogo = extractImgUrl(teamAMatch[1]);
-        const awayLogo = extractImgUrl(teamBMatch[1]);
+        const rawHomeLogo = extractImgUrl(teamAMatch[1]);
+        const rawAwayLogo = extractImgUrl(teamBMatch[1]);
+        const homeLogo = resolveTeamBadge({ logo: rawHomeLogo }, homeName);
+        const awayLogo = resolveTeamBadge({ logo: rawAwayLogo }, awayName);
 
         const roundText = decodeHtmlEntities(block.match(/<div class="date">([\s\S]*?)<\/div>/i)?.[1] || "");
         const statusText = decodeHtmlEntities(

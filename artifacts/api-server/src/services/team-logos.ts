@@ -192,7 +192,16 @@ const VERIFIED_CLUB_LOGOS: Record<string, string> = {
   'ليفربول': 'https://media.api-sports.io/football/teams/40.png',
   arsenal: 'https://media.api-sports.io/football/teams/42.png',
   'آرسنال': 'https://media.api-sports.io/football/teams/42.png',
+  'أرسنال': 'https://media.api-sports.io/football/teams/42.png',
   'ارسنال': 'https://media.api-sports.io/football/teams/42.png',
+  'ipswich town': 'https://media.api-sports.io/football/teams/57.png',
+  ipswich: 'https://media.api-sports.io/football/teams/57.png',
+  'إيبسويتش تاون': 'https://media.api-sports.io/football/teams/57.png',
+  'إبسويتش تاون': 'https://media.api-sports.io/football/teams/57.png',
+  sunderland: 'https://media.api-sports.io/football/teams/746.png',
+  'سندرلاند': 'https://media.api-sports.io/football/teams/746.png',
+  'hull city': 'https://media.api-sports.io/football/teams/322.png',
+  'هال سيتي': 'https://media.api-sports.io/football/teams/322.png',
   chelsea: 'https://media.api-sports.io/football/teams/49.png',
   'تشيلسي': 'https://media.api-sports.io/football/teams/49.png',
   'manchester united': 'https://media.api-sports.io/football/teams/33.png',
@@ -393,6 +402,16 @@ const VERIFIED_CLUB_LOGOS: Record<string, string> = {
  * Never returns empty or ui-avatars fallback when real data is inferable.
  */
 export function resolveTeamBadge(teamObj: any, teamName: string, country?: string): string {
+  const cleanName = (teamName || '').toLowerCase().trim();
+
+  // 0. Exact verified club or national flag match always takes priority over untrusted third-party logos (e.g. Yallakora)
+  if (COUNTRY_CODES[cleanName]) {
+    return `https://a.espncdn.com/i/teamlogos/countries/500/${COUNTRY_CODES[cleanName].espn}.png`;
+  }
+  if (VERIFIED_CLUB_LOGOS[cleanName]) {
+    return VERIFIED_CLUB_LOGOS[cleanName];
+  }
+
   // 1. Direct ESPN Logos array check
   if (teamObj?.logos && Array.isArray(teamObj.logos) && teamObj.logos.length > 0) {
     const defaultLogo =
@@ -404,7 +423,7 @@ export function resolveTeamBadge(teamObj: any, teamName: string, country?: strin
     }
   }
 
-  // 2. Direct string logo (filter out ui-avatars)
+  // 2. Direct string logo (filter out ui-avatars, and prefer verified logos over Yallakora's stale/mismatched images)
   if (
     teamObj?.logo &&
     typeof teamObj.logo === 'string' &&
@@ -412,7 +431,10 @@ export function resolveTeamBadge(teamObj: any, teamName: string, country?: strin
     !teamObj.logo.includes('ui-avatars.com') &&
     !teamObj.logo.includes('placeholder')
   ) {
-    return teamObj.logo;
+    const isYallakoraLogo = /yallakora|mediayk\.gemini\.media/i.test(teamObj.logo);
+    if (!isYallakoraLogo) {
+      return teamObj.logo;
+    }
   }
 
   // 3. ESPN Country Slug / Abbreviation check
@@ -425,13 +447,7 @@ export function resolveTeamBadge(teamObj: any, teamName: string, country?: strin
     return `https://a.espncdn.com/i/teamlogos/countries/500/${abbr}.png`;
   }
 
-  // 4. Exact or substring match in national country flags
-  const cleanName = (teamName || '').toLowerCase().trim();
-  if (COUNTRY_CODES[cleanName]) {
-    const c = COUNTRY_CODES[cleanName];
-    return `https://a.espncdn.com/i/teamlogos/countries/500/${c.espn}.png`;
-  }
-
+  // 4. Substring match in national country flags
   for (const [key, val] of Object.entries(COUNTRY_CODES)) {
     if (cleanName.includes(key) || key.includes(cleanName)) {
       return `https://a.espncdn.com/i/teamlogos/countries/500/${val.espn}.png`;
@@ -448,7 +464,18 @@ export function resolveTeamBadge(teamObj: any, teamName: string, country?: strin
     }
   }
 
-  // 6. Numeric ESPN club id
+  // 6. If Yallakora logo was deferred above and no verified match hit, keep it as fallback
+  if (
+    teamObj?.logo &&
+    typeof teamObj.logo === 'string' &&
+    teamObj.logo.startsWith('http') &&
+    !teamObj.logo.includes('ui-avatars.com') &&
+    !teamObj.logo.includes('placeholder')
+  ) {
+    return teamObj.logo;
+  }
+
+  // 7. Numeric ESPN club id
   const numericId = Number(teamObj?.id);
   if (numericId && numericId > 0 && numericId < 100000) {
     return `https://a.espncdn.com/i/teamlogos/soccer/500/${numericId}.png`;
