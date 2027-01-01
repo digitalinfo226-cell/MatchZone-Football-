@@ -3560,11 +3560,10 @@ function MatchDetailsPage() {
   const isUpcoming = (match.status === 'upcoming' || isFutureKickoff) && homeGoals.length === 0 && awayGoals.length === 0;
   const isPostponed = (match as any).isPostponed || match.minute === 'PST';
 
-  // Status-aware tabs: for upcoming matches, show summary, pre-match stats, and predicted lineups
+  // Status-aware tabs: for upcoming matches, show summary and predicted lineups
   const tabs: { key: 'summary' | 'lineups' | 'stats'; label: string }[] = isUpcoming
     ? [
         { key: 'summary', label: 'نظرة عامة وموعد المباراة' },
-        { key: 'stats', label: 'إحصائيات ما قبل المباراة' },
         { key: 'lineups', label: 'التشكيلة المتوقعة' },
       ]
     : [
